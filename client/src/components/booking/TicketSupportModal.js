@@ -713,33 +713,47 @@ export default function TicketSupportModal({
                       </View>
                     )}
 
-                    {changeOffers.map((offer) => (
-                      <View key={offer.id} style={styles.quoteCard}>
-                        <View style={styles.quoteHeaderRow}>
-                          <Text style={styles.quoteTitle}>
-                            {offer.flightNumber || ticket.flightNumber} ({offer.departureTime ? offer.departureTime.slice(0, 10) : newDepartureDate})
-                          </Text>
-                          <Text style={[styles.quoteVal, { color: '#10B981' }]}>
-                            {offer.totalPayableVnd > 0 ? `+${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND` : 'Even Exchange'}
-                          </Text>
+                    {changeOffers.map((offer) => {
+                      const penaltyVnd = Number(offer.penaltyTotalVnd || 0);
+                      const fareDiffVnd =
+                        typeof offer.fareDifferenceVnd === 'number'
+                          ? offer.fareDifferenceVnd
+                          : Math.max(0, Number(offer.changeTotalVnd || 0) - penaltyVnd);
+                      const nomadixFeeVnd = Number(offer.nomadixChangeFeeVnd || 0);
+                      const newTotalVnd = Number(offer.newTotalVnd || 0);
+                      return (
+                        <View key={offer.id} style={styles.quoteCard}>
+                          <View style={styles.quoteHeaderRow}>
+                            <Text style={styles.quoteTitle}>
+                              {offer.flightNumber || ticket.flightNumber} ({offer.departureTime ? offer.departureTime.slice(0, 10) : newDepartureDate})
+                            </Text>
+                            <Text style={[styles.quoteVal, { color: '#10B981' }]}>
+                              {offer.totalPayableVnd > 0 ? `+${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND` : 'Even Exchange'}
+                            </Text>
+                          </View>
+                          <View testID={`mob-change-offer-breakdown-${offer.id}`} style={{ marginTop: 6, gap: 2 }}>
+                            <Text style={styles.quoteLabel}>
+                              Fare Diff: {fareDiffVnd.toLocaleString('en-US')} VND • Airline Penalty: {penaltyVnd.toLocaleString('en-US')} VND
+                            </Text>
+                            <Text style={styles.quoteLabel}>
+                              Nomadix Fee: {nomadixFeeVnd.toLocaleString('en-US')} VND{newTotalVnd > 0 ? ` • New Ticket: ${newTotalVnd.toLocaleString('en-US')} VND` : ''}
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            testID={`mob-btn-confirm-change-${offer.id}`}
+                            style={[styles.actionBtn, { marginTop: 10 }]}
+                            onPress={() => handleConfirmLiveChangeOffer(offer)}
+                            disabled={isProcessing}
+                          >
+                            <Text style={styles.actionBtnText}>
+                              {offer.totalPayableVnd > 0
+                                ? `Pay ${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND & Confirm`
+                                : 'Confirm Flight Change'}
+                            </Text>
+                          </TouchableOpacity>
                         </View>
-                        <Text style={styles.quoteLabel}>
-                          Diff: {Number(offer.changeTotalVnd || 0).toLocaleString('en-US')} VND • Fee: {Number(offer.nomadixChangeFeeVnd || 0).toLocaleString('en-US')} VND
-                        </Text>
-                        <TouchableOpacity
-                          testID={`mob-btn-confirm-change-${offer.id}`}
-                          style={[styles.actionBtn, { marginTop: 10 }]}
-                          onPress={() => handleConfirmLiveChangeOffer(offer)}
-                          disabled={isProcessing}
-                        >
-                          <Text style={styles.actionBtnText}>
-                            {offer.totalPayableVnd > 0
-                              ? `Pay ${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND & Confirm`
-                              : 'Confirm Flight Change'}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    ))}
+                      );
+                    })}
                   </>
                 ) : (
                   <>

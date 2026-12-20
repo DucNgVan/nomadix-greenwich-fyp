@@ -167,6 +167,7 @@ export interface OrderChangeOffer {
   changeTotalProvider: number;
   changeTotalCurrency: string;
   changeTotalVnd: number;
+  fareDifferenceVnd?: number;
   penaltyTotalVnd: number;
   newTotalVnd: number;
   nomadixChangeFeeVnd: number;

@@ -44,7 +44,9 @@ describe('TDD RED (TD-163): Web Flight Date Change (Flow B 3-Step) & Airline-Ini
           id: 'oco_web_1',
           expiresAt: new Date(Date.now() + 9 * 60 * 1000).toISOString(),
           changeTotalVnd: 875000,
+          fareDifferenceVnd: 500000,
           penaltyTotalVnd: 375000,
+          newTotalVnd: 3750000,
           nomadixChangeFeeVnd: 100000,
           totalPayableVnd: 975000,
           flightNumber: 'ZZ-399',
@@ -101,6 +103,11 @@ describe('TDD RED (TD-163): Web Flight Date Change (Flow B 3-Step) & Airline-Ini
         newDepartureDate: '2027-06-15',
       });
       expect(screen.getByTestId('web-change-ancillaries-warning')).toBeInTheDocument();
+      const breakdown = screen.getByTestId('web-change-offer-breakdown-oco_web_1');
+      expect(breakdown).toHaveTextContent(/Fare Difference/i);
+      expect(breakdown).toHaveTextContent(/Airline Penalty/i);
+      expect(breakdown).toHaveTextContent(/Nomadix Service Fee/i);
+      expect(breakdown).toHaveTextContent(/New Ticket Total/i);
       expect(screen.getByTestId('web-btn-confirm-change-oco_web_1')).toBeInTheDocument();
     });
 

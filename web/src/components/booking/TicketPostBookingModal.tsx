@@ -577,44 +577,70 @@ export default function TicketPostBookingModal({
                     <span>{ancillariesNotice}</span>
                   </div>
 
-                  {changeOffers.map((offer) => (
-                    <div
-                      key={offer.id}
-                      className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#2A2D35] bg-white dark:bg-[#16181D] space-y-2.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-[#0E1B2C] dark:text-white">
-                          {offer.flightNumber || ticket.flight.flightNumber} ·{' '}
-                          {offer.departureTime ? offer.departureTime.slice(0, 10) : newDepartureDate}
-                        </span>
-                        <span className="font-mono font-bold text-[#0B7A75]">
-                          {offer.totalPayableVnd > 0 ? `+${formatVND(offer.totalPayableVnd)}` : 'Even Exchange'}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>
-                          Fare Diff: {formatVND(offer.changeTotalVnd)}
-                          {offer.nomadixChangeFeeVnd > 0
-                            ? ` + Service Fee ${formatVND(offer.nomadixChangeFeeVnd)}`
-                            : ''}
-                        </span>
-                        <span className="font-mono">
-                          Expires {new Date(offer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        data-testid={`web-btn-confirm-change-${offer.id}`}
-                        disabled={isSubmitting}
-                        onClick={() => handleConfirmChangeOffer(offer)}
-                        className="w-full h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096560] text-white text-xs font-extrabold"
+                  {changeOffers.map((offer) => {
+                    const penaltyVnd = Number(offer.penaltyTotalVnd || 0);
+                    const fareDiffVnd =
+                      typeof offer.fareDifferenceVnd === 'number'
+                        ? offer.fareDifferenceVnd
+                        : Math.max(0, Number(offer.changeTotalVnd || 0) - penaltyVnd);
+                    const nomadixFeeVnd = Number(offer.nomadixChangeFeeVnd || 0);
+                    const newTotalVnd = Number(offer.newTotalVnd || 0);
+                    return (
+                      <div
+                        key={offer.id}
+                        className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#2A2D35] bg-white dark:bg-[#16181D] space-y-2.5 text-xs"
                       >
-                        {offer.totalPayableVnd > 0
-                          ? `Pay ${formatVND(offer.totalPayableVnd)} & Confirm Change`
-                          : 'Confirm Flight Change'}
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-[#0E1B2C] dark:text-white">
+                            {offer.flightNumber || ticket.flight.flightNumber} ·{' '}
+                            {offer.departureTime ? offer.departureTime.slice(0, 10) : newDepartureDate}
+                          </span>
+                          <span className="font-mono font-bold text-[#0B7A75]">
+                            {offer.totalPayableVnd > 0 ? `+${formatVND(offer.totalPayableVnd)}` : 'Even Exchange'}
+                          </span>
+                        </div>
+                        <div
+                          data-testid={`web-change-offer-breakdown-${offer.id}`}
+                          className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#121316] border border-[#EEF0EB] dark:border-[#2A2D35] space-y-1 text-[11px] text-slate-600 dark:text-slate-300"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span>Fare Difference</span>
+                            <span className="font-mono font-bold">{formatVND(fareDiffVnd)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>Airline Penalty</span>
+                            <span className="font-mono font-bold">{formatVND(penaltyVnd)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>Nomadix Service Fee</span>
+                            <span className="font-mono font-bold">{formatVND(nomadixFeeVnd)}</span>
+                          </div>
+                          {newTotalVnd > 0 && (
+                            <div className="flex items-center justify-between pt-1 border-t border-[#E2E8F0] dark:border-[#2A2D35] text-slate-500">
+                              <span>New Ticket Total</span>
+                              <span className="font-mono font-semibold">{formatVND(newTotalVnd)}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-end text-[11px] text-slate-500">
+                          <span className="font-mono">
+                            Expires {new Date(offer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`web-btn-confirm-change-${offer.id}`}
+                          disabled={isSubmitting}
+                          onClick={() => handleConfirmChangeOffer(offer)}
+                          className="w-full h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096560] text-white text-xs font-extrabold"
+                        >
+                          {offer.totalPayableVnd > 0
+                            ? `Pay ${formatVND(offer.totalPayableVnd)} & Confirm Change`
+                            : 'Confirm Flight Change'}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

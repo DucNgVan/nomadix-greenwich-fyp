@@ -976,6 +976,7 @@ class PostBookingService {
 
       const changeTotalVnd = convertToVnd(changeTotalProvider, changeTotalCurrency, fxRate);
       const penaltyTotalVnd = convertToVnd(penaltyTotalProvider, o.penalty_total_currency || changeTotalCurrency, fxRate);
+      const fareDifferenceVnd = Math.max(0, changeTotalVnd - penaltyTotalVnd);
       const newTotalVnd = convertToVnd(newTotalProvider, o.new_total_currency || changeTotalCurrency, fxRate);
       const nomadixChangeFeeVnd = changeTotalVnd > 0 ? NOMADIX_CHANGE_SERVICE_FEE_VND : 0;
       const totalPayableVnd = changeTotalVnd > 0 ? changeTotalVnd + nomadixChangeFeeVnd : 0;
@@ -987,6 +988,7 @@ class PostBookingService {
         changeTotalProvider,
         changeTotalCurrency,
         changeTotalVnd,
+        fareDifferenceVnd,
         penaltyTotalVnd,
         newTotalVnd,
         nomadixChangeFeeVnd,

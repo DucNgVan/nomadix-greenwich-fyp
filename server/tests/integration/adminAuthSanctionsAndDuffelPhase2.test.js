@@ -248,6 +248,13 @@ describe('TDD RED (TD-163): Admin Auth Gate, User Sanctions/Unban, Duffel Flow B
     expect(reqRes.body.data.ancillariesWarning).toBe(true);
     expect(Array.isArray(reqRes.body.data.offers)).toBe(true);
     expect(reqRes.body.data.offers.length).toBeGreaterThanOrEqual(2);
+    const validOfferSummary = reqRes.body.data.offers.find((o) => o.id === 'oco_valid_001');
+    expect(validOfferSummary.changeTotalVnd).toBe(875000);
+    expect(validOfferSummary.penaltyTotalVnd).toBe(375000);
+    expect(validOfferSummary.fareDifferenceVnd).toBe(500000);
+    expect(validOfferSummary.newTotalVnd).toBe(3750000);
+    expect(validOfferSummary.nomadixChangeFeeVnd).toBe(100000);
+    expect(validOfferSummary.totalPayableVnd).toBe(975000);
 
     // Step 2a: Payment-First enforcement -> positive changeTotalVnd without paymentReceiptRef MUST return 402
     const unpaidRes = await request(app)

@@ -160,8 +160,22 @@ describe('TDD RED (TD-159): Mobile TicketSupportModal Post-Booking Conditions, 2
           flightNumber: 'ZZ-888',
           departureTime: '2027-07-10T10:30:00Z',
           changeTotalVnd: 0,
+          fareDifferenceVnd: 0,
+          penaltyTotalVnd: 0,
+          newTotalVnd: 3000000,
           nomadixChangeFeeVnd: 0,
           totalPayableVnd: 0,
+        },
+        {
+          id: 'oco_mob_paid',
+          flightNumber: 'ZZ-890',
+          departureTime: '2027-07-10T15:00:00Z',
+          changeTotalVnd: 3375000,
+          fareDifferenceVnd: 2700000,
+          penaltyTotalVnd: 675000,
+          newTotalVnd: 4650000,
+          nomadixChangeFeeVnd: 100000,
+          totalPayableVnd: 3475000,
         },
       ],
     });
@@ -177,7 +191,7 @@ describe('TDD RED (TD-159): Mobile TicketSupportModal Post-Booking Conditions, 2
       confirmOrderChangeOffer: confirmOrderChangeOfferMock,
     });
 
-    const { getByText, getByTestId } = render(
+    const { getByText, getAllByText, getByTestId } = render(
       <TicketSupportModal visible={true} ticket={baseTicket} onClose={jest.fn()} />
     );
 
@@ -199,6 +213,9 @@ describe('TDD RED (TD-159): Mobile TicketSupportModal Post-Booking Conditions, 2
 
     await waitFor(() => {
       expect(getByText(/Paid seats and checked bags may not transfer automatically/i)).toBeTruthy();
+      expect(getByTestId('mob-change-offer-breakdown-oco_mob_paid')).toBeTruthy();
+      expect(getAllByText(/Airline Penalty:/i).length).toBeGreaterThanOrEqual(2);
+      expect(getAllByText(/New Ticket:/i).length).toBeGreaterThanOrEqual(2);
       expect(getByTestId('mob-btn-confirm-change-oco_mob_even')).toBeTruthy();
     });
 
