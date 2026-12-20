@@ -137,6 +137,7 @@ export default function LoginScreen({ navigation }) {
             />
 
             <Input
+              testID="login-password-input"
               label="Password"
               placeholder="Enter your password (e.g. ••••••••)"
               value={password}

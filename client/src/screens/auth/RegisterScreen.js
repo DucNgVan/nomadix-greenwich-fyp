@@ -358,6 +358,7 @@ export default function RegisterScreen({ navigation }) {
 
             {/* 5. Password */}
             <Input
+              testID="register-password-input"
               label="Password"
               placeholder="Enter your password (e.g. ••••••••)"
               value={password}

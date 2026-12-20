@@ -31,6 +31,15 @@ export default function AccountSettingsModal({ visible, onClose }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [visiblePasswords, setVisiblePasswords] = useState({
+    current: false,
+    next: false,
+    confirm: false,
+  });
+
+  const togglePasswordVisibility = (fieldKey) => {
+    setVisiblePasswords((prev) => ({ ...prev, [fieldKey]: !prev[fieldKey] }));
+  };
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [avatarUpdating, setAvatarUpdating] = useState(false);
 
@@ -229,41 +238,68 @@ export default function AccountSettingsModal({ visible, onClose }) {
           {/* Section: Security */}
           <Text style={[styles.sectionTitle, { color: textMuted }]}>SECURITY</Text>
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-            <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: textMuted }]}>Current Password</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: inputBg, color: textColor, borderColor }]}
-                value={currentPassword}
-                onChangeText={setCurrentPassword}
-                placeholder="Current password"
-                secureTextEntry
-                placeholderTextColor={textMuted}
-              />
-            </View>
-
-            <View style={[styles.inputGroup, { marginTop: 14 }]}>
-              <Text style={[styles.label, { color: textMuted }]}>New Password</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: inputBg, color: textColor, borderColor }]}
-                value={newPassword}
-                onChangeText={setNewPassword}
-                placeholder="New password (min 8 characters)"
-                secureTextEntry
-                placeholderTextColor={textMuted}
-              />
-            </View>
-
-            <View style={[styles.inputGroup, { marginTop: 14 }]}>
-              <Text style={[styles.label, { color: textMuted }]}>Confirm New Password</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: inputBg, color: textColor, borderColor }]}
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                placeholder="Confirm new password"
-                secureTextEntry
-                placeholderTextColor={textMuted}
-              />
-            </View>
+            {[
+              {
+                key: 'current',
+                testID: 'account-current-password-input',
+                label: 'Current Password',
+                placeholder: 'Current password',
+                value: currentPassword,
+                onChangeText: setCurrentPassword,
+              },
+              {
+                key: 'next',
+                testID: 'account-new-password-input',
+                label: 'New Password',
+                placeholder: 'New password (min 8 characters)',
+                value: newPassword,
+                onChangeText: setNewPassword,
+              },
+              {
+                key: 'confirm',
+                testID: 'account-confirm-password-input',
+                label: 'Confirm New Password',
+                placeholder: 'Confirm new password',
+                value: confirmPassword,
+                onChangeText: setConfirmPassword,
+              },
+            ].map((field, idx) => {
+              const isShown = Boolean(visiblePasswords[field.key]);
+              return (
+                <View key={field.key} style={[styles.inputGroup, idx > 0 && { marginTop: 14 }]}>
+                  <Text style={[styles.label, { color: textMuted }]}>{field.label}</Text>
+                  <View style={styles.passwordWrapper}>
+                    <TextInput
+                      testID={field.testID}
+                      style={[
+                        styles.input,
+                        styles.passwordInput,
+                        { backgroundColor: inputBg, color: textColor, borderColor },
+                      ]}
+                      value={field.value}
+                      onChangeText={field.onChangeText}
+                      placeholder={field.placeholder}
+                      secureTextEntry={!isShown}
+                      placeholderTextColor={textMuted}
+                    />
+                    <TouchableOpacity
+                      testID={`${field.testID}-toggle-visibility`}
+                      accessibilityRole="button"
+                      accessibilityLabel={isShown ? 'Hide password' : 'Show password'}
+                      onPress={() => togglePasswordVisibility(field.key)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={styles.eyeToggleBtn}
+                    >
+                      <LucideIcon
+                        name={isShown ? 'eye-off' : 'eye'}
+                        size={18}
+                        color={textMuted}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
           </View>
 
           {/* Save Button */}
@@ -362,6 +398,10 @@ const styles = StyleSheet.create({
   inputGroup: {
     width: '100%',
   },
+  passwordWrapper: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
   label: {
     fontSize: 12,
     fontWeight: '700',
@@ -374,6 +414,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 14,
     fontWeight: '500',
+  },
+  passwordInput: {
+    paddingRight: 44,
+  },
+  eyeToggleBtn: {
+    position: 'absolute',
+    right: 6,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   saveBtn: {
     height: 54,

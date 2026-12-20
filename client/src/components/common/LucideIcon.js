@@ -53,6 +53,8 @@ import {
   AlertCircle,
   MessageSquare,
   FileText,
+  Eye,
+  EyeOff,
 } from 'lucide-react-native';
 
 const ICON_COMPONENTS = {
@@ -108,6 +110,8 @@ const ICON_COMPONENTS = {
   'alert-circle': AlertCircle,
   'message-square': MessageSquare,
   'file-text': FileText,
+  eye: Eye,
+  'eye-off': EyeOff,
   share: Share2,
 };
 
