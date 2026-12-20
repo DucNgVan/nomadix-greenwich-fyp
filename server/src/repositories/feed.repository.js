@@ -104,6 +104,48 @@ class FeedRepository {
     return this.memoriesByTrip.get(key) || [];
   }
 
+  async listUserMemories(userId, tripIds = []) {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return [];
+    const cleanTripIds = Array.isArray(tripIds)
+      ? tripIds.map((id) => String(id || '').trim()).filter(Boolean)
+      : [];
+
+    if (this.isMongoReady()) {
+      try {
+        const docs = await this.memoryModel
+          .find({
+            $or: [
+              { authorId: cleanUserId },
+              ...(cleanTripIds.length > 0 ? [{ tripId: { $in: cleanTripIds } }] : []),
+            ],
+          })
+          .lean();
+        return (docs || []).filter(
+          (m) => String(m.authorId || '') === cleanUserId || cleanTripIds.includes(String(m.tripId || ''))
+        );
+      } catch (err) {
+        logMongoWarn('listUserMemories', err);
+      }
+    }
+
+    const seen = new Set();
+    const collected = [];
+    for (const [tripKey, list] of this.memoriesByTrip.entries()) {
+      for (const mem of list || []) {
+        const matchesUser = String(mem?.authorId || '') === cleanUserId;
+        const matchesTrip = cleanTripIds.includes(String(tripKey));
+        if (!matchesUser && !matchesTrip) continue;
+        const dedupKey = String(mem?.id || `${tripKey}:${collected.length}`);
+        if (!seen.has(dedupKey)) {
+          seen.add(dedupKey);
+          collected.push(mem);
+        }
+      }
+    }
+    return collected;
+  }
+
   async createMemory(tripId, payload) {
     const key = String(tripId);
     const memory = {

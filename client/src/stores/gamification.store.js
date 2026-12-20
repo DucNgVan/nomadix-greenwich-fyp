@@ -115,7 +115,9 @@ export const useGamificationStore = create((set, get) => ({
   levelTitle: 'Novice Explorer',
   nextLevelXp: 300,
   levelFrame: { tier: 'SLATE', label: 'Explorer Slate Ring', borderColor: '#94A3B8', hasCrown: false },
+  tripsCount: 0,
   checkinsCount: 0,
+  hasLoadedProfile: false,
   unlockedBadgesCount: 0,
   earnedBadges: [],
   landmarks: DEFAULT_LANDMARKS,
@@ -130,6 +132,7 @@ export const useGamificationStore = create((set, get) => ({
     levelTitle,
     nextLevelXp,
     levelFrame,
+    tripsCount,
     checkinsCount,
     unlockedBadgesCount,
     earnedBadges,
@@ -146,13 +149,16 @@ export const useGamificationStore = create((set, get) => ({
       levelTitle: resolvedTitle,
       nextLevelXp: resolvedNext,
       levelFrame: levelFrame || state.levelFrame,
+      tripsCount: typeof tripsCount === 'number' ? tripsCount : state.tripsCount,
       checkinsCount: typeof checkinsCount === 'number' ? checkinsCount : state.checkinsCount,
+      hasLoadedProfile: true,
       unlockedBadgesCount:
         typeof unlockedBadgesCount === 'number' ? unlockedBadgesCount : state.unlockedBadgesCount,
       earnedBadges: Array.isArray(earnedBadges) ? earnedBadges : state.earnedBadges,
     }));
 
     const userPatch = { xp, level: resolvedLevel };
+    if (typeof tripsCount === 'number') userPatch.tripsCount = tripsCount;
     if (typeof checkinsCount === 'number') userPatch.checkinsCount = checkinsCount;
     if (typeof unlockedBadgesCount === 'number') userPatch.badgesCount = unlockedBadgesCount;
     syncAuthUserStats(userPatch);
@@ -169,6 +175,7 @@ export const useGamificationStore = create((set, get) => ({
           title: profile.title,
           nextLevelXp: profile.nextLevelXp,
           levelFrame: profile.levelFrame,
+          tripsCount: profile.tripsCount,
           checkinsCount: profile.checkinsCount,
           unlockedBadgesCount: profile.unlockedBadgesCount,
           earnedBadges: Array.isArray(profile.earnedBadges) ? profile.earnedBadges : undefined,
@@ -221,11 +228,16 @@ export const useGamificationStore = create((set, get) => ({
           level: resolvedLevel,
           levelTitle: resolvedTitle,
           nextLevelXp: resolvedNext,
+          checkinsCount: state.checkinsCount + 1,
           landmarks: state.landmarks.map((l) =>
             l.id === landmarkId ? { ...l, isCheckedIn: true } : l
           ),
         }));
-        syncAuthUserStats({ xp: resolvedXp, level: resolvedLevel });
+        syncAuthUserStats({
+          xp: resolvedXp,
+          level: resolvedLevel,
+          checkinsCount: get().checkinsCount,
+        });
         return payload;
       }
     } catch (e) {
@@ -248,7 +260,9 @@ export const useGamificationStore = create((set, get) => ({
       levelTitle: 'Novice Explorer',
       nextLevelXp: 300,
       levelFrame: { tier: 'SLATE', label: 'Explorer Slate Ring', borderColor: '#94A3B8', hasCrown: false },
+      tripsCount: 0,
       checkinsCount: 0,
+      hasLoadedProfile: false,
       unlockedBadgesCount: 0,
       earnedBadges: [],
       landmarks: DEFAULT_LANDMARKS,

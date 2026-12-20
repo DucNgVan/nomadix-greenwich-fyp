@@ -1,6 +1,7 @@
 const gamificationRepository = require('../repositories/gamification.repository');
 const userRepository = require('../repositories/user.repository');
 const itineraryRepository = require('../repositories/itinerary.repository');
+const feedRepository = require('../repositories/feed.repository');
 const { calculateHaversineDistance } = require('../utils/geo.util');
 
 const SOCIAL_XP_REWARDS = {
@@ -309,14 +310,99 @@ class GamificationService {
     return [...staticMapped, ...levelMapped, ...cityEarned];
   }
 
+  async computeTripActivityStats(userId) {
+    if (!userId) {
+      return { tripsCount: 0, completedStopsCount: 0, photoCheckinsCount: 0 };
+    }
+    let memberTrips = [];
+    try {
+      const userTrips = await itineraryRepository.findByUser(userId);
+      const uidStr = String(userId);
+      memberTrips = Array.isArray(userTrips)
+        ? userTrips.filter((t) => {
+            if (!t) return false;
+            const collabs = Array.isArray(t.collaborators) ? t.collaborators : [];
+            const declined = collabs.some(
+              (c) => String(c?.userId) === uidStr && c.status === 'DECLINED'
+            );
+            if (declined) return false;
+            return (
+              String(t.ownerId || '') === uidStr ||
+              collabs.some((c) => String(c?.userId) === uidStr && c.status !== 'DECLINED')
+            );
+          })
+        : [];
+    } catch (_) {
+      memberTrips = [];
+    }
+
+    const completedStopKeys = new Set();
+    const completedStopLookup = new Set();
+    const memberTripIds = [];
+
+    for (const trip of memberTrips) {
+      const tripId = String(trip.id || trip._id || '');
+      if (tripId) memberTripIds.push(tripId);
+      const days = Array.isArray(trip.days) ? trip.days : [];
+      for (let dIdx = 0; dIdx < days.length; dIdx += 1) {
+        const day = days[dIdx] || {};
+        const dayNum = Number(day.dayNumber || day.dayIndex || dIdx + 1);
+        const items = Array.isArray(day.items) ? day.items : [];
+        let nonMealSeq = 0;
+        for (let iIdx = 0; iIdx < items.length; iIdx += 1) {
+          const item = items[iIdx];
+          if (!item) continue;
+          if (!item.isMeal) nonMealSeq += 1;
+          if (item.completed) {
+            const stableKey = item.id
+              ? `${tripId}::${String(item.id)}`
+              : `${tripId}::d${dayNum}-i${iIdx}`;
+            completedStopKeys.add(stableKey);
+            if (item.id) completedStopLookup.add(`${tripId}::${String(item.id)}`);
+            if (!item.isMeal) completedStopLookup.add(`${tripId}::stop-${nonMealSeq}`);
+          }
+        }
+      }
+    }
+
+    const extraMemoryKeys = new Set();
+    try {
+      const memories = await feedRepository.listUserMemories(userId, memberTripIds);
+      for (const mem of memories || []) {
+        if (!mem) continue;
+        const memTripId = String(mem.tripId || '');
+        const memStopId = mem.stopId ? String(mem.stopId) : '';
+        if (memStopId && memTripId && completedStopLookup.has(`${memTripId}::${memStopId}`)) {
+          continue;
+        }
+        const memKey = memStopId && memTripId
+          ? `${memTripId}::${memStopId}`
+          : String(mem.id || `${memTripId}:${extraMemoryKeys.size}`);
+        extraMemoryKeys.add(memKey);
+      }
+    } catch (_) {}
+
+    return {
+      tripsCount: memberTrips.length,
+      completedStopsCount: completedStopKeys.size,
+      photoCheckinsCount: extraMemoryKeys.size,
+    };
+  }
+
   async getUserProfile(userId) {
     const xp = await gamificationRepository.getUserXp(userId);
     const levelInfo = this.calculateLevel(xp);
     await this.evaluateAndUnlockLevelBadges(userId, xp);
-    const [checkins, earnedBadges] = await Promise.all([
+    const [checkins, earnedBadges, tripStats] = await Promise.all([
       gamificationRepository.getUserCheckins(userId),
       this.getAllUserEarnedBadges(userId),
+      this.computeTripActivityStats(userId),
     ]);
+
+    const totalCheckinsCount =
+      (Array.isArray(checkins) ? checkins.length : 0) +
+      tripStats.completedStopsCount +
+      tripStats.photoCheckinsCount;
 
     return {
       xp,
@@ -324,7 +410,8 @@ class GamificationService {
       title: levelInfo.title,
       nextLevelXp: levelInfo.nextLevelXp,
       levelFrame: this.getLevelFrame(levelInfo.level),
-      checkinsCount: checkins.length,
+      tripsCount: tripStats.tripsCount,
+      checkinsCount: totalCheckinsCount,
       unlockedBadgesCount: earnedBadges.length,
       earnedBadges,
     };
@@ -339,28 +426,13 @@ class GamificationService {
           title: 'Novice Explorer',
           nextLevelXp: 300,
           levelFrame: this.getLevelFrame(1),
+          tripsCount: 0,
           checkinsCount: 0,
           unlockedBadgesCount: 0,
           earnedBadges: [],
         };
 
-    let tripsCount = 0;
-    if (userId) {
-      try {
-        const userTrips = await itineraryRepository.findByUser(userId);
-        tripsCount = Array.isArray(userTrips)
-          ? userTrips.filter((t) =>
-              Array.isArray(t?.collaborators)
-                ? t.collaborators.some(
-                    (c) => String(c.userId) === String(userId) && c.status !== 'DECLINED'
-                  )
-                : false
-            ).length
-          : 0;
-      } catch (_) {
-        tripsCount = 0;
-      }
-    }
+    const tripsCount = Number(profile.tripsCount || 0);
 
     const displayName =
       userRec?.full_name || userRec?.fullName || 'Verified Nomadix Traveler';

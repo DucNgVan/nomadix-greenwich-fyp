@@ -47,6 +47,9 @@ export default function ProfileScreen({ onLogout } = {}) {
   const fetchPaymentCards = usePaymentStore((state) => state.fetchCards);
   const fetchBookings = useBookingStore((state) => state.fetchBookings);
   const gamificationLevelFrame = useGamificationStore((state) => state.levelFrame);
+  const gamificationCheckinsCount = useGamificationStore((state) => state.checkinsCount);
+  const gamificationTripsCount = useGamificationStore((state) => state.tripsCount);
+  const hasLoadedGamification = useGamificationStore((state) => state.hasLoadedProfile);
   const earnedBadges = useGamificationStore((state) => state.earnedBadges) || [];
   const storeBadgesCount = useGamificationStore((state) => state.unlockedBadgesCount);
 
@@ -123,8 +126,15 @@ export default function ProfileScreen({ onLogout } = {}) {
 
   const level = user?.level ?? 5;
   const xp = user?.xp ?? 1450;
-  const tripsCount = user?.tripsCount ?? (trips ? trips.length : 0);
-  const checkinsCount = user?.checkinsCount ?? 0;
+  const tripsCount =
+    trips && trips.length > 0
+      ? trips.length
+      : hasLoadedGamification
+      ? gamificationTripsCount
+      : (user?.tripsCount ?? 0);
+  const checkinsCount = hasLoadedGamification
+    ? gamificationCheckinsCount
+    : (user?.checkinsCount ?? gamificationCheckinsCount ?? 0);
   const badgesCount = user?.badgesCount ?? (storeBadgesCount || earnedBadges.length || 0);
   const frameSpec = getLevelFrameSpec(level, gamificationLevelFrame);
   const xpProgressPercent = (() => {

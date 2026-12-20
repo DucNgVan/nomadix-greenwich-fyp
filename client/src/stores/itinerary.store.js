@@ -747,6 +747,75 @@ export const useItineraryStore = create((set, get) => ({
     }
   },
 
+  toggleStopCompleted: async (tripId, dayNumber, stopId, completedOverride) => {
+    if (!tripId || !stopId) return null;
+    const stateSnapshot = get();
+    const targetTrip =
+      (stateSnapshot.currentTrip &&
+        String(stateSnapshot.currentTrip.id || stateSnapshot.currentTrip._id) === String(tripId) &&
+        stateSnapshot.currentTrip) ||
+      (stateSnapshot.trips || []).find((t) => String(t.id || t._id) === String(tripId));
+    if (!targetTrip || !Array.isArray(targetTrip.days)) return null;
+
+    const updatedDays = targetTrip.days.map((day, dIdx) => {
+      const resolvedDayNum = Number(day.dayNumber || day.dayIndex || dIdx + 1);
+      if (Number(dayNumber) && resolvedDayNum !== Number(dayNumber)) return day;
+      let nonMealCounter = 0;
+      const items = (day.items || []).map((item) => {
+        if (!item) return item;
+        if (!item.isMeal) nonMealCounter += 1;
+        const fallbackId = `stop-${nonMealCounter}`;
+        const matches =
+          (item.id && String(item.id) === String(stopId)) ||
+          (!item.isMeal && fallbackId === String(stopId));
+        if (!matches) return item;
+        const nextCompleted =
+          typeof completedOverride === 'boolean' ? completedOverride : !item.completed;
+        return { ...item, completed: nextCompleted };
+      });
+      return { ...day, items };
+    });
+
+    const optimisticTrip = { ...targetTrip, days: updatedDays };
+    set((state) => ({
+      currentTrip:
+        state.currentTrip &&
+        String(state.currentTrip.id || state.currentTrip._id) === String(tripId)
+          ? optimisticTrip
+          : state.currentTrip,
+      trips: (state.trips || []).map((t) =>
+        String(t.id || t._id) === String(tripId) ? optimisticTrip : t
+      ),
+    }));
+
+    try {
+      const res = await apiClient.patch(`/itineraries/${encodeURIComponent(tripId)}`, {
+        days: updatedDays,
+      });
+      const updated = res?.data?.itinerary || res?.itinerary || res?.data || res;
+      if (updated && (updated.id || updated._id)) {
+        const normalized = { ...updated, id: updated.id || String(updated._id) };
+        set((state) => ({
+          currentTrip:
+            state.currentTrip &&
+            String(state.currentTrip.id || state.currentTrip._id) === String(tripId)
+              ? normalized
+              : state.currentTrip,
+          trips: (state.trips || []).map((t) =>
+            String(t.id || t._id) === String(tripId) ? normalized : t
+          ),
+        }));
+      }
+      try {
+        const { useGamificationStore } = require('./gamification.store');
+        useGamificationStore.getState()?.fetchProfile?.();
+      } catch (_) {}
+      return updated || optimisticTrip;
+    } catch (_) {
+      return optimisticTrip;
+    }
+  },
+
   updateTripMeta: async (tripId, patch = {}) => {
     if (!tripId) return null;
     const cleanPatch = {};

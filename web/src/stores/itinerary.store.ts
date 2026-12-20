@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
 import { hasValidPrivateSession, registerSessionReset, useAuthStore } from './auth.store';
+import { useGamificationStore } from './gamification.store';
 import { loadOfflineTripsSnapshot, saveOfflineTripsSnapshot } from '../utils/offlineCache';
 
 export interface StopItem {
@@ -667,6 +668,7 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
         days: updatedDays,
         ...(allDone ? { status: 'COMPLETED', progressPercentage: 100 } : {}),
       });
+      useGamificationStore.getState()?.fetchProfile?.().catch?.(() => {});
     } catch {
       // keep optimistic
     }

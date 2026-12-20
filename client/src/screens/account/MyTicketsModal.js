@@ -80,7 +80,6 @@ export default function MyTicketsModal({ visible, onClose }) {
     : [];
 
   const [activeTab, setActiveTab] = useState('upcoming');
-  const [selectedTicketIndex, setSelectedTicketIndex] = useState(0);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [isBoardingPassOpen, setIsBoardingPassOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
@@ -100,7 +99,6 @@ export default function MyTicketsModal({ visible, onClose }) {
 
   const displayList = filteredTickets.length > 0 ? filteredTickets : activeTab === 'upcoming' ? bookedTickets : [];
   const hasTickets = displayList.length > 0;
-  const currentTicket = hasTickets ? (displayList[selectedTicketIndex] || displayList[0]) : null;
 
   const bg = isDark ? '#121316' : '#F8FAFC';
   const cardBg = isDark ? '#1C1D21' : '#FFFFFF';
@@ -117,22 +115,284 @@ export default function MyTicketsModal({ visible, onClose }) {
     Alert.alert('Share Ticket', 'Booking reference ready to share with squad.');
   };
 
-  const originCode = currentTicket?.origin || 'SGN';
-  const destCode = currentTicket?.destination || 'DAD';
-  const originCity = currentTicket?.originCity || getCityNameByIata(originCode, originCode);
-  const destCity = currentTicket?.destinationCity || getCityNameByIata(destCode, destCode);
-  const depTime = extractTime(currentTicket?.departureTime, currentTicket?.departs || '07:00');
-  const arrTime = extractTime(currentTicket?.arrivalTime, '09:00');
-  const durationText = currentTicket?.duration || formatTicketDuration(currentTicket?.durationMinutes);
-  const dateHeader = formatTicketDateHeader(currentTicket?.departureTime, currentTicket?.date);
-  const dateReadable = formatTicketDateReadable(currentTicket?.departureTime, currentTicket?.date);
-  const carrierCode = (currentTicket?.airlineCode || currentTicket?.flightNumber?.slice(0, 2) || 'VN').toUpperCase();
-  const logoUri = currentTicket?.airlineLogo || `https://images.kiwi.com/airlines/64x64/${carrierCode}.png`;
-  const seatCode = currentTicket?.seat?.code || (typeof currentTicket?.seat === 'string' ? currentTicket.seat : '12A');
-  const formattedPaid =
-    currentTicket?.currency === 'USD'
-      ? `$${Number(currentTicket?.totalPrice || 0).toLocaleString('en-US')}`
-      : `${Number(currentTicket?.totalPrice || 0).toLocaleString('vi-VN')}₫`;
+  const renderTicketItem = (ticketItem, idx) => {
+    const suffix = idx === 0 ? '' : `-${idx}`;
+    const originCode = ticketItem?.origin || 'SGN';
+    const destCode = ticketItem?.destination || 'DAD';
+    const originCity = ticketItem?.originCity || getCityNameByIata(originCode, originCode);
+    const destCity = ticketItem?.destinationCity || getCityNameByIata(destCode, destCode);
+    const depTime = extractTime(ticketItem?.departureTime, ticketItem?.departs || '07:00');
+    const arrTime = extractTime(ticketItem?.arrivalTime, '09:00');
+    const durationText = ticketItem?.duration || formatTicketDuration(ticketItem?.durationMinutes);
+    const dateHeader = formatTicketDateHeader(ticketItem?.departureTime, ticketItem?.date);
+    const dateReadable = formatTicketDateReadable(ticketItem?.departureTime, ticketItem?.date);
+    const carrierCode = (ticketItem?.airlineCode || ticketItem?.flightNumber?.slice(0, 2) || 'VN').toUpperCase();
+    const logoUri = ticketItem?.airlineLogo || `https://images.kiwi.com/airlines/64x64/${carrierCode}.png`;
+    const seatCode = ticketItem?.seat?.code || (typeof ticketItem?.seat === 'string' ? ticketItem.seat : '12A');
+    const formattedPaid =
+      ticketItem?.currency === 'USD'
+        ? `$${Number(ticketItem?.totalPrice || 0).toLocaleString('en-US')}`
+        : `${Number(ticketItem?.totalPrice || 0).toLocaleString('vi-VN')}₫`;
+
+    return (
+      <View
+        key={ticketItem.id || ticketItem.pnr || idx}
+        style={[styles.ticketEntryBlock, idx > 0 && { marginTop: 22 }]}
+      >
+        <View testID={`ticket-stack-wrapper${suffix}`} style={styles.ticketStackWrapper}>
+          <View
+            testID={`ticket-stack-front-card${suffix}`}
+            style={[styles.boardingPassCard, { backgroundColor: cardBg, borderColor }]}
+          >
+            {/* 1. Executive Dark Header Strip (#0E1B2C) */}
+            <View style={styles.bpHeaderRow}>
+              <View style={styles.bpHeaderLeft}>
+                <Image
+                  source={{ uri: logoUri }}
+                  style={styles.carrierLogoImage}
+                  resizeMode="contain"
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.bpAirlineName} numberOfLines={1}>
+                    {ticketItem.airlineName || 'Vietnam Airlines'}
+                  </Text>
+                  <Text style={styles.bpAircraftSub} numberOfLines={1}>
+                    {ticketItem.aircraft || 'Airbus A321'} · {ticketItem.flightNumber || 'VN-0240'}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.statusBadge,
+                    ticketItem.status === 'REFUNDED' && { backgroundColor: 'rgba(239, 68, 68, 0.2)' },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statusBadgeText,
+                      ticketItem.status === 'REFUNDED' && { color: '#FCA5A5' },
+                    ]}
+                  >
+                    {ticketItem.status === 'REFUNDED' ? 'Refunded' : 'Confirmed'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.bpHeaderNotchDivider} />
+
+              <View style={styles.bpHeaderRight}>
+                <Text
+                  style={styles.bpDateHeaderText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                >
+                  {dateHeader}
+                </Text>
+              </View>
+            </View>
+
+            {/* 2. Perforated Ticket Body (Main ~72% + Perforation Line + Stub ~28%) */}
+            <View style={[styles.bpBodyRow, { backgroundColor: cardBg }]}>
+              {/* Main Left Section */}
+              <View testID={`flight-ticket-main${suffix}`} style={styles.bpMainBody}>
+                {/* Route Row: FROM | Arc | TO */}
+                <View style={styles.routeRow}>
+                  <View style={styles.stationCol}>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>FROM</Text>
+                    <Text
+                      style={[styles.airportCode, { color: textColor }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                    >
+                      {originCode}
+                    </Text>
+                    <Text style={[styles.cityName, { color: textMuted }]} numberOfLines={1}>
+                      {originCity}
+                    </Text>
+                    <Text style={[styles.timeText, { color: textColor }]}>{depTime}</Text>
+                  </View>
+
+                  <View style={styles.trajectoryCol}>
+                    <Text style={[styles.durationText, { color: textMuted }]} numberOfLines={1}>
+                      {durationText}
+                    </Text>
+                    <View style={styles.arcLineContainer}>
+                      <View style={[styles.arcDashedLine, { borderColor: isDark ? '#475569' : '#CBD5E1' }]} />
+                      <View style={[styles.planeIconWrapper, { backgroundColor: cardBg }]}>
+                        <Text style={[styles.planeIcon, { color: textColor }]}>✈</Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={[styles.stationCol, { alignItems: 'flex-end' }]}>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>TO</Text>
+                    <Text
+                      style={[styles.airportCode, { color: textColor }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                    >
+                      {destCode}
+                    </Text>
+                    <Text style={[styles.cityName, { color: textMuted, textAlign: 'right' }]} numberOfLines={1}>
+                      {destCity}
+                    </Text>
+                    <Text style={[styles.timeText, { color: textColor }]}>{arrTime}</Text>
+                  </View>
+                </View>
+
+                {/* Meta Info Grid: FLIGHT | SEAT | PNR */}
+                <View style={[styles.infoGridRow, { borderTopColor: borderColor }]}>
+                  <View style={styles.infoGridCol}>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>FLIGHT</Text>
+                    <Text style={[styles.infoGridVal, { color: textColor }]}>
+                      {ticketItem.flightNumber || 'VN-0240'}
+                    </Text>
+                  </View>
+                  <View style={styles.infoGridCol}>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>SEAT</Text>
+                    <Text style={[styles.infoGridVal, { color: textColor }]}>{seatCode}</Text>
+                  </View>
+                  <View style={styles.infoGridCol}>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>PNR</Text>
+                    <Text style={[styles.infoGridVal, { color: textColor }]} numberOfLines={1}>
+                      {ticketItem.pnr || 'VN-8X2K9P'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Passenger & Date Row */}
+                <View style={[styles.passengerMetaRow, { borderTopColor: borderColor }]}>
+                  <Text style={[styles.passengerMetaText, { color: textMuted }]} numberOfLines={1}>
+                    {ticketItem.passenger?.fullName || user?.fullName || 'Traveler'} · {dateReadable}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Vertical Perforation Divider with Top & Bottom Cutout Notches */}
+              <View testID={`ticket-perforation-line${suffix}`} style={styles.perforationWrapper}>
+                <View style={[styles.perforationNotchTop, { backgroundColor: bg }]} />
+                <View
+                  style={[
+                    styles.perforationDashedLine,
+                    { borderColor: isDark ? '#334155' : '#CBD5E1' },
+                  ]}
+                />
+                <View style={[styles.perforationNotchBottom, { backgroundColor: bg }]} />
+              </View>
+
+              {/* Right Stub (~28%) */}
+              <View testID={`flight-ticket-stub${suffix}`} style={[styles.stubBody, { backgroundColor: stubBg }]}>
+                <View style={styles.stubFareGroup}>
+                  <Text style={[styles.fieldLabel, { color: textMuted }]}>PAID</Text>
+                  <Text
+                    style={[styles.stubPriceText, { color: textColor }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {formattedPaid}
+                  </Text>
+                  <Text style={[styles.stubTierText, { color: textMuted }]}>
+                    {ticketItem.fareTier || ticketItem.cabinClass || 'Economy'}
+                  </Text>
+                </View>
+
+                <View style={styles.stubBarcodeBox}>
+                  <View style={styles.stubBarcodeBars}>
+                    {[2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 2, 3, 1, 2, 1, 3, 2].map((w, bIdx) => (
+                      <View
+                        key={bIdx}
+                        style={{
+                          width: w,
+                          height: 26,
+                          backgroundColor: isDark ? '#E2E8F0' : '#0F172A',
+                          borderRadius: 0.5,
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Horizontal Perforation Tear & Full Scan Barcode Strip */}
+            <View style={styles.horizontalPerforationRow}>
+              <View style={[styles.hCutoutLeft, { backgroundColor: bg }]} />
+              <View style={[styles.hDashedLine, { borderColor: isDark ? '#334155' : '#CBD5E1' }]} />
+              <View style={[styles.hCutoutRight, { backgroundColor: bg }]} />
+            </View>
+
+            <View style={styles.scanBarcodeWrap}>
+              <BarcodeStripes
+                code={ticketItem.pnr || 'VN-8X2K9P'}
+                color={textColor}
+                bgColor={isDark ? '#162235' : '#FAFAFA'}
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* Action Buttons Row */}
+        <View style={styles.actionsRow}>
+          <TouchableOpacity
+            testID={`btn-view-boarding-pass${suffix}`}
+            style={[styles.primaryActionBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0E1B2C' }]}
+            onPress={() => {
+              setSelectedTicket(ticketItem);
+              setIsBoardingPassOpen(true);
+            }}
+            activeOpacity={0.8}
+          >
+            <TicketIcon size={20} color={isDark ? '#0E1B2C' : '#FFFFFF'} />
+            <Text style={[styles.primaryActionText, { color: isDark ? '#0E1B2C' : '#FFFFFF' }]}>
+              Boarding pass
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            testID={`btn-download-ticket${suffix}`}
+            style={[styles.iconActionBtn, { borderColor, backgroundColor: cardBg }]}
+            onPress={handleDownload}
+            activeOpacity={0.7}
+          >
+            <DownloadIcon size={20} color={textColor} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            testID={`btn-share-ticket${suffix}`}
+            style={[styles.iconActionBtn, { borderColor, backgroundColor: cardBg }]}
+            onPress={handleShare}
+            activeOpacity={0.7}
+          >
+            <ShareIcon size={20} color={textColor} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Change or refund ticket Support Link */}
+        <TouchableOpacity
+          testID={`btn-ticket-support-link${suffix}`}
+          style={[styles.supportCard, { backgroundColor: cardBg, borderColor }]}
+          onPress={() => {
+            setSelectedTicket(ticketItem);
+            setIsSupportOpen(true);
+          }}
+          activeOpacity={0.7}
+        >
+          <View style={styles.supportLeft}>
+            <View style={[styles.supportIconBadge, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
+              <SupportIcon size={18} color={textColor} />
+            </View>
+            <View>
+              <Text style={[styles.supportTitle, { color: textColor }]}>Change or refund ticket</Text>
+              <Text style={[styles.supportSub, { color: textMuted }]}>Ticket Support & Refunds</Text>
+            </View>
+          </View>
+          <ChevronRightIcon size={18} color={textMuted} />
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   return (
     <View testID="subscreen-tickets" style={[styles.container, { backgroundColor: bg }]}>
@@ -161,7 +421,6 @@ export default function MyTicketsModal({ visible, onClose }) {
             ]}
             onPress={() => {
               setActiveTab('upcoming');
-              setSelectedTicketIndex(0);
             }}
             activeOpacity={0.8}
           >
@@ -184,7 +443,6 @@ export default function MyTicketsModal({ visible, onClose }) {
             ]}
             onPress={() => {
               setActiveTab('past');
-              setSelectedTicketIndex(0);
             }}
             activeOpacity={0.8}
           >
@@ -200,289 +458,11 @@ export default function MyTicketsModal({ visible, onClose }) {
           </TouchableOpacity>
         </View>
 
-        {/* Unified Perforated Boarding Pass Ticket Card (Matching FlightCard Main Format) */}
-        {hasTickets && currentTicket ? (
-          <>
-            {displayList.length > 1 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
-                {displayList.map((t, idx) => {
-                  const active = idx === selectedTicketIndex;
-                  return (
-                    <TouchableOpacity
-                      key={t.id || idx}
-                      onPress={() => setSelectedTicketIndex(idx)}
-                      style={[
-                        styles.ticketSelectorPill,
-                        {
-                          backgroundColor: active ? (isDark ? '#FFFFFF' : '#0E1B2C') : cardBg,
-                          borderColor: active ? (isDark ? '#FFFFFF' : '#0E1B2C') : borderColor,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          fontWeight: '700',
-                          color: active ? (isDark ? '#0E1B2C' : '#FFFFFF') : textColor,
-                        }}
-                      >
-                        {t.origin} → {t.destination} · {t.pnr}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            )}
-
-            <View testID="ticket-stack-wrapper" style={styles.ticketStackWrapper}>
-              <View
-                testID="ticket-stack-front-card"
-                style={[styles.boardingPassCard, { backgroundColor: cardBg, borderColor }]}
-              >
-                {/* 1. Executive Dark Header Strip (#0E1B2C) */}
-                <View style={styles.bpHeaderRow}>
-                  <View style={styles.bpHeaderLeft}>
-                    <Image
-                      source={{ uri: logoUri }}
-                      style={styles.carrierLogoImage}
-                      resizeMode="contain"
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.bpAirlineName} numberOfLines={1}>
-                        {currentTicket.airlineName || 'Vietnam Airlines'}
-                      </Text>
-                      <Text style={styles.bpAircraftSub} numberOfLines={1}>
-                        {currentTicket.aircraft || 'Airbus A321'} · {currentTicket.flightNumber || 'VN-0240'}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        currentTicket.status === 'REFUNDED' && { backgroundColor: 'rgba(239, 68, 68, 0.2)' },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusBadgeText,
-                          currentTicket.status === 'REFUNDED' && { color: '#FCA5A5' },
-                        ]}
-                      >
-                        {currentTicket.status === 'REFUNDED' ? 'Refunded' : 'Confirmed'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.bpHeaderNotchDivider} />
-
-                  <View style={styles.bpHeaderRight}>
-                    <Text
-                      style={styles.bpDateHeaderText}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.78}
-                    >
-                      {dateHeader}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 2. Perforated Ticket Body (Main ~72% + Perforation Line + Stub ~28%) */}
-                <View style={[styles.bpBodyRow, { backgroundColor: cardBg }]}>
-                  {/* Main Left Section */}
-                  <View testID="flight-ticket-main" style={styles.bpMainBody}>
-                    {/* Route Row: FROM | Arc | TO */}
-                    <View style={styles.routeRow}>
-                      <View style={styles.stationCol}>
-                        <Text style={[styles.fieldLabel, { color: textMuted }]}>FROM</Text>
-                        <Text
-                          style={[styles.airportCode, { color: textColor }]}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.78}
-                        >
-                          {originCode}
-                        </Text>
-                        <Text style={[styles.cityName, { color: textMuted }]} numberOfLines={1}>
-                          {originCity}
-                        </Text>
-                        <Text style={[styles.timeText, { color: textColor }]}>{depTime}</Text>
-                      </View>
-
-                      <View style={styles.trajectoryCol}>
-                        <Text style={[styles.durationText, { color: textMuted }]} numberOfLines={1}>
-                          {durationText}
-                        </Text>
-                        <View style={styles.arcLineContainer}>
-                          <View style={[styles.arcDashedLine, { borderColor: isDark ? '#475569' : '#CBD5E1' }]} />
-                          <View style={[styles.planeIconWrapper, { backgroundColor: cardBg }]}>
-                            <Text style={[styles.planeIcon, { color: textColor }]}>✈</Text>
-                          </View>
-                        </View>
-                      </View>
-
-                      <View style={[styles.stationCol, { alignItems: 'flex-end' }]}>
-                        <Text style={[styles.fieldLabel, { color: textMuted }]}>TO</Text>
-                        <Text
-                          style={[styles.airportCode, { color: textColor }]}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.78}
-                        >
-                          {destCode}
-                        </Text>
-                        <Text style={[styles.cityName, { color: textMuted, textAlign: 'right' }]} numberOfLines={1}>
-                          {destCity}
-                        </Text>
-                        <Text style={[styles.timeText, { color: textColor }]}>{arrTime}</Text>
-                      </View>
-                    </View>
-
-                    {/* Meta Info Grid: FLIGHT | SEAT | PNR */}
-                    <View style={[styles.infoGridRow, { borderTopColor: borderColor }]}>
-                      <View style={styles.infoGridCol}>
-                        <Text style={[styles.fieldLabel, { color: textMuted }]}>FLIGHT</Text>
-                        <Text style={[styles.infoGridVal, { color: textColor }]}>
-                          {currentTicket.flightNumber || 'VN-0240'}
-                        </Text>
-                      </View>
-                      <View style={styles.infoGridCol}>
-                        <Text style={[styles.fieldLabel, { color: textMuted }]}>SEAT</Text>
-                        <Text style={[styles.infoGridVal, { color: textColor }]}>{seatCode}</Text>
-                      </View>
-                      <View style={styles.infoGridCol}>
-                        <Text style={[styles.fieldLabel, { color: textMuted }]}>PNR</Text>
-                        <Text style={[styles.infoGridVal, { color: textColor }]} numberOfLines={1}>
-                          {currentTicket.pnr || 'VN-8X2K9P'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Passenger & Date Row */}
-                    <View style={[styles.passengerMetaRow, { borderTopColor: borderColor }]}>
-                      <Text style={[styles.passengerMetaText, { color: textMuted }]} numberOfLines={1}>
-                        {currentTicket.passenger?.fullName || user?.fullName || 'Traveler'} · {dateReadable}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Vertical Perforation Divider with Top & Bottom Cutout Notches */}
-                  <View testID="ticket-perforation-line" style={styles.perforationWrapper}>
-                    <View style={[styles.perforationNotchTop, { backgroundColor: bg }]} />
-                    <View
-                      style={[
-                        styles.perforationDashedLine,
-                        { borderColor: isDark ? '#334155' : '#CBD5E1' },
-                      ]}
-                    />
-                    <View style={[styles.perforationNotchBottom, { backgroundColor: bg }]} />
-                  </View>
-
-                  {/* Right Stub (~30%) */}
-                  <View testID="flight-ticket-stub" style={[styles.stubBody, { backgroundColor: stubBg }]}>
-                    <View style={styles.stubFareGroup}>
-                      <Text style={[styles.fieldLabel, { color: textMuted }]}>PAID</Text>
-                      <Text
-                        style={[styles.stubPriceText, { color: textColor }]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                      >
-                        {formattedPaid}
-                      </Text>
-                      <Text style={[styles.stubTierText, { color: textMuted }]}>
-                        {currentTicket.fareTier || currentTicket.cabinClass || 'Economy'}
-                      </Text>
-                    </View>
-
-                    <View style={styles.stubBarcodeBox}>
-                      <View style={styles.stubBarcodeBars}>
-                        {[2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 2, 3, 1, 2, 1, 3, 2].map((w, idx) => (
-                          <View
-                            key={idx}
-                            style={{
-                              width: w,
-                              height: 26,
-                              backgroundColor: isDark ? '#E2E8F0' : '#0F172A',
-                              borderRadius: 0.5,
-                            }}
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Horizontal Perforation Tear & Full Scan Barcode Strip */}
-                <View style={styles.horizontalPerforationRow}>
-                  <View style={[styles.hCutoutLeft, { backgroundColor: bg }]} />
-                  <View style={[styles.hDashedLine, { borderColor: isDark ? '#334155' : '#CBD5E1' }]} />
-                  <View style={[styles.hCutoutRight, { backgroundColor: bg }]} />
-                </View>
-
-                <View style={styles.scanBarcodeWrap}>
-                  <BarcodeStripes
-                    code={currentTicket.pnr || 'VN-8X2K9P'}
-                    color={textColor}
-                    bgColor={isDark ? '#162235' : '#FAFAFA'}
-                  />
-                </View>
-              </View>
-            </View>
-
-            {/* Action Buttons Row */}
-            <View style={styles.actionsRow}>
-              <TouchableOpacity
-                testID="btn-view-boarding-pass"
-                style={[styles.primaryActionBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0E1B2C' }]}
-                onPress={() => {
-                  setSelectedTicket(currentTicket);
-                  setIsBoardingPassOpen(true);
-                }}
-                activeOpacity={0.8}
-              >
-                <TicketIcon size={20} color={isDark ? '#0E1B2C' : '#FFFFFF'} />
-                <Text style={[styles.primaryActionText, { color: isDark ? '#0E1B2C' : '#FFFFFF' }]}>
-                  Boarding pass
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                testID="btn-download-ticket"
-                style={[styles.iconActionBtn, { borderColor, backgroundColor: cardBg }]}
-                onPress={handleDownload}
-                activeOpacity={0.7}
-              >
-                <DownloadIcon size={20} color={textColor} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                testID="btn-share-ticket"
-                style={[styles.iconActionBtn, { borderColor, backgroundColor: cardBg }]}
-                onPress={handleShare}
-                activeOpacity={0.7}
-              >
-                <ShareIcon size={20} color={textColor} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Change or refund ticket Support Link */}
-            <TouchableOpacity
-              testID="btn-ticket-support-link"
-              style={[styles.supportCard, { backgroundColor: cardBg, borderColor }]}
-              onPress={() => setIsSupportOpen(true)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.supportLeft}>
-                <View style={[styles.supportIconBadge, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
-                  <SupportIcon size={18} color={textColor} />
-                </View>
-                <View>
-                  <Text style={[styles.supportTitle, { color: textColor }]}>Change or refund ticket</Text>
-                  <Text style={[styles.supportSub, { color: textMuted }]}>Ticket Support & Refunds</Text>
-                </View>
-              </View>
-              <ChevronRightIcon size={18} color={textMuted} />
-            </TouchableOpacity>
-          </>
+        {/* Vertical Stacked List of ALL Perforated Boarding Pass Ticket Cards */}
+        {hasTickets ? (
+          <View testID="tickets-vertical-list">
+            {displayList.map((ticketItem, idx) => renderTicketItem(ticketItem, idx))}
+          </View>
         ) : (
           <View testID="tickets-empty-state" style={styles.emptyContainer}>
             <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? '#1C1D21' : '#F1F5F9' }]}>
@@ -499,14 +479,14 @@ export default function MyTicketsModal({ visible, onClose }) {
       {/* Boarding Pass Modal */}
       <BoardingPassModal
         visible={isBoardingPassOpen}
-        ticket={selectedTicket || currentTicket}
+        ticket={selectedTicket || displayList[0] || null}
         onClose={() => setIsBoardingPassOpen(false)}
       />
 
       {/* Ticket Support Modal */}
       <TicketSupportModal
         visible={isSupportOpen}
-        ticket={currentTicket}
+        ticket={selectedTicket || displayList[0] || null}
         onClose={() => setIsSupportOpen(false)}
       />
     </View>
@@ -571,12 +551,8 @@ const styles = StyleSheet.create({
   segmentTextActive: {
     fontWeight: '800',
   },
-  ticketSelectorPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 99,
-    borderWidth: 1,
-    marginRight: 8,
+  ticketEntryBlock: {
+    width: '100%',
   },
   ticketStackWrapper: {
     marginTop: 2,

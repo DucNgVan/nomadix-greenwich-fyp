@@ -172,21 +172,52 @@ export default function PlanScreen() {
   const celebratedDaysRef = React.useRef(new Set());
   const hasPromptedTripCompleteRef = React.useRef(false);
 
-  // Interactive Itinerary Stop Completion (Set of completed stop IDs)
+  // Interactive Itinerary Stop Completion (Set of completed stop IDs hydrated from trip days)
   const [completedStopIds, setCompletedStopIds] = useState(new Set());
+
+  React.useEffect(() => {
+    const days = Array.isArray(trip?.days) ? trip.days : [];
+    const hydrated = new Set();
+    for (const day of days) {
+      let nonMealSeq = 0;
+      for (const item of day?.items || []) {
+        if (!item) continue;
+        if (!item.isMeal) nonMealSeq += 1;
+        if (item.completed) {
+          if (item.id) hydrated.add(String(item.id));
+          if (!item.isMeal) hydrated.add(`stop-${nonMealSeq}`);
+        }
+      }
+    }
+    setCompletedStopIds(hydrated);
+  }, [trip?.id, trip?._id, trip?.days]);
 
   const toggleStopCompletion = (stopId, stopObj = null) => {
     if (!canEditTrip) return;
     const wasCompleted = completedStopIds.has(stopId);
+    const nextCompleted = !wasCompleted;
     setCompletedStopIds((prev) => {
       const next = new Set(prev);
-      if (next.has(stopId)) {
-        next.delete(stopId);
-      } else {
+      if (nextCompleted) {
         next.add(stopId);
+      } else {
+        next.delete(stopId);
       }
       return next;
     });
+    const tid = String(trip?.id || trip?._id || '');
+    if (tid) {
+      if (typeof toggleStopCompleted === 'function') {
+        toggleStopCompleted(tid, selectedDayIndex, stopId, nextCompleted);
+      } else {
+        useItineraryStore.getState?.()?.toggleStopCompleted?.(
+          tid,
+          selectedDayIndex,
+          stopId,
+          nextCompleted
+        );
+      }
+    }
     if (!wasCompleted && stopObj) {
       setActiveMemoryStop({
         stop: { ...stopObj, id: stopObj.id || stopId },
@@ -217,6 +248,7 @@ export default function PlanScreen() {
     setCurrentTrip,
     fetchStopAlternatives,
     editItineraryDay,
+    toggleStopCompleted,
     updateTripMeta,
     deleteTrip,
     isOfflineSnapshot,

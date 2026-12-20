@@ -132,12 +132,10 @@ export const useMemoryStore = create((set, get) => ({
               ),
             },
           }));
-          if (saved.unlockedCityBadge) {
-            try {
-              const { useGamificationStore } = require('./gamification.store');
-              useGamificationStore.getState()?.fetchProfile?.();
-            } catch (_) {}
-          }
+          try {
+            const { useGamificationStore } = require('./gamification.store');
+            useGamificationStore.getState()?.fetchProfile?.();
+          } catch (_) {}
           return saved;
         }
         return null;
