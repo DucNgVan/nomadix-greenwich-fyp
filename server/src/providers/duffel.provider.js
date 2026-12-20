@@ -354,6 +354,19 @@ class DuffelProvider {
   }
 
   /**
+   * Fetch live Duffel Offer (amount, currency, passengers[].id, slices[].id, conditions).
+   */
+  async getOffer(offerId) {
+    if (!offerId) {
+      throw new Error('offerId is required');
+    }
+    return this._duffelRequest(`/air/offers/${encodeURIComponent(offerId)}`, {
+      method: 'GET',
+      timeoutMs: 12000,
+    });
+  }
+
+  /**
    * Create a real Duffel Air Order funded via Merchant Balance (Merchant-of-Record model).
    */
   async createOrder({ offerId, amount, currency = 'USD', passengers = [], metadata = {} }) {

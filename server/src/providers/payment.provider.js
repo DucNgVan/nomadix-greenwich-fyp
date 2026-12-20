@@ -301,6 +301,156 @@ class PaymentProvider {
     if (sigBuf.length !== expBuf.length) return false;
     return crypto.timingSafeEqual(sigBuf, expBuf);
   }
+
+  /**
+   * Dispatch refund back to original payment gateway (VNPay 2.1.0 merchant_webapi refund or Card/MoMo sandbox).
+   * Falls back cleanly to MANUAL_GATEWAY_FALLBACK if VNPay Sandbox account lacks automated refund activation.
+   */
+  async refundGatewayTransaction({
+    paymentMethod = 'CREDIT_CARD',
+    transactionReference,
+    gatewayTransactionId = null,
+    amountVnd = 0,
+    refundAmountVnd = 0,
+    paidAt = null,
+    createdBy = 'Nomadix Back-Office',
+    ipAddress = '127.0.0.1',
+    orderInfo = null,
+  } = {}) {
+    const method = String(paymentMethod || 'CREDIT_CARD').toUpperCase();
+    const safeRefundVnd = Math.max(0, Math.round(Number(refundAmountVnd || amountVnd || 0)));
+
+    if (!transactionReference || safeRefundVnd <= 0) {
+      return {
+        dispatched: false,
+        gateway: method,
+        status: 'SKIPPED_ZERO_OR_NO_REF',
+        refundTransactionId: null,
+        responseCode: 'SKIPPED',
+        message: 'No positive gateway refund amount or reference.',
+      };
+    }
+
+    if (method === 'VNPAY' && this.isVnpayLive()) {
+      const tmnCode = String(process.env.VNPAY_TMN_CODE || '').trim();
+      const hashSecret = String(process.env.VNPAY_HASH_SECRET || '').trim();
+      const refundApiUrl =
+        process.env.VNPAY_API_URL || 'https://sandbox.vnpayment.vn/merchant_webapi/api/transaction';
+      const vnpRequestId = `RF${Date.now()}${crypto.randomBytes(3).toString('hex')}`.slice(0, 32);
+      const vnpVersion = '2.1.0';
+      const vnpCommand = 'refund';
+      const vnpTxnType = Number(amountVnd) > 0 && safeRefundVnd < Math.round(Number(amountVnd)) ? '03' : '02';
+      const vnpTxnRef = String(transactionReference).slice(0, 100);
+      const vnpAmount = String(safeRefundVnd * 100);
+      const vnpTxnNo = gatewayTransactionId ? String(gatewayTransactionId).replace(/\D/g, '') : '';
+      const origDateObj = paidAt ? new Date(paidAt) : new Date();
+      const vnpTxnDate = formatVnpDate(Number.isNaN(origDateObj.getTime()) ? new Date() : origDateObj, 0);
+      const vnpCreateDate = formatVnpDate(new Date(), 0);
+      const vnpCreateBy = sanitizeVnpOrderInfo(createdBy || 'NomadixAdmin').slice(0, 40) || 'NomadixAdmin';
+      const vnpIpAddr = sanitizeVnpIp(ipAddress);
+      const vnpOrderInfo = sanitizeVnpOrderInfo(orderInfo || `Refund booking ${vnpTxnRef}`);
+
+      // VNPay 2.1.0 merchant_webapi strictly signs fields in fixed pipe-delimited positional order
+      const signData = [
+        vnpRequestId,
+        vnpVersion,
+        vnpCommand,
+        tmnCode,
+        vnpTxnType,
+        vnpTxnRef,
+        vnpAmount,
+        vnpTxnNo,
+        vnpTxnDate,
+        vnpCreateBy,
+        vnpCreateDate,
+        vnpIpAddr,
+        vnpOrderInfo,
+      ].join('|');
+
+      const vnpSecureHash = crypto
+        .createHmac('sha512', hashSecret)
+        .update(Buffer.from(signData, 'utf-8'))
+        .digest('hex');
+
+      const bodyPayload = {
+        vnp_RequestId: vnpRequestId,
+        vnp_Version: vnpVersion,
+        vnp_Command: vnpCommand,
+        vnp_TmnCode: tmnCode,
+        vnp_TransactionType: vnpTxnType,
+        vnp_TxnRef: vnpTxnRef,
+        vnp_Amount: Number(vnpAmount),
+        vnp_TransactionNo: vnpTxnNo,
+        vnp_TransactionDate: vnpTxnDate,
+        vnp_CreateBy: vnpCreateBy,
+        vnp_CreateDate: vnpCreateDate,
+        vnp_IpAddr: vnpIpAddr,
+        vnp_OrderInfo: vnpOrderInfo,
+        vnp_SecureHash: vnpSecureHash,
+      };
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(refundApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(bodyPayload),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        const data = await res.json().catch(() => ({}));
+        const rspCode = String(data?.vnp_ResponseCode || res.status || '');
+        if (res.ok && rspCode === '00') {
+          return {
+            dispatched: true,
+            gateway: 'VNPAY',
+            status: 'DISPATCHED_TO_GATEWAY',
+            refundTransactionId: data.vnp_TransactionNo || vnpRequestId,
+            responseCode: rspCode,
+            message: data.vnp_Message || 'Refund accepted by VNPay gateway',
+          };
+        }
+
+        if (process.env.NODE_ENV !== 'test') {
+          console.warn(
+            `[VNPay] Refund sandbox response (${rspCode}): ${data?.vnp_Message || 'Manual disbursement required'}`
+          );
+        }
+        return {
+          dispatched: false,
+          gateway: 'VNPAY',
+          status: 'MANUAL_GATEWAY_FALLBACK',
+          refundTransactionId: null,
+          responseCode: rspCode || 'ERR',
+          message:
+            data?.vnp_Message ||
+            'VNPay Sandbox declined automatic refund API; Finance team must finalize payout in VNPay Portal.',
+        };
+      } catch (err) {
+        clearTimeout(timer);
+        return {
+          dispatched: false,
+          gateway: 'VNPAY',
+          status: 'MANUAL_GATEWAY_FALLBACK',
+          refundTransactionId: null,
+          responseCode: 'NETWORK_ERROR',
+          message: err.message || 'VNPay refund API unreachable',
+        };
+      }
+    }
+
+    // Credit Card / MoMo / Stripe Sandbox simulated settlement
+    const simId = `RF-${method.slice(0, 3)}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    return {
+      dispatched: true,
+      gateway: method,
+      status: 'DISPATCHED_TO_GATEWAY',
+      refundTransactionId: simId,
+      responseCode: '00',
+      message: `Sandbox refund dispatched via ${method}`,
+    };
+  }
 }
 
 module.exports = new PaymentProvider();

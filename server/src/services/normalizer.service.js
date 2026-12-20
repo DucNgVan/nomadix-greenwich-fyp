@@ -76,6 +76,11 @@ class NormalizerService {
       baggages: raw.baggages || [],
       baggageSummary,
       emissionsKg: raw.emissionsKg || null,
+      conditions: raw.conditions || null,
+      sliceIds: Array.isArray(raw.sliceIds) ? raw.sliceIds : [],
+      passengerIds: Array.isArray(raw.passengerIds) ? raw.passengerIds : [],
+      providerPrice: raw.providerPrice || null,
+      fxRateApplied: raw.fxRateApplied || null,
       price: {
         currency: 'VND',
         amount: Math.round(raw.price?.amount || 0),

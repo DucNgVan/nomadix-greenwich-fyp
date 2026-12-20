@@ -15,48 +15,107 @@ class UserBookingService {
     }
 
     let enrichedPayload = { ...payload };
-    const offerId = payload.offerId || payload.flight?.id || '';
-    const shouldIssueDuffel =
-      Boolean(payload.issueDuffelOrder) &&
-      typeof offerId === 'string' &&
+    const offerId = String(payload.offerId || payload.flight?.id || '').trim();
+    const isDuffelOffer =
       offerId.startsWith('off_') &&
+      (payload.provider === 'DUFFEL' ||
+        payload.flight?.provider === 'DUFFEL' ||
+        payload.issueDuffelOrder === true);
+    const shouldIssueDuffel =
+      isDuffelOffer &&
       !payload.duffelOrderId &&
+      payload.issueDuffelOrder !== false &&
       Boolean(process.env.DUFFEL_API_TOKEN);
 
     if (shouldIssueDuffel) {
       try {
-        const providerAmount =
+        let providerAmount =
           payload.providerAmount ?? payload.flight?.providerPrice?.amount ?? null;
-        const providerCurrency =
+        let providerCurrency =
           payload.providerCurrency || payload.flight?.providerPrice?.currency || 'USD';
-        const duffelPax = (payload.passengers || []).map((p, idx) => {
+        let resolvedPassengerIds = Array.isArray(payload.passengerIds) && payload.passengerIds.length > 0
+          ? payload.passengerIds
+          : Array.isArray(payload.flight?.passengerIds)
+          ? payload.flight.passengerIds
+          : [];
+        let resolvedSliceIds = Array.isArray(payload.sliceIds) && payload.sliceIds.length > 0
+          ? payload.sliceIds
+          : Array.isArray(payload.flight?.sliceIds)
+          ? payload.flight.sliceIds
+          : [];
+        let resolvedConditions = payload.conditionsSnapshot || payload.flight?.conditions || null;
+
+        // If client omitted live offer amounts or passenger IDs (e.g. after VNPay redirect),
+        // fetch live offer details directly from Duffel before issuing order.
+        if (!providerAmount || resolvedPassengerIds.length === 0) {
+          const liveOffer = await duffelProvider.getOffer(offerId);
+          if (liveOffer) {
+            if (!providerAmount && liveOffer.total_amount) {
+              providerAmount = liveOffer.total_amount;
+              providerCurrency = liveOffer.total_currency || providerCurrency;
+            }
+            if (resolvedPassengerIds.length === 0 && Array.isArray(liveOffer.passengers)) {
+              resolvedPassengerIds = liveOffer.passengers.map((p) => p && p.id).filter(Boolean);
+            }
+            if (resolvedSliceIds.length === 0 && Array.isArray(liveOffer.slices)) {
+              resolvedSliceIds = liveOffer.slices.map((s) => s && s.id).filter(Boolean);
+            }
+            if (!resolvedConditions && liveOffer.conditions) {
+              resolvedConditions = liveOffer.conditions;
+            }
+          }
+        }
+
+        const rawPassengers =
+          Array.isArray(payload.passengers) && payload.passengers.length > 0
+            ? payload.passengers
+            : [{ fullName: 'Nomadix Traveler', email: payload.contactEmail || 'traveler@nomadix.app' }];
+
+        const duffelPax = rawPassengers.map((p, idx) => {
           const parts = String(p.fullName || 'Nomadix Traveler').trim().split(/\s+/);
           const givenName = parts.slice(0, -1).join(' ') || parts[0] || 'Nomadix';
           const familyName = parts.length > 1 ? parts[parts.length - 1] : parts[0] || 'Traveler';
+          const rawTitle = String(p.title || 'mr').toLowerCase().replace(/\./g, '');
+          const safeTitle = ['mr', 'ms', 'mrs', 'miss', 'dr'].includes(rawTitle) ? rawTitle : 'mr';
+          const rawDob = String(p.dob || '').trim();
+          const safeDob = /^\d{4}-\d{2}-\d{2}$/.test(rawDob) ? rawDob : '1996-01-15';
+          const rawPhone = String(p.phone || payload.contactPhone || '').trim();
+          const safePhone = /^\+\d{8,15}$/.test(rawPhone) ? rawPhone : '+84901234567';
+
           return {
-            id: p.duffelPassengerId || payload.flight?.passengerIds?.[idx] || `pas_${idx}`,
+            id: p.duffelPassengerId || resolvedPassengerIds[idx] || `pas_${idx}`,
             given_name: givenName,
             family_name: familyName,
-            born_on: p.dob || '1996-01-15',
-            gender: String(p.title || '').toUpperCase().startsWith('M') ? 'm' : 'f',
-            title: String(p.title || 'mr').toLowerCase().replace(/\./g, ''),
+            born_on: safeDob,
+            gender: safeTitle === 'ms' || safeTitle === 'mrs' || safeTitle === 'miss' ? 'f' : 'm',
+            title: safeTitle,
             email: p.email || payload.contactEmail || 'traveler@nomadix.app',
-            phone_number: p.phone || payload.contactPhone || '+84901234567',
+            phone_number: safePhone,
           };
         });
-        if (providerAmount && duffelPax.length > 0) {
+
+        const paxToSend =
+          resolvedPassengerIds.length > 0
+            ? resolvedPassengerIds.map((pid, idx) => ({
+                ...(duffelPax[idx] || duffelPax[0]),
+                id: pid,
+              }))
+            : duffelPax;
+
+        if (providerAmount && paxToSend.length > 0) {
           const order = await duffelProvider.createOrder({
             offerId,
             amount: String(providerAmount),
             currency: providerCurrency,
-            passengers: duffelPax,
+            passengers: paxToSend,
           });
           if (order?.id) {
             enrichedPayload = {
               ...enrichedPayload,
+              provider: 'DUFFEL',
               duffelOrderId: order.id,
               pnr: order.booking_reference || enrichedPayload.pnr,
-              conditionsSnapshot: order.conditions ?? enrichedPayload.conditionsSnapshot,
+              conditionsSnapshot: order.conditions ?? resolvedConditions,
               availableActions: Array.isArray(order.available_actions)
                 ? order.available_actions
                 : enrichedPayload.availableActions,
@@ -65,8 +124,8 @@ class UserBookingService {
                 : [],
               sliceIds: Array.isArray(order.slices)
                 ? order.slices.map((s) => s.id).filter(Boolean)
-                : enrichedPayload.sliceIds,
-              providerAmount: parseFloat(order.total_amount) || providerAmount,
+                : resolvedSliceIds,
+              providerAmount: parseFloat(order.total_amount) || Number(providerAmount),
               providerCurrency: order.total_currency || providerCurrency,
             };
           }

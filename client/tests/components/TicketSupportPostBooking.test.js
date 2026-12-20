@@ -244,4 +244,56 @@ describe('TDD RED (TD-159): Mobile TicketSupportModal Post-Booking Conditions, 2
 
     expect(respondToAirlineChangeMock).toHaveBeenCalledWith(baseTicket.id, 'aic_mob_99', 'ACCEPT');
   });
+
+  test('RED-PB-MOB-05: bookFlightSandbox forwards issueDuffelOrder, offerId, providerPrice and passengerIds to /bookings/flights', async () => {
+    const clientMod = require('../../src/api/client');
+    const apiClient = clientMod.default;
+    clientMod.setAuthToken?.('tok-mob');
+    const postSpy = jest.spyOn(apiClient, 'post').mockResolvedValue({
+      ticket: { id: 'bk-mob-164', pnr: 'DFMOB1', duffelOrderId: 'ord_mob_real_164', status: 'CONFIRMED' },
+    });
+
+    await useBookingStore.getState().bookFlightSandbox(
+      {
+        id: 'off_mob_duffel_164',
+        provider: 'DUFFEL',
+        airlineCode: 'ZZ',
+        airlineName: 'Duffel Airways',
+        flightNumber: 'ZZ-777',
+        origin: 'LHR',
+        destination: 'JFK',
+        departureTime: '2027-07-01T08:00:00Z',
+        arrivalTime: '2027-07-01T11:30:00Z',
+        durationMinutes: 450,
+        stops: 0,
+        price: { currency: 'VND', amount: 4500000 },
+        providerPrice: { amount: 180, currency: 'USD' },
+        fxRateApplied: 25000,
+        sliceIds: ['sli_m_1'],
+        passengerIds: ['pas_m_1'],
+        conditions: {
+          refund_before_departure: { allowed: true, penalty_amount: '15.00', penalty_currency: 'USD' },
+          change_before_departure: null,
+        },
+      },
+      { fullName: 'Duc Nguyen', email: 'duc@nomadix.app', phone: '+84901234567' },
+      null,
+      [],
+      null,
+      'classic',
+      { transactionReference: 'NX-MOB-164', cardLast4: '4242' }
+    );
+
+    expect(postSpy).toHaveBeenCalledWith(
+      '/bookings/flights',
+      expect.objectContaining({
+        issueDuffelOrder: true,
+        offerId: 'off_mob_duffel_164',
+        providerAmount: 180,
+        providerCurrency: 'USD',
+        passengerIds: ['pas_m_1'],
+      })
+    );
+    postSpy.mockRestore();
+  });
 });

@@ -4,6 +4,7 @@ const bookingRepository = require('../repositories/booking.repository');
 const cacheService = require('./cache.service');
 const supportService = require('./support.service');
 const notificationService = require('./notification.service');
+const paymentService = require('./payment.service');
 
 const FX_TO_VND = {
   VND: 1,
@@ -560,8 +561,10 @@ class PostBookingService {
     { requestType = 'PARTIAL_SPLIT_CANCEL', details = '', userName = 'Traveler', userEmail = '' } = {}
   ) {
     const found = await this._loadOwnedBooking(userId, bookingId);
-    const ticket = found.record;
-    const cleanType = String(requestType || 'PARTIAL_SPLIT_CANCEL').toUpperCase();
+    const booking = found.record;
+    const isHotel = found.type === 'HOTEL';
+    const refCode = booking.pnr || booking.voucherCode || booking.bookingReference;
+    const cleanType = String(requestType || (isHotel ? 'HOTEL_REFUND_REQUEST' : 'PARTIAL_SPLIT_CANCEL')).toUpperCase();
 
     const subjectLabelMap = {
       PARTIAL_SPLIT_CANCEL: 'Partial Passenger / Single-Leg Cancellation',
@@ -569,25 +572,37 @@ class PostBookingService {
       NAME_CORRECTION: 'Passenger Name Correction',
       AIRLINE_CHANGE_ASSIST: 'Airline Schedule Change Assistance',
       MANUAL_REFUND: 'Manual Refund Request',
+      HOTEL_REFUND_REQUEST: 'Hotel Cancellation & Refund Request',
     };
     const label = subjectLabelMap[cleanType] || 'Manual Post-Booking Assistance';
+    const bookingSummary = isHotel
+      ? `${booking.hotelName || booking.hotel?.name || 'Hotel'} (${booking.city || booking.hotel?.city || ''}) • ${booking.checkIn} → ${booking.checkOut}`
+      : `${booking.origin} → ${booking.destination} • ${booking.airlineName} (Order: ${booking.duffelOrderId || 'LOCAL'} | State: ${booking.postBookingStatus || 'BOOKED'})`;
+    const isRefundOrCancel = cleanType.includes('CANCEL') || cleanType.includes('REFUND');
+
+    if (isRefundOrCancel) {
+      await bookingRepository.updatePostBookingState(booking.id, {
+        postBookingStatus: 'MANUAL_REVIEW',
+      });
+    }
 
     const supportTicket = await supportService.createTicket({
       userId,
-      userName: userName || ticket.passenger?.fullName || 'Traveler',
-      userEmail: userEmail || ticket.passenger?.email || 'traveler@nomadix.app',
-      subject: `${label} · ${ticket.pnr}`,
-      category: cleanType.includes('CANCEL') || cleanType.includes('REFUND') ? 'REFUND_REQUEST' : 'FLIGHT_BOOKING',
+      userName: userName || booking.passenger?.fullName || booking.guestName || 'Traveler',
+      userEmail: userEmail || booking.passenger?.email || booking.guest?.email || 'traveler@nomadix.app',
+      subject: `${label} · ${refCode}`,
+      category: isRefundOrCancel ? 'REFUND_REQUEST' : isHotel ? 'HOTEL_BOOKING' : 'FLIGHT_BOOKING',
       priority: 'HIGH',
-      bookingRef: ticket.pnr,
-      bookingSummary: `${ticket.origin} → ${ticket.destination} • ${ticket.airlineName} (Order: ${ticket.duffelOrderId || 'LOCAL'} | State: ${ticket.postBookingStatus || 'BOOKED'})`,
-      refundAmount: cleanType.includes('CANCEL') || cleanType.includes('REFUND') ? ticket.totalAmount : 0,
-      message: `[${cleanType}] Order ID: ${ticket.duffelOrderId || 'N/A'} | PNR: ${ticket.pnr}. Request: ${details || 'Customer requested manual Back-Office assistance.'}`,
+      bookingRef: refCode,
+      bookingSummary,
+      refundAmount: isRefundOrCancel ? booking.totalAmount : 0,
+      message: `[${cleanType}] Ref: ${refCode}${booking.duffelOrderId ? ` | Order ID: ${booking.duffelOrderId}` : ''}. Request: ${details || 'Customer requested manual Back-Office assistance.'}`,
     });
 
-    await bookingRepository.recordPostEvent(ticket.id, {
+    await bookingRepository.recordPostEvent(booking.id, {
       eventType: 'MANUAL_REQUEST_CREATED',
       payload: {
+        bookingType: found.type,
         requestType: cleanType,
         details,
         supportTicketId: supportTicket.id,
@@ -595,14 +610,37 @@ class PostBookingService {
       },
     });
 
+    await this._invalidateLiveCache(booking.id);
+
     return {
       ticketId: supportTicket.id,
       ticketNumber: supportTicket.ticketNumber,
-      bookingId: ticket.id,
-      bookingReference: ticket.pnr,
-      duffelOrderId: ticket.duffelOrderId || null,
+      bookingId: booking.id,
+      bookingReference: refCode,
+      duffelOrderId: booking.duffelOrderId || null,
       requestType: cleanType,
+      postBookingStatus: isRefundOrCancel ? 'MANUAL_REVIEW' : booking.postBookingStatus || 'BOOKED',
     };
+  }
+
+  async _dispatchGatewayRefundForBooking(booking, finalRefundVnd, agentName, note = '') {
+    if (!booking?.paymentRef || finalRefundVnd <= 0) {
+      return {
+        dispatched: false,
+        gateway: 'NONE',
+        status: 'NO_GATEWAY_RECEIPT',
+        refundTransactionId: null,
+        responseCode: 'SKIPPED',
+        message: 'No gateway payment reference recorded on booking.',
+      };
+    }
+    const refCode = booking.pnr || booking.voucherCode || booking.bookingReference || booking.id;
+    return paymentService.refundReceiptForBooking({
+      transactionReference: booking.paymentRef,
+      refundAmountVnd: finalRefundVnd,
+      reason: `Refund ${refCode}${note ? `: ${note}` : ''}`,
+      operatorName: agentName || 'Nomadix Back-Office',
+    });
   }
 
   /**
@@ -621,6 +659,13 @@ class PostBookingService {
     const providerRefund =
       providerCurrency === 'VND' ? customerRefund : Number((customerRefund / fxRate).toFixed(2));
 
+    const gatewayRefund = await this._dispatchGatewayRefundForBooking(
+      ticket,
+      customerRefund,
+      agentName,
+      refundNote
+    );
+
     await bookingRepository.updatePostBookingState(ticket.id, {
       status: 'REFUNDED',
       postBookingStatus: 'REFUNDED',
@@ -636,9 +681,9 @@ class PostBookingService {
       customerCurrency: ticket.currency || 'VND',
       fxRateApplied: fxRate,
       serviceFee: Number(ticket.serviceFee || 0),
-      settlementStatus: 'DISPATCHED',
-      providerRef: ticket.duffelOrderId || ticket.pnr,
-      notes: `Disbursed by ${agentName}${refundNote ? ` — ${refundNote}` : ''}`,
+      settlementStatus: gatewayRefund.dispatched ? 'DISPATCHED' : 'MANUAL_GATEWAY_PENDING',
+      providerRef: gatewayRefund.refundTransactionId || ticket.duffelOrderId || ticket.pnr || ticket.bookingReference,
+      notes: `Disbursed by ${agentName} (${gatewayRefund.gateway}: ${gatewayRefund.status})${refundNote ? ` — ${refundNote}` : ''}`,
     });
 
     await bookingRepository.recordPostEvent(ticket.id, {
@@ -647,6 +692,7 @@ class PostBookingService {
         agentName,
         refundAmount: customerRefund,
         refundNote,
+        gatewayRefund,
       },
     });
 
@@ -720,10 +766,18 @@ class PostBookingService {
     const fxRate = Number(booking.fxRateApplied || 25000);
     const providerCurrency = booking.providerCurrency || 'USD';
 
+    let gatewayRefund = null;
     if (cleanAction === 'COMPLETE_REFUND') {
       const finalRefundVnd = Math.max(0, Number(refundAmountVnd || booking.totalAmount || 0));
       const providerRefund =
         providerCurrency === 'VND' ? finalRefundVnd : Number((finalRefundVnd / fxRate).toFixed(2));
+
+      gatewayRefund = await this._dispatchGatewayRefundForBooking(
+        booking,
+        finalRefundVnd,
+        agentName,
+        note
+      );
 
       await bookingRepository.updatePostBookingState(booking.id, {
         status: 'REFUNDED',
@@ -740,9 +794,13 @@ class PostBookingService {
         customerCurrency: booking.currency || 'VND',
         fxRateApplied: fxRate,
         serviceFee: Number(booking.serviceFee || 0),
-        settlementStatus: 'DISPATCHED',
-        providerRef: booking.duffelOrderId || booking.pnr || booking.bookingReference,
-        notes: `Reconciled by ${agentName}${note ? ` — ${note}` : ''}`,
+        settlementStatus: gatewayRefund.dispatched ? 'DISPATCHED' : 'MANUAL_GATEWAY_PENDING',
+        providerRef:
+          gatewayRefund.refundTransactionId ||
+          booking.duffelOrderId ||
+          booking.pnr ||
+          booking.bookingReference,
+        notes: `Reconciled by ${agentName} (${gatewayRefund.gateway}: ${gatewayRefund.status})${note ? ` — ${note}` : ''}`,
       });
 
       await bookingRepository.recordPostEvent(booking.id, {
@@ -752,6 +810,7 @@ class PostBookingService {
           agentName,
           refundAmountVnd: finalRefundVnd,
           note,
+          gatewayRefund,
         },
       });
 
@@ -813,7 +872,11 @@ class PostBookingService {
     }
 
     await this._invalidateLiveCache(booking.id);
-    return this.getAdminBookingDetail(booking.id);
+    const detail = await this.getAdminBookingDetail(booking.id);
+    return {
+      ...detail,
+      ...(gatewayRefund ? { gatewayRefund } : {}),
+    };
   }
 
   /**

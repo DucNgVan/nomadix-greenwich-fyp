@@ -17,6 +17,7 @@ export default function MyBookingsModal({ visible, onClose }) {
   const isDark = mode === 'dark';
   const storeHotels = useBookingStore((state) => state.bookedHotels);
   const fetchBookings = useBookingStore((state) => state.fetchBookings);
+  const submitManualPostBookingRequest = useBookingStore((state) => state.submitManualPostBookingRequest);
   const hotelList = Array.isArray(storeHotels)
     ? storeHotels
     : Array.isArray(storeHotels?.bookedHotels)
@@ -24,6 +25,7 @@ export default function MyBookingsModal({ visible, onClose }) {
     : [];
 
   const [activeTab, setActiveTab] = useState('upcoming');
+  const [submittingHotelId, setSubmittingHotelId] = useState(null);
 
   useEffect(() => {
     if (visible && typeof fetchBookings === 'function') {
@@ -60,15 +62,15 @@ export default function MyBookingsModal({ visible, onClose }) {
     }));
 
   const cancelledStays = hotelList
-    .filter((h) => h.status === 'CANCELLED' || h.status === 'Cancelled')
+    .filter((h) => h.status === 'CANCELLED' || h.status === 'Cancelled' || h.status === 'REFUNDED')
     .map((h, i) => ({
       id: h.id || `stay-cancelled-${i}`,
       hotelName: h.hotelName,
       location: `${h.city || 'Da Nang'} · Luxury Stay`,
       dates: `${h.checkIn} – ${h.checkOut}`,
       stayDetails: `${h.nights} night${h.nights > 1 ? 's' : ''} · 2 adults · 1 room`,
-      totalPrice: `${Number(h.totalPrice || 0).toLocaleString('en-US')} ₫ (Refunded)`,
-      status: 'Cancelled',
+      totalPrice: `${Number(h.totalPrice || 0).toLocaleString('en-US')} ₫ (${h.status === 'REFUNDED' ? 'Refunded' : 'Cancelled'})`,
+      status: h.status === 'REFUNDED' ? 'Refunded' : 'Cancelled',
       bannerColor: '#881337',
     }));
 
@@ -108,6 +110,25 @@ export default function MyBookingsModal({ visible, onClose }) {
 
   const handleViewVoucher = (stay) => {
     Alert.alert('Hotel Voucher', `Voucher confirmed for ${stay.hotelName}.\nDates: ${stay.dates}`);
+  };
+
+  const handleRequestHotelRefund = async (stay) => {
+    if (!stay?.id || typeof submitManualPostBookingRequest !== 'function') return;
+    setSubmittingHotelId(stay.id);
+    try {
+      const res = await submitManualPostBookingRequest(stay.id, {
+        requestType: 'HOTEL_REFUND_REQUEST',
+        details: `Mobile traveler requested cancellation/refund for ${stay.hotelName} (${stay.dates})`,
+      });
+      Alert.alert(
+        'Refund Request Submitted',
+        `Ticket ${res?.ticketNumber || 'created'} sent to Nomadix Support for ${stay.hotelName}.`
+      );
+    } catch (err) {
+      Alert.alert('Unable to Submit', err?.message || 'Please open Help & Support to submit this hotel refund.');
+    } finally {
+      setSubmittingHotelId(null);
+    }
   };
 
   return (
@@ -241,6 +262,19 @@ export default function MyBookingsModal({ visible, onClose }) {
                       <Text style={styles.frontVal}>{activeStay.stayDetails}</Text>
                     </View>
                   </View>
+                  {activeTab === 'upcoming' && (
+                    <TouchableOpacity
+                      testID={`mob-btn-hotel-refund-${activeStay.id}`}
+                      style={[styles.voucherBtn, { backgroundColor: 'rgba(255,255,255,0.16)', marginTop: 6, alignSelf: 'flex-start' }]}
+                      onPress={() => handleRequestHotelRefund(activeStay)}
+                      disabled={submittingHotelId === activeStay.id}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.voucherBtnText, { color: '#FFFFFF', fontSize: 12 }]}>
+                        {submittingHotelId === activeStay.id ? 'Submitting...' : 'Request Refund'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             )}
@@ -294,13 +328,28 @@ export default function MyBookingsModal({ visible, onClose }) {
                       <Text style={[styles.totalValue, { color: textColor }]}>{stay.totalPrice}</Text>
                     </View>
 
-                    <TouchableOpacity
-                      style={styles.voucherBtn}
-                      onPress={() => handleViewVoucher(stay)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.voucherBtnText}>View voucher</Text>
-                    </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {activeTab === 'upcoming' && (
+                        <TouchableOpacity
+                          testID={`mob-btn-hotel-refund-${stay.id}`}
+                          style={[styles.voucherBtn, { backgroundColor: '#FEE2E2' }]}
+                          onPress={() => handleRequestHotelRefund(stay)}
+                          disabled={submittingHotelId === stay.id}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={[styles.voucherBtnText, { color: '#B91C1C' }]}>
+                            {submittingHotelId === stay.id ? '...' : 'Refund'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        style={styles.voucherBtn}
+                        onPress={() => handleViewVoucher(stay)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.voucherBtnText}>View voucher</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               </View>

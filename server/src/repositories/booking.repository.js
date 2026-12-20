@@ -301,6 +301,7 @@ function serializeHotelBooking(bookingRow, hotelRow, paymentRef = null) {
       : null,
     provider: bookingRow.provider || 'NUITEE',
     status: bookingRow.status || 'CONFIRMED',
+    postBookingStatus: bookingRow.post_booking_status || meta.postBookingStatus || 'BOOKED',
     bookedAt,
   };
 }

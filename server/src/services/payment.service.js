@@ -386,6 +386,78 @@ class PaymentService {
       paidAt,
     };
   }
+
+  async refundReceiptForBooking({
+    transactionReference,
+    refundAmountVnd = 0,
+    reason = 'Booking cancellation refund',
+    operatorName = 'Support Specialist',
+  } = {}) {
+    if (!transactionReference) {
+      return {
+        dispatched: false,
+        gateway: 'NONE',
+        status: 'NO_RECEIPT',
+        refundTransactionId: null,
+        responseCode: 'NO_RECEIPT',
+        message: 'Booking does not reference a gateway payment receipt.',
+      };
+    }
+
+    const receipt =
+      (await paymentRepository.findReceiptByRef(transactionReference)) ||
+      this.intents.get(transactionReference);
+
+    if (!receipt) {
+      const sim = await paymentProvider.refundGatewayTransaction({
+        paymentMethod: 'CREDIT_CARD',
+        transactionReference,
+        refundAmountVnd,
+        createdBy: operatorName,
+        orderInfo: reason,
+      });
+      return sim;
+    }
+
+    if (receipt.status === 'REFUNDED') {
+      return {
+        dispatched: true,
+        gateway: receipt.paymentMethod || 'CREDIT_CARD',
+        status: 'ALREADY_REFUNDED',
+        refundTransactionId: receipt.gatewayResponse?.refundTransactionId || receipt.gatewayTransactionId || null,
+        responseCode: '00',
+        message: 'Receipt already marked refunded.',
+      };
+    }
+
+    const refundResult = await paymentProvider.refundGatewayTransaction({
+      paymentMethod: receipt.paymentMethod || 'CREDIT_CARD',
+      transactionReference: receipt.transactionReference,
+      gatewayTransactionId: receipt.gatewayTransactionId,
+      amountVnd: receipt.amount,
+      refundAmountVnd: refundAmountVnd || receipt.amount,
+      paidAt: receipt.paidAt,
+      createdBy: operatorName,
+      orderInfo: reason,
+    });
+
+    await paymentRepository.updateReceiptStatus(receipt.transactionReference, {
+      status: refundResult.dispatched ? 'REFUNDED' : 'REFUND_MANUAL_PENDING',
+      gatewayResponse: {
+        ...(receipt.gatewayResponse || {}),
+        refundResult,
+        refundedAt: new Date().toISOString(),
+        refundedBy: operatorName,
+      },
+    });
+
+    if (this.intents.has(receipt.transactionReference)) {
+      const mem = this.intents.get(receipt.transactionReference);
+      mem.status = refundResult.dispatched ? 'REFUNDED' : 'REFUND_MANUAL_PENDING';
+    }
+
+    return refundResult;
+  }
 }
 
 module.exports = new PaymentService();

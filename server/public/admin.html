@@ -1688,6 +1688,10 @@
                   <span class="mono">Provider: ${escapeHtml(e.providerAmount)} ${escapeHtml(e.providerCurrency)}</span>
                   <span class="mono">Service Fee: ${escapeHtml(formatVnd(e.serviceFee))}</span>
                 </div>
+                <div class="flex items-center justify-between text-[11px] text-[#5B6776] dark:text-[#9CA3AF]">
+                  <span class="mono">Settlement: ${escapeHtml(e.settlementStatus || 'LOGGED')}</span>
+                  ${e.providerRef ? `<span class="mono truncate max-w-[200px]">Ref: ${escapeHtml(e.providerRef)}</span>` : ''}
+                </div>
                 ${e.notes ? `<div class="text-[11px] text-[#5B6776] dark:text-[#9CA3AF]">${escapeHtml(e.notes)}</div>` : ''}
               </div>
             `).join('');
@@ -1708,7 +1712,14 @@
         bookingDetailCache[activeBookingRef] = activeBookingDetail;
         renderBookingDetail();
         await fetchAdminBookings();
-        showToast('Reservation updated and synced to ledger', 'success');
+        const gw = json?.data?.gatewayRefund;
+        if (gw && gw.dispatched) {
+          showToast(`Refund dispatched via ${gw.gateway} (${gw.refundTransactionId || 'OK'})`, 'success');
+        } else if (gw && gw.status === 'MANUAL_GATEWAY_FALLBACK') {
+          showToast('Ledger refunded. Manual payout queued in VNPay Portal.', 'info');
+        } else {
+          showToast('Reservation updated and synced to ledger', 'success');
+        }
       } catch (err) {
         showToast(err.message || 'Reconciliation failed', 'error');
       }

@@ -194,6 +194,10 @@ export const useBookingStore = create((set, get) => ({
     } catch (_) {}
 
     if (getAuthToken()) {
+      const offerId = String(flight?.id || '');
+      const isDuffelOffer =
+        offerId.startsWith('off_') &&
+        (flight?.provider === 'DUFFEL' || Boolean(flight?.providerPrice));
       apiClient
         .post('/bookings/flights', {
           pnr,
@@ -207,6 +211,15 @@ export const useBookingStore = create((set, get) => ({
           contactPhone: newTicket.passenger.phone,
           seat: newTicket.seat,
           ancillaries: newTicket.ancillaries,
+          issueDuffelOrder: isDuffelOffer,
+          offerId: offerId || undefined,
+          provider: flight?.provider || (isDuffelOffer ? 'DUFFEL' : undefined),
+          providerAmount: flight?.providerPrice?.amount,
+          providerCurrency: flight?.providerPrice?.currency,
+          fxRateApplied: flight?.fxRateApplied,
+          passengerIds: flight?.passengerIds,
+          sliceIds: flight?.sliceIds,
+          conditionsSnapshot: flight?.conditions ?? undefined,
           flight,
           passengers:
             Array.isArray(passengerDetails.allPassengers) && passengerDetails.allPassengers.length > 0
@@ -456,10 +469,21 @@ export const useBookingStore = create((set, get) => ({
   },
 
   submitManualPostBookingRequest: async (bookingId, { requestType = 'PARTIAL_SPLIT_CANCEL', details = '' } = {}) => {
-    return apiClient.post(`/bookings/${encodeURIComponent(bookingId)}/manual-request`, {
+    const res = await apiClient.post(`/bookings/${encodeURIComponent(bookingId)}/manual-request`, {
       requestType,
       details,
     });
+    if (res && res.postBookingStatus) {
+      set((state) => ({
+        bookedTickets: (state.bookedTickets || []).map((t) =>
+          t.id === bookingId ? { ...t, postBookingStatus: res.postBookingStatus } : t
+        ),
+        bookedHotels: (state.bookedHotels || []).map((h) =>
+          h.id === bookingId ? { ...h, postBookingStatus: res.postBookingStatus } : h
+        ),
+      }));
+    }
+    return res;
   },
 
   requestOrderChangeOffers: async (bookingId, payload) => {

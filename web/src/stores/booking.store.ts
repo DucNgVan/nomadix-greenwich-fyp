@@ -41,6 +41,7 @@ function savePersistedBookings(
 
 export interface UnifiedFlight {
   id: string;
+  provider?: string;
   airlineCode?: string;
   airlineName: string;
   airlineLogo?: string;
@@ -61,6 +62,11 @@ export interface UnifiedFlight {
   baggageTransfer?: string | null;
   baggageTransferType?: string | null;
   emissionsKg?: number;
+  conditions?: PostBookingConditions | null;
+  sliceIds?: string[];
+  passengerIds?: string[];
+  providerPrice?: { amount: number; currency: string };
+  fxRateApplied?: number;
   price: { amount: number; currency: string };
 }
 
@@ -211,6 +217,8 @@ export interface BookedHotel {
   totalAmount: number;
   paymentRef: string;
   cardLast4?: string;
+  status?: string;
+  postBookingStatus?: string;
   bookedAt: string;
 }
 
@@ -354,6 +362,8 @@ function normalizeServerHotel(raw: Record<string, unknown>): BookedHotel {
     totalAmount: amount,
     paymentRef: String(raw.paymentRef || ''),
     cardLast4: raw.cardLast4 ? String(raw.cardLast4) : undefined,
+    status: raw.status ? String(raw.status) : 'CONFIRMED',
+    postBookingStatus: raw.postBookingStatus ? String(raw.postBookingStatus) : 'BOOKED',
     bookedAt: String(raw.bookedAt || new Date().toISOString()),
   };
 }
@@ -503,6 +513,10 @@ export const useBookingStore = create<BookingState>((set, get) => ({
     });
 
     if (hasActiveSession()) {
+      const offerId = String(ticket.flight?.id || '');
+      const isDuffelOffer =
+        offerId.startsWith('off_') &&
+        (ticket.flight?.provider === 'DUFFEL' || Boolean(ticket.flight?.providerPrice));
       apiClient
         .post('/bookings/flights', {
           pnr: ticket.pnr,
@@ -511,6 +525,15 @@ export const useBookingStore = create<BookingState>((set, get) => ({
           totalAmount: ticket.totalAmount,
           currency: ticket.flight?.price?.currency || 'VND',
           contactEmail: ticket.passengers?.[0]?.email || useAuthStore.getState().user?.email,
+          issueDuffelOrder: isDuffelOffer,
+          offerId: offerId || undefined,
+          provider: ticket.flight?.provider || (isDuffelOffer ? 'DUFFEL' : undefined),
+          providerAmount: ticket.flight?.providerPrice?.amount,
+          providerCurrency: ticket.flight?.providerPrice?.currency,
+          fxRateApplied: ticket.flight?.fxRateApplied,
+          passengerIds: ticket.flight?.passengerIds,
+          sliceIds: ticket.flight?.sliceIds,
+          conditionsSnapshot: ticket.flight?.conditions ?? ticket.conditionsSnapshot ?? undefined,
           flight: ticket.flight,
           passengers: ticket.passengers,
           bookedAt: ticket.bookedAt,
@@ -647,10 +670,21 @@ export const useBookingStore = create<BookingState>((set, get) => ({
   },
 
   submitManualPostBookingRequest: async (bookingId, payload) => {
-    return (await apiClient.post(
+    const res = (await apiClient.post(
       `/bookings/${encodeURIComponent(bookingId)}/manual-request`,
       payload
-    )) as { ticketId?: string; ticketNumber?: string };
+    )) as { ticketId?: string; ticketNumber?: string; postBookingStatus?: string };
+    if (res?.postBookingStatus) {
+      const nextTickets = get().bookedTickets.map((t) =>
+        t.id === bookingId ? { ...t, postBookingStatus: res.postBookingStatus } : t
+      );
+      const nextHotels = get().bookedHotels.map((h) =>
+        h.id === bookingId ? { ...h, postBookingStatus: res.postBookingStatus } : h
+      );
+      set({ bookedTickets: nextTickets, bookedHotels: nextHotels });
+      savePersistedBookings(useAuthStore.getState().user?.id, nextTickets, nextHotels);
+    }
+    return res;
   },
 
   requestOrderChangeOffers: async (bookingId, payload) => {

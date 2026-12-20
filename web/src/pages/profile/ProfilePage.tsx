@@ -42,7 +42,14 @@ export default function ProfilePage() {
     earnedBadges,
     fetchProfile,
   } = useGamificationStore();
-  const { bookedTickets, bookedHotels, fetchBookings } = useBookingStore();
+  const {
+    bookedTickets,
+    bookedHotels,
+    fetchBookings,
+    submitManualPostBookingRequest,
+  } = useBookingStore();
+  const [hotelRefundBusyId, setHotelRefundBusyId] = useState<string | null>(null);
+  const [hotelRefundReceipts, setHotelRefundReceipts] = useState<Record<string, string>>({});
   const {
     cards,
     fetchCards,
@@ -448,24 +455,76 @@ export default function ProfilePage() {
                   <p className="text-xs text-slate-500">No booked hotel stays yet.</p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {bookedHotels.map((stay) => (
-                      <div
-                        key={stay.id}
-                        className="p-4 rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] space-y-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-extrabold text-[#0B7A75]">CONFIRMED VOUCHER</span>
-                          <span className="font-mono text-xs font-black">{stay.voucherCode}</span>
+                    {bookedHotels.map((stay) => {
+                      const hotelState = stay.postBookingStatus || stay.status || 'CONFIRMED';
+                      const isRefundedOrClosed = hotelState === 'REFUNDED' || hotelState === 'CANCELLED';
+                      const isPendingReview = hotelState === 'MANUAL_REVIEW' || Boolean(hotelRefundReceipts[stay.id]);
+                      return (
+                        <div
+                          key={stay.id}
+                          className="p-4 rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-xs font-extrabold ${
+                                isRefundedOrClosed
+                                  ? 'text-emerald-600'
+                                  : isPendingReview
+                                  ? 'text-amber-600'
+                                  : 'text-[#0B7A75]'
+                              }`}
+                            >
+                              {isRefundedOrClosed
+                                ? 'REFUNDED / CANCELLED'
+                                : isPendingReview
+                                ? 'REFUND IN REVIEW'
+                                : 'CONFIRMED VOUCHER'}
+                            </span>
+                            <span className="font-mono text-xs font-black">{stay.voucherCode}</span>
+                          </div>
+                          <div className="text-sm font-extrabold">{stay.hotel.name}</div>
+                          <div className="text-xs text-slate-500">
+                            {stay.checkIn} → {stay.checkOut} · Guest: {stay.guestName}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            <div className="font-mono text-sm font-extrabold text-[#0B7A75]">
+                              {formatVND(stay.totalAmount)}
+                            </div>
+                            {!isRefundedOrClosed && (
+                              <button
+                                type="button"
+                                data-testid={`web-btn-hotel-refund-${stay.id}`}
+                                disabled={hotelRefundBusyId === stay.id || isPendingReview}
+                                onClick={async () => {
+                                  setHotelRefundBusyId(stay.id);
+                                  try {
+                                    const res = await submitManualPostBookingRequest(stay.id, {
+                                      requestType: 'HOTEL_REFUND_REQUEST',
+                                      details: `Traveler requested hotel cancellation/refund for ${stay.voucherCode}`,
+                                    });
+                                    setHotelRefundReceipts((prev) => ({
+                                      ...prev,
+                                      [stay.id]: res?.ticketNumber || 'QUEUED',
+                                    }));
+                                  } catch {
+                                    // ignore inline error silently
+                                  } finally {
+                                    setHotelRefundBusyId(null);
+                                  }
+                                }}
+                                className="px-3 py-1.5 rounded-full border border-[#E2E8F0] dark:border-[#2A2D35] text-[11px] font-extrabold text-[#B91C1C] dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50 transition"
+                              >
+                                {hotelRefundReceipts[stay.id]
+                                  ? `Requested (${hotelRefundReceipts[stay.id]})`
+                                  : hotelRefundBusyId === stay.id
+                                  ? 'Submitting...'
+                                  : 'Request Cancel / Refund'}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <div className="text-sm font-extrabold">{stay.hotel.name}</div>
-                        <div className="text-xs text-slate-500">
-                          {stay.checkIn} → {stay.checkOut} · Guest: {stay.guestName}
-                        </div>
-                        <div className="font-mono text-sm font-extrabold text-[#0B7A75]">
-                          {formatVND(stay.totalAmount)}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
