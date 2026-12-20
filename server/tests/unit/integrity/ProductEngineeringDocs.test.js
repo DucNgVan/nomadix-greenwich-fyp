@@ -169,4 +169,32 @@ describe('TD-124: 4-Phase Product & Engineering Documentation Suite + Updated Ro
     expect(readme).toMatch(/Cloudflare R2/i);
     expect(readme).toMatch(/AI Support/i);
   });
+
+  test('DOC-SUITE-04: Root README.md showcases TD-165 production highlights and every referenced screenshot exists as a real PNG', () => {
+    const readmePath = path.join(rootDir, 'README.md');
+    expect(fs.existsSync(readmePath)).toBe(true);
+    const readme = fs.readFileSync(readmePath, 'utf8');
+
+    expect(readme).toMatch(/TD-165/i);
+    expect(readme).toMatch(/University of Greenwich/i);
+    expect(readme).toMatch(/VNPay/i);
+    expect(readme).toMatch(/Post-Booking/i);
+    expect(readme).toMatch(/nomadix-api-yz9y\.onrender\.com/i);
+    expect(readme).toMatch(/Screenshots/i);
+
+    const imgMatches = [...readme.matchAll(/docs\/screenshots\/([a-zA-Z0-9._-]+\.png)/g)].map(
+      (m) => m[1]
+    );
+    expect(imgMatches.length).toBeGreaterThanOrEqual(6);
+
+    for (const fileName of imgMatches) {
+      const imgPath = path.join(rootDir, 'docs', 'screenshots', fileName);
+      expect({ file: fileName, exists: fs.existsSync(imgPath) }).toEqual({
+        file: fileName,
+        exists: true,
+      });
+      const stats = fs.statSync(imgPath);
+      expect(stats.size).toBeGreaterThan(5000);
+    }
+  });
 });
