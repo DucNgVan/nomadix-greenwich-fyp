@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User,
   Camera,
@@ -14,6 +14,9 @@ import {
   Plane,
   ChevronRight,
   ShieldCheck,
+  Bookmark,
+  Heart,
+  MapPin,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth.store';
 import { useGamificationStore } from '../../stores/gamification.store';
@@ -22,15 +25,19 @@ import { usePaymentStore, isValidLuhnCard } from '../../stores/payment.store';
 import { useCurrencyStore } from '../../stores/currency.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useNotificationStore } from '../../stores/notification.store';
+import { useBlueprintStore } from '../../stores/blueprint.store';
+import { usePlacesStore } from '../../stores/places.store';
 import { formatVND, getInitials, getLevelFrameSpec } from '../../utils/format';
 import AchievementsGrid from '../../components/common/AchievementsGrid';
 import HelpSupportModal from '../../components/support/HelpSupportModal';
 import TicketPostBookingModal from '../../components/booking/TicketPostBookingModal';
+import LocationDetailModal, { LocationCardTarget } from '../../components/explore/LocationDetailModal';
 import type { BookedTicket } from '../../stores/booking.store';
 
-type ProfilePanel = null | 'account' | 'cards' | 'tickets' | 'bookings' | 'currency' | 'legal';
+type ProfilePanel = null | 'account' | 'cards' | 'tickets' | 'bookings' | 'saved' | 'currency' | 'legal';
 
 export default function ProfilePage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, sessionExpired, updateProfile, fetchCurrentUser, logout } = useAuthStore();
   const {
@@ -64,6 +71,24 @@ export default function ProfilePage() {
   const { mode: theme, toggleTheme } = useThemeStore();
   const pendingNavigationTarget = useNotificationStore((s) => s.pendingNavigationTarget);
   const clearPendingNavigationTarget = useNotificationStore((s) => s.clearPendingNavigationTarget);
+
+  const {
+    blueprints = [],
+    savedBlueprintIds = [],
+    likedBlueprintIds = [],
+    fetchBlueprints,
+    toggleSaveBlueprint,
+    toggleLikeBlueprint,
+    forkBlueprint,
+  } = useBlueprintStore();
+  const {
+    favoritePlaces = [],
+    fetchFavoritePlaces,
+    toggleFavoritePlace,
+  } = usePlacesStore();
+
+  const [savedSubTab, setSavedSubTab] = useState<'plans' | 'liked' | 'places'>('plans');
+  const [locationTarget, setLocationTarget] = useState<LocationCardTarget | null>(null);
 
   const initialModal = searchParams.get('modal');
   const [activePanel, setActivePanel] = useState<ProfilePanel>(
@@ -110,9 +135,15 @@ export default function ProfilePage() {
     if (typeof fetchBookings === 'function') {
       fetchBookings();
     }
+    if (typeof fetchBlueprints === 'function') {
+      fetchBlueprints();
+    }
+    if (typeof fetchFavoritePlaces === 'function') {
+      fetchFavoritePlaces();
+    }
     fetchProfile();
     fetchRates();
-  }, [user?.id, fetchCurrentUser, fetchCards, fetchBookings, fetchProfile, fetchRates]);
+  }, [user?.id, fetchCurrentUser, fetchCards, fetchBookings, fetchBlueprints, fetchFavoritePlaces, fetchProfile, fetchRates]);
 
   useEffect(() => {
     setFullName(user?.fullName || '');
@@ -526,6 +557,249 @@ export default function ProfilePage() {
                       );
                     })}
                   </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Row 3: Saved & Favorites (Saved Plans | Liked Plans | Saved Places) */}
+          <div>
+            <button
+              type="button"
+              data-testid="web-profile-open-saved"
+              aria-expanded={activePanel === 'saved'}
+              onClick={() => openPanel('saved')}
+              className="w-full px-4 py-3.5 flex items-center gap-3.5 text-left hover:bg-slate-50 dark:hover:bg-[#22252D] transition"
+            >
+              <div className="w-10 h-10 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] flex items-center justify-center shrink-0">
+                <Bookmark className="w-4.5 h-4.5 text-[#0F172A] dark:text-white" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
+                  Saved &amp; Favorites
+                </div>
+                <div className="text-xs text-slate-500 truncate">
+                  {savedBlueprintIds.length} saved · {likedBlueprintIds.length} liked · {favoritePlaces.length} places
+                </div>
+              </div>
+              <ChevronRight
+                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                  activePanel === 'saved' ? 'rotate-90 text-[#0B7A75]' : ''
+                }`}
+              />
+            </button>
+
+            {activePanel === 'saved' && (
+              <div
+                data-testid="web-profile-panel-saved"
+                className="px-4 py-4 bg-[#F8FAFC] dark:bg-[#16181D] border-t border-[#E2E8F0]/80 dark:border-[#2A2D35] space-y-3"
+              >
+                <div className="rounded-full bg-[#ECEFF3] dark:bg-[#1C1D21] p-1 border border-[#E3E6E0] dark:border-[#2A2D35] grid grid-cols-3">
+                  <button
+                    type="button"
+                    data-testid="web-saved-tab-plans"
+                    onClick={() => setSavedSubTab('plans')}
+                    className={`h-8 rounded-full text-[11px] font-extrabold transition ${
+                      savedSubTab === 'plans'
+                        ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C]'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Saved Plans
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="web-saved-tab-liked"
+                    onClick={() => setSavedSubTab('liked')}
+                    className={`h-8 rounded-full text-[11px] font-extrabold transition ${
+                      savedSubTab === 'liked'
+                        ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C]'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Liked Plans
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="web-saved-tab-places"
+                    onClick={() => setSavedSubTab('places')}
+                    className={`h-8 rounded-full text-[11px] font-extrabold transition ${
+                      savedSubTab === 'places'
+                        ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C]'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Saved Places
+                  </button>
+                </div>
+
+                {savedSubTab === 'plans' && (() => {
+                  const savedPlans = blueprints.filter(
+                    (b) => b.isSavedByMe || savedBlueprintIds.includes(b.id)
+                  );
+                  if (savedPlans.length === 0) {
+                    return <p className="text-xs text-slate-500">No saved plans yet. Save trips from Explore → Plans.</p>;
+                  }
+                  return (
+                    <div className="space-y-2.5">
+                      {savedPlans.map((bp) => (
+                        <div
+                          key={bp.id}
+                          className="p-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white truncate">{bp.title}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {bp.destinationCity} · {bp.totalDays}D · {bp.stopCount} stops
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleSaveBlueprint?.(bp.id)}
+                              className="p-1.5 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] text-emerald-600"
+                              title="Remove from saved"
+                            >
+                              <Bookmark className="w-3.5 h-3.5 fill-current" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await forkBlueprint?.(bp.id, {
+                                  destinationCity: bp.destinationCity,
+                                  tripPace: bp.tripPace,
+                                });
+                                if (res?.itinerary?.id) {
+                                  navigate(`/plan/${encodeURIComponent(res.itinerary.id)}`);
+                                }
+                              }}
+                              className="px-3 py-1 rounded-full bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[11px] font-extrabold"
+                            >
+                              Use Plan
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {savedSubTab === 'liked' && (() => {
+                  const likedPlans = blueprints.filter(
+                    (b) => b.isLikedByMe || likedBlueprintIds.includes(b.id)
+                  );
+                  if (likedPlans.length === 0) {
+                    return <p className="text-xs text-slate-500">No liked plans yet. Like trips in Explore → Plans.</p>;
+                  }
+                  return (
+                    <div className="space-y-2.5">
+                      {likedPlans.map((bp) => (
+                        <div
+                          key={bp.id}
+                          className="p-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white truncate">{bp.title}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {bp.destinationCity} · {bp.totalDays}D · {bp.stopCount} stops
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleLikeBlueprint?.(bp.id)}
+                              className="p-1.5 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] text-rose-500"
+                              title="Unlike"
+                            >
+                              <Heart className="w-3.5 h-3.5 fill-current" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await forkBlueprint?.(bp.id, {
+                                  destinationCity: bp.destinationCity,
+                                  tripPace: bp.tripPace,
+                                });
+                                if (res?.itinerary?.id) {
+                                  navigate(`/plan/${encodeURIComponent(res.itinerary.id)}`);
+                                }
+                              }}
+                              className="px-3 py-1 rounded-full bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[11px] font-extrabold"
+                            >
+                              Use Plan
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {savedSubTab === 'places' && (
+                  favoritePlaces.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      No favorite places yet. Explore locations under Explore → Locate and tap ❤️ to save them here.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {favoritePlaces.map((fp) => (
+                        <div
+                          key={fp.id || fp.placeKey}
+                          onClick={() =>
+                            setLocationTarget({
+                              id: fp.id,
+                              name: fp.name,
+                              locationName: fp.name,
+                              city: fp.city || '',
+                              country: fp.country || '',
+                              category: fp.category,
+                              address: fp.address,
+                              lat: fp.lat,
+                              lng: fp.lng,
+                              rating: fp.rating,
+                              description: fp.description,
+                              image: fp.imageUrl || fp.image || null,
+                              fallbackPhotoUri: fp.imageUrl || fp.image || null,
+                            })
+                          }
+                          className="p-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] flex items-center justify-between gap-3 cursor-pointer hover:border-slate-400 transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {(fp.imageUrl || fp.image) ? (
+                              <img
+                                src={fp.imageUrl || fp.image || ''}
+                                alt={fp.name}
+                                className="w-11 h-11 rounded-xl object-cover shrink-0 bg-slate-100"
+                              />
+                            ) : (
+                              <div className="w-11 h-11 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center shrink-0">
+                                <MapPin className="w-4 h-4 text-[#0B7A75]" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white truncate">
+                                {fp.name}
+                              </div>
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {fp.category || 'Sights'} {fp.city ? `· ${fp.city}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavoritePlace?.(fp);
+                            }}
+                            className="p-1.5 rounded-full border border-rose-200 dark:border-rose-800 text-rose-500 shrink-0"
+                            title="Remove favorite"
+                          >
+                            <Heart className="w-3.5 h-3.5 fill-current" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 )}
               </div>
             )}
@@ -982,6 +1256,12 @@ export default function ProfilePage() {
       <TicketPostBookingModal
         ticket={managingTicket}
         onClose={() => setManagingTicket(null)}
+      />
+
+      <LocationDetailModal
+        visible={Boolean(locationTarget)}
+        target={locationTarget}
+        onClose={() => setLocationTarget(null)}
       />
     </div>
   );

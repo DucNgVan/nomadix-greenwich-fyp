@@ -1,8 +1,18 @@
 const PlacesProvider = require('../providers/places.provider');
 const cacheService = require('./cache.service');
 const placeUgcRepository = require('../repositories/placeUgc.repository');
+const favoritePlacesRepository = require('../repositories/favoritePlaces.repository');
 const gamificationService = require('./gamification.service');
 const { calculateHaversineDistance } = require('../utils/geo.util');
+
+function normPlaceTitle(val) {
+  return String(val || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
 
 class PlacesService {
   constructor(options = {}) {
@@ -178,6 +188,200 @@ class PlacesService {
       throw err;
     }
     return placeUgcRepository.cacheExternalPlace(payload);
+  }
+
+  /**
+   * Resolve unified Location Detail Card for any tapped Explore photo or Locate card.
+   * Prioritizes anonymous traveler-contributed photos (UgcPlace.verifiedPhotos); falls back to Locate search photos.
+   */
+  async resolveLocationCard({
+    name = '',
+    city = '',
+    lat = null,
+    lng = null,
+    fallbackPhotoUri = '',
+  } = {}) {
+    const cleanName = String(name || '').trim();
+    const cleanCity = String(city || '').trim();
+    if (!cleanName && !cleanCity) {
+      const err = new Error('Location name or city is required');
+      err.code = 'VALIDATION_ERROR';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const searchTargetName = cleanName || cleanCity;
+    const normTarget = normPlaceTitle(searchTargetName);
+    const numLat = Number.isFinite(Number(lat)) ? Number(lat) : null;
+    const numLng = Number.isFinite(Number(lng)) ? Number(lng) : null;
+
+    const [ugcAll, cachedExternal, curatedMatches] = await Promise.all([
+      placeUgcRepository.searchUgc({ city: cleanCity || 'all' }),
+      placeUgcRepository.searchCachedExternal({ city: cleanCity || 'all' }),
+      Promise.resolve(placeUgcRepository.searchCurated({ city: cleanCity || 'all' })),
+    ]);
+
+    const matchCandidate = (list = []) =>
+      list.find((item) => {
+        if (!item) return false;
+        const n = normPlaceTitle(item.name);
+        if (normTarget && (n === normTarget || n.includes(normTarget) || normTarget.includes(n))) {
+          return true;
+        }
+        if (numLat !== null && numLng !== null && item.lat && item.lng) {
+          const distKm = calculateHaversineDistance(
+            { lat: numLat, lng: numLng },
+            { lat: Number(item.lat), lng: Number(item.lng) }
+          );
+          return distKm <= 0.35;
+        }
+        return false;
+      }) || null;
+
+    const matchedUgc = matchCandidate(ugcAll);
+    const matchedCurated = matchCandidate(curatedMatches);
+    const matchedCached = matchCandidate(cachedExternal);
+
+    const userContributedPhotos = [];
+    const locatePhotos = [];
+    const seenUrls = new Set();
+
+    const pushPhoto = (bucket, raw) => {
+      const url = String(raw?.url || '').trim();
+      if (!url || seenUrls.has(url)) return;
+      seenUrls.add(url);
+      bucket.push({
+        url,
+        source: raw.source || 'LOCATE',
+        provider: raw.provider || null,
+        verifiedAt: raw.verifiedAt || null,
+        caption: raw.caption || cleanName,
+      });
+    };
+
+    if (Array.isArray(matchedUgc?.verifiedPhotos)) {
+      for (const vp of matchedUgc.verifiedPhotos) {
+        pushPhoto(userContributedPhotos, {
+          url: vp?.url,
+          verifiedAt: vp?.verifiedAt || null,
+          source: 'USER_CONTRIBUTED',
+          provider: 'Anonymous Verified Traveler',
+        });
+      }
+    }
+
+    if (userContributedPhotos.length === 0) {
+      let locateResults = [];
+      try {
+        const providerSpots = await this.searchPlaces({
+          city: cleanCity || 'Da Nang',
+          query: cleanName,
+        });
+        const matchedSpot = matchCandidate(providerSpots);
+        if (matchedSpot?.image) {
+          pushPhoto(locatePhotos, {
+            url: matchedSpot.image,
+            source: 'LOCATE',
+            provider: 'OpenTripMap / Locate',
+            caption: matchedSpot.name,
+          });
+        }
+        locateResults = matchedSpot ? [matchedSpot] : [];
+      } catch (_) {}
+
+      if (locatePhotos.length === 0 && typeof this.provider?.searchLocatePhotosByQuery === 'function') {
+        const liveLocate = await this.provider.searchLocatePhotosByQuery({
+          name: searchTargetName,
+          city: cleanCity,
+          lat: numLat ?? matchedUgc?.lat ?? matchedCurated?.lat,
+          lng: numLng ?? matchedUgc?.lng ?? matchedCurated?.lng,
+        });
+        for (const lp of liveLocate || []) {
+          pushPhoto(locatePhotos, { ...lp, source: 'LOCATE' });
+        }
+      }
+
+      if (fallbackPhotoUri) {
+        pushPhoto(locatePhotos, {
+          url: fallbackPhotoUri,
+          source: 'LOCATE',
+          provider: 'Traveler Blueprint Reference',
+        });
+      }
+
+      const firstMatchedLocate = locateResults[0];
+      const base = matchedCurated || matchedCached || firstMatchedLocate || {};
+      const resolvedPlace = {
+        id: base.id || favoritePlacesRepository.buildPlaceKey({ name: searchTargetName, city: cleanCity }),
+        placeKey: favoritePlacesRepository.buildPlaceKey({ name: searchTargetName, city: cleanCity }),
+        name: base.name || searchTargetName,
+        city: base.city || cleanCity || 'Global',
+        country: base.country || '',
+        category: base.category || 'Sights',
+        address: base.address || (cleanCity ? `${searchTargetName}, ${cleanCity}` : searchTargetName),
+        lat: numLat ?? base.lat ?? null,
+        lng: numLng ?? base.lng ?? null,
+        rating: Number(base.rating || 4.7),
+        description: base.description || '',
+        signatureDishes: base.signatureDishes || [],
+        checkInCount: Number(base.checkInCount || 0),
+        image: locatePhotos[0]?.url || fallbackPhotoUri || base.image || null,
+        photoOrigin: 'LOCATE',
+      };
+
+      return {
+        place: resolvedPlace,
+        photos: [...locatePhotos],
+        userContributedPhotos: [],
+        locatePhotos,
+      };
+    }
+
+    if (fallbackPhotoUri) {
+      pushPhoto(userContributedPhotos, {
+        url: fallbackPhotoUri,
+        source: 'USER_CONTRIBUTED',
+        provider: 'Blueprint Traveler Photo',
+      });
+    }
+
+    const base = matchedUgc || matchedCurated || matchedCached || {};
+    const resolvedPlace = {
+      id: base.id || favoritePlacesRepository.buildPlaceKey({ name: searchTargetName, city: cleanCity }),
+      placeKey: favoritePlacesRepository.buildPlaceKey({ name: searchTargetName, city: cleanCity }),
+      name: base.name || searchTargetName,
+      city: base.city || cleanCity || 'Global',
+      country: base.country || '',
+      category: base.category || 'Sights',
+      address: base.address || (cleanCity ? `${searchTargetName}, ${cleanCity}` : searchTargetName),
+      lat: numLat ?? base.lat ?? null,
+      lng: numLng ?? base.lng ?? null,
+      rating: Number(base.rating || 4.8),
+      description: base.description || '',
+      signatureDishes: matchedCurated?.signatureDishes || base.signatureDishes || [],
+      checkInCount: Number(matchedUgc?.checkInCount || base.checkInCount || 1),
+      image: userContributedPhotos[0]?.url || fallbackPhotoUri || null,
+      photoOrigin: 'USER_CONTRIBUTED',
+    };
+
+    return {
+      place: resolvedPlace,
+      photos: [...userContributedPhotos, ...locatePhotos],
+      userContributedPhotos,
+      locatePhotos,
+    };
+  }
+
+  async listFavoritePlaces(userId, { city = '' } = {}) {
+    return favoritePlacesRepository.listFavorites(userId, { city });
+  }
+
+  async toggleFavoritePlace(userId, payload = {}) {
+    return favoritePlacesRepository.toggleFavorite(userId, payload);
+  }
+
+  async removeFavoritePlace(userId, idOrKey) {
+    return favoritePlacesRepository.removeFavorite(userId, idOrKey);
   }
 
   /**

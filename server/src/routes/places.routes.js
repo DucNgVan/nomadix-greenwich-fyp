@@ -1,6 +1,6 @@
 const express = require('express');
 const placesController = require('../controllers/places.controller');
-const { optionalAuthenticate } = require('../middlewares/auth.middleware');
+const { authenticate, optionalAuthenticate } = require('../middlewares/auth.middleware');
 const {
   validate,
   validateQuery,
@@ -18,6 +18,14 @@ router.get('/search', validateQuery(placesSearchSchema), placesController.search
 
 // GET /api/v1/places/discover - 3-Tier OnDetour Places Engine (Curated VN -> UGC -> On-Demand Cache)
 router.get('/discover', optionalAuthenticate, placesController.discoverTiered);
+
+// GET /api/v1/places/resolve - Location Detail Card photo & metadata resolution (UGC -> Locate)
+router.get('/resolve', optionalAuthenticate, placesController.resolveLocation);
+
+// Saved / Favorite Places from Explore Locate -> Profile & Plan Wizard
+router.get('/favorites', authenticate, placesController.listFavorites);
+router.post('/favorites/toggle', authenticate, placesController.toggleFavorite);
+router.delete('/favorites/:idOrKey', authenticate, placesController.removeFavorite);
 
 // POST /api/v1/places/ugc - User Check-in / Crowdsourced Hidden Gem creation
 router.post('/ugc', optionalAuthenticate, placesController.createUgcPlace);

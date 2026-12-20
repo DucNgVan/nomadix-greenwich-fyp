@@ -126,8 +126,8 @@ describe('Phase W2 RED: Explore Blueprints Page (Diacritics, Exact-Email Privacy
     );
 
     expect(screen.queryByText(/Discover Verified Real-World Routes/i)).toBeNull();
-    expect(screen.getByTestId('web-explore-tab-explore')).toBeInTheDocument();
-    expect(screen.getByTestId('web-explore-tab-saved')).toBeInTheDocument();
+    expect(screen.getByTestId('web-explore-tab-plans')).toBeInTheDocument();
+    expect(screen.getByTestId('web-explore-tab-locate')).toBeInTheDocument();
     expect(screen.getByText('All Paces')).toBeInTheDocument();
     expect(screen.getByText('All Cities')).toBeInTheDocument();
     expect(screen.getByText('3D · BALANCED')).toBeInTheDocument();

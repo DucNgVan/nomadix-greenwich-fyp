@@ -54,6 +54,7 @@ export interface PublicBlueprint {
 interface BlueprintState {
   blueprints: PublicBlueprint[];
   savedBlueprintIds: string[];
+  likedBlueprintIds: string[];
   isLoading: boolean;
   isForking: boolean;
   error: string | null;
@@ -67,6 +68,7 @@ interface BlueprintState {
 export const useBlueprintStore = create<BlueprintState>((set, get) => ({
   blueprints: [],
   savedBlueprintIds: [],
+  likedBlueprintIds: [],
   isLoading: false,
   isForking: false,
   error: null,
@@ -75,6 +77,7 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
     set({
       blueprints: [],
       savedBlueprintIds: [],
+      likedBlueprintIds: [],
       isLoading: false,
       isForking: false,
       error: null,
@@ -91,9 +94,11 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
       const list = Array.isArray(res) ? res : [];
       set((state) => {
         const remoteSaved = list.filter((b) => b.isSavedByMe).map((b) => b.id);
+        const remoteLiked = list.filter((b) => b.isLikedByMe).map((b) => b.id);
         return {
           blueprints: list,
           savedBlueprintIds: Array.from(new Set([...remoteSaved, ...state.savedBlueprintIds])),
+          likedBlueprintIds: Array.from(new Set([...remoteLiked, ...state.likedBlueprintIds])),
           isLoading: false,
         };
       });
@@ -105,17 +110,23 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
   },
 
   toggleLikeBlueprint: async (id) => {
-    set((state) => ({
-      blueprints: state.blueprints.map((b) => {
-        if (b.id !== id) return b;
-        const next = !b.isLikedByMe;
-        return {
-          ...b,
-          isLikedByMe: next,
-          likesCount: Math.max(0, Number(b.likesCount || 0) + (next ? 1 : -1)),
-        };
-      }),
-    }));
+    set((state) => {
+      const target = state.blueprints.find((b) => b.id === id);
+      const next = target ? !target.isLikedByMe : !state.likedBlueprintIds.includes(id);
+      return {
+        likedBlueprintIds: next
+          ? Array.from(new Set([id, ...state.likedBlueprintIds]))
+          : state.likedBlueprintIds.filter((x) => x !== id),
+        blueprints: state.blueprints.map((b) => {
+          if (b.id !== id) return b;
+          return {
+            ...b,
+            isLikedByMe: next,
+            likesCount: Math.max(0, Number(b.likesCount || 0) + (next ? 1 : -1)),
+          };
+        }),
+      };
+    });
     try {
       await apiClient.post(`/blueprints/${encodeURIComponent(id)}/like`);
     } catch {

@@ -106,6 +106,65 @@ class PlacesController {
       next(err);
     }
   }
+
+  async resolveLocation(req, res, next) {
+    try {
+      const result = await placesService.resolveLocationCard({
+        name: req.query.name,
+        city: req.query.city,
+        lat: req.query.lat,
+        lng: req.query.lng,
+        fallbackPhotoUri: req.query.photoUri || req.query.fallbackPhotoUri,
+      });
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async listFavorites(req, res, next) {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const favorites = await placesService.listFavoritePlaces(userId, {
+        city: req.query.city || '',
+      });
+      return res.status(200).json({
+        success: true,
+        data: { favorites },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async toggleFavorite(req, res, next) {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const result = await placesService.toggleFavoritePlace(userId, req.body || {});
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async removeFavorite(req, res, next) {
+    try {
+      const userId = req.user?.userId || req.user?.id;
+      const result = await placesService.removeFavoritePlace(userId, req.params.idOrKey);
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 module.exports = new PlacesController();

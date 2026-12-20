@@ -130,9 +130,20 @@ export default function AccordionTripWizardModal({
   const placesStore = usePlacesStore();
   const fetchPlaces = placesStore?.fetchPlaces;
   const searchGlobalCities = placesStore?.searchGlobalCities;
+  const fetchFavoritePlaces = placesStore?.fetchFavoritePlaces;
   const apiPlaces = placesStore?.places || [];
+  const favoritePlaces = placesStore?.favoritePlaces || [];
   const [liveGlobalCities, setLiveGlobalCities] = useState([]);
   const [isLoadingGlobalCities, setIsLoadingGlobalCities] = useState(false);
+
+  React.useEffect(() => {
+    if (visible && typeof fetchFavoritePlaces === 'function') {
+      try {
+        const res = fetchFavoritePlaces();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch {}
+    }
+  }, [visible, fetchFavoritePlaces]);
 
   // Live worldwide city autocomplete (supports ANY city/island/town on Earth)
   React.useEffect(() => {
@@ -193,8 +204,52 @@ export default function AccordionTripWizardModal({
     const baseData =
       MOCK_SPOTS_BY_CITY[selectedCity?.name] ||
       getCitySpotsCatalog(selectedCity?.name, selectedCity?.country);
-    if (!apiPlaces || apiPlaces.length === 0) {
+
+    const normFavCity = (val) =>
+      String(val || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[\u0110\u0111]/g, 'd')
+        .toLowerCase()
+        .trim();
+    const selCityKey = normFavCity(selectedCity?.name);
+    const matchingFavSpots = (favoritePlaces || [])
+      .filter((fp) => {
+        const fpCity = normFavCity(fp?.city);
+        return !fpCity || !selCityKey || fpCity.includes(selCityKey) || selCityKey.includes(fpCity);
+      })
+      .map((fp) => ({
+        id: fp.id || `fav-${normFavCity(fp.name)}`,
+        testId: `spot-card-${fp.id || normFavCity(fp.name)}`,
+        name: fp.name,
+        subtitle: `${fp.city || selectedCity?.name} • Saved from Explore`,
+        category: fp.category || 'Saved',
+        rating: fp.rating || 4.8,
+        duration: 1.5,
+        lat: typeof fp.lat === 'number' ? fp.lat : Number(fp.lat) || selectedCity?.lat || 16.06,
+        lng: typeof fp.lng === 'number' ? fp.lng : Number(fp.lng) || selectedCity?.lng || 108.22,
+        address: fp.address || fp.city || selectedCity?.name,
+        description: fp.description || `${fp.name} saved from Explore Locate.`,
+        image: fp.imageUrl || fp.image || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&q=80',
+      }));
+
+    if ((!apiPlaces || apiPlaces.length === 0) && matchingFavSpots.length === 0) {
       return baseData;
+    }
+
+    if (!apiPlaces || apiPlaces.length === 0) {
+      return {
+        ...baseData,
+        categories: [
+          {
+            id: 'saved-from-explore',
+            name: 'Saved from Explore',
+            count: matchingFavSpots.length,
+            spots: matchingFavSpots,
+          },
+          ...(baseData?.categories || []),
+        ],
+      };
     }
 
     // Existing spot IDs in baseData to avoid duplication
@@ -292,11 +347,23 @@ export default function AccordionTripWizardModal({
       });
     }
 
+    const finalCategories = matchingFavSpots.length > 0
+      ? [
+          {
+            id: 'saved-from-explore',
+            name: 'Saved from Explore',
+            count: matchingFavSpots.length,
+            spots: matchingFavSpots,
+          },
+          ...categories,
+        ]
+      : categories;
+
     return {
       ...baseData,
-      categories,
+      categories: finalCategories,
     };
-  }, [selectedCity, apiPlaces]);
+  }, [selectedCity, apiPlaces, favoritePlaces]);
 
   // Synchronize assigned hotel with selected destination
   React.useEffect(() => {
@@ -607,23 +674,73 @@ export default function AccordionTripWizardModal({
               </ScrollView>
             </View>
 
-            {/* Saved Section */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionEyebrow}>Saved</Text>
-              <TouchableOpacity
-                style={styles.savedCard}
-                onPress={() => handleSelectCity(MOCK_CITIES[0])}
-                activeOpacity={0.7}
-              >
-                <View style={styles.savedThumbWrap}>
-                  <Text style={styles.flagIcon}>🇻🇳</Text>
+            {/* Saved from Explore Section */}
+            <View testID="wizard-saved-spots-section" style={styles.sectionBlock}>
+              <Text style={styles.sectionEyebrow}>Saved from Explore</Text>
+              {favoritePlaces.length > 0 ? (
+                <View style={{ gap: 8 }}>
+                  {Object.entries(
+                    favoritePlaces.reduce((acc, fp) => {
+                      const c = fp.city || selectedCity?.name || 'Da Nang';
+                      if (!acc[c]) acc[c] = [];
+                      acc[c].push(fp);
+                      return acc;
+                    }, {})
+                  ).map(([favCityName, spotsList]) => (
+                    <TouchableOpacity
+                      key={favCityName}
+                      testID={`wizard-saved-city-${favCityName.toLowerCase().replace(/\s+/g, '-')}`}
+                      style={styles.savedCard}
+                      onPress={() => {
+                        const matched = MOCK_CITIES.find(
+                          (c) => c.name.toLowerCase() === favCityName.toLowerCase()
+                        );
+                        handleSelectCity(
+                          matched || {
+                            id: `fav-city-${favCityName}`,
+                            name: favCityName,
+                            country: spotsList[0]?.country || 'Explore',
+                            lat: spotsList[0]?.lat,
+                            lng: spotsList[0]?.lng,
+                          }
+                        );
+                        setSelectedSpots((prev) => {
+                          const next = new Set(prev);
+                          spotsList.forEach((s) => {
+                            if (s?.id) next.add(s.id);
+                          });
+                          return next;
+                        });
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.savedThumbWrap}>
+                        <Text style={styles.flagIcon}>♥</Text>
+                      </View>
+                      <View style={styles.savedInfo}>
+                        <Text style={styles.savedTitle}>{favCityName}</Text>
+                        <Text style={styles.savedSub}>
+                          {spotsList.length} favorite {spotsList.length === 1 ? 'place' : 'places'}:{' '}
+                          {spotsList.slice(0, 2).map((s) => s.name).join(', ')}
+                        </Text>
+                      </View>
+                      <Text style={styles.chevronIcon}>›</Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
-                <View style={styles.savedInfo}>
-                  <Text style={styles.savedTitle}>Vietnam</Text>
-                  <Text style={styles.savedSub}>1 spot pinned</Text>
+              ) : (
+                <View style={[styles.savedCard, { opacity: 0.85 }]}>
+                  <View style={styles.savedThumbWrap}>
+                    <Text style={styles.flagIcon}>📍</Text>
+                  </View>
+                  <View style={styles.savedInfo}>
+                    <Text style={styles.savedTitle}>No Saved Places Yet</Text>
+                    <Text style={styles.savedSub}>
+                      Tap Locate in Explore and tap ❤️ on any place to use it here
+                    </Text>
+                  </View>
                 </View>
-                <Text style={styles.chevronIcon}>›</Text>
-              </TouchableOpacity>
+              )}
             </View>
 
             {/* Trending Destinations */}

@@ -148,12 +148,20 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const {
     spots,
     cities,
+    favoritePlaces,
     isSearchingCities,
     searchGlobalCities,
     searchCitySpots,
+    fetchFavoritePlaces,
     generateMultiAgentPlan,
     isLoadingSpots,
   } = usePlacesStore();
+
+  useEffect(() => {
+    if (visible && typeof fetchFavoritePlaces === 'function') {
+      fetchFavoritePlaces();
+    }
+  }, [visible, fetchFavoritePlaces]);
   const createTrip = useItineraryStore((s) => s.createTrip);
 
   const [step, setStep] = useState(1);
@@ -654,6 +662,48 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
         {step === 4 && (
           <div className="space-y-3">
+            {favoritePlaces && favoritePlaces.length > 0 && (
+              <div
+                data-testid="web-wizard-saved-spots-section"
+                className="rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/20 p-3 space-y-2"
+              >
+                <div className="text-[11px] font-extrabold text-rose-700 dark:text-rose-300">
+                  Saved from Explore
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {favoritePlaces.map((fp) => {
+                    const picked = selectedSpots.some((s) => s.id === fp.id);
+                    return (
+                      <button
+                        key={fp.id || fp.placeKey}
+                        type="button"
+                        onClick={() =>
+                          toggleSpot({
+                            id: fp.id,
+                            name: fp.name,
+                            city: fp.city,
+                            country: fp.country,
+                            category: fp.category || 'Saved',
+                            rating: fp.rating || 4.8,
+                            address: fp.address,
+                            lat: fp.lat,
+                            lng: fp.lng,
+                            image: fp.imageUrl || fp.image || null,
+                          })
+                        }
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                          picked
+                            ? 'bg-[#0B7A75] text-white border-[#0B7A75]'
+                            : 'bg-white dark:bg-[#1C1D21] text-[#0E1B2C] dark:text-white border-[#E3E6E0] dark:border-[#2A2D35]'
+                        }`}
+                      >
+                        ♥ {fp.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <p className="text-xs text-slate-500">
               Select optional must-include spots in <strong>{city}</strong> (our 5-Agent Scout will discover real GPS landmarks automatically).
             </p>

@@ -16,6 +16,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useItineraryStore } from '../../stores/itinerary.store';
 import { useCurrencyStore } from '../../stores/currency.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
+import { usePlacesStore } from '../../stores/places.store';
 import { useNotificationStore } from '../../stores/notification.store';
 import apiClient from '../../api/client';
 import NotificationModal from '../../components/common/NotificationModal';
@@ -23,6 +24,7 @@ import LucideIcon from '../../components/common/LucideIcon';
 import LevelAvatar from '../../components/common/LevelAvatar';
 import TravelerProfileModal from '../../components/common/TravelerProfileModal';
 import ReportSafetyModal from '../../components/social/ReportSafetyModal';
+import LocationDetailModal from '../../components/explore/LocationDetailModal';
 import {
   SwapIcon,
   BellIcon,
@@ -104,8 +106,20 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
   const fetchNotifications = useNotificationStore((state) => state.fetchNotifications);
   const addLocalNotification = useNotificationStore((state) => state.addNotification);
 
-  const [activeBlueprintTab, setActiveBlueprintTab] = useState('explore'); // 'explore' | 'saved'
+  const placesStore = usePlacesStore();
+  const locatePlaces = placesStore?.places || [];
+  const favoritePlaces = placesStore?.favoritePlaces || [];
+  const isLoadingLocate = Boolean(placesStore?.isLoading);
+  const fetchLocatePlaces = placesStore?.fetchPlaces;
+  const fetchFavoritePlaces = placesStore?.fetchFavoritePlaces;
+  const toggleFavoritePlace = placesStore?.toggleFavoritePlace;
+
+  const [activeBlueprintTab, setActiveBlueprintTab] = useState('plans'); // 'plans' | 'locate'
   const [searchQuery, setSearchQuery] = useState('');
+  const [locateSearchInput, setLocateSearchInput] = useState('');
+  const [locateCity, setLocateCity] = useState('Da Nang');
+  const [locateCategory, setLocateCategory] = useState('all');
+  const [locationTarget, setLocationTarget] = useState(null);
   const [selectedPace, setSelectedPace] = useState('ALL'); // 'ALL' | 'RELAXED' | 'BALANCED' | 'PACKED'
   const [selectedCity, setSelectedCity] = useState('ALL');
   const [expandedBlueprintId, setExpandedBlueprintId] = useState(null);
@@ -219,9 +233,6 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
       if (reportedBlueprintIds.has(bp.id)) {
         return false;
       }
-      if (activeBlueprintTab === 'saved' && !savedBlueprintIds.includes(bp.id)) {
-        return false;
-      }
       if (selectedPace !== 'ALL' && String(bp.tripPace || 'BALANCED').toUpperCase() !== selectedPace) {
         return false;
       }
@@ -273,6 +284,9 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
     fetchRates('USD');
     if (typeof fetchBlueprints === 'function' && blueprints.length === 0 && !isLoadingBlueprints) {
       fetchBlueprints();
+    }
+    if (typeof fetchFavoritePlaces === 'function') {
+      fetchFavoritePlaces();
     }
     const loadWeather = async () => {
       try {
@@ -404,9 +418,33 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
         </View>
       </View>
 
-      {/* VISIBLE EXPLORE VIEW: Clean Privacy-First Blueprint Library (Direct to Tabs & Cards) */}
+      {/* VISIBLE EXPLORE VIEW: Clean Privacy-First Blueprint Library & Worldwide Locate */}
       <View testID="home-blueprint-library" style={{ marginTop: 2 }}>
-        {/* Segmented Capsule: Explore | Saved */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: textColor, letterSpacing: -0.3 }}>
+            Explore
+          </Text>
+          {favoritePlaces.length > 0 ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+                borderRadius: 99,
+                backgroundColor: isDark ? 'rgba(244,63,94,0.16)' : '#FFF1F2',
+              }}
+            >
+              <LucideIcon name="heart" size={11} color="#E11D48" />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#E11D48' }}>
+                {favoritePlaces.length} saved places
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Segmented Capsule: Plans | Locate */}
         <View
           testID="blueprint-tabs-bar"
           style={[
@@ -415,8 +453,8 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           ]}
         >
           {[
-            { id: 'explore', label: 'Explore' },
-            { id: 'saved', label: `Saved (${savedBlueprintIds.length})` },
+            { id: 'plans', label: 'Plans' },
+            { id: 'locate', label: 'Locate' },
           ].map((tab) => {
             const active = activeBlueprintTab === tab.id;
             return (
@@ -434,7 +472,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     { backgroundColor: isDark ? '#FFFFFF' : '#0E1B2C' },
                   ],
                 ]}
-                onPress={() => setActiveBlueprintTab(tab.id)}
+                onPress={() => {
+                  setActiveBlueprintTab(tab.id);
+                  if (tab.id === 'locate' && locatePlaces.length === 0 && typeof fetchLocatePlaces === 'function') {
+                    fetchLocatePlaces(locateCity, locateCategory, locateSearchInput);
+                  }
+                }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -454,6 +497,234 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             );
           })}
         </View>
+
+        {activeBlueprintTab === 'locate' ? (
+          <View testID="home-locate-section" style={{ gap: 10 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                height: 46,
+                borderRadius: 15,
+                borderWidth: 1,
+                borderColor,
+                backgroundColor: cardBg,
+                paddingHorizontal: 14,
+                gap: 10,
+              }}
+            >
+              <LucideIcon name="map-pin" size={17} color={textMuted} />
+              <TextInput
+                testID="locate-search-input"
+                value={locateSearchInput}
+                onChangeText={setLocateSearchInput}
+                onSubmitEditing={() => {
+                  const q = locateSearchInput.trim();
+                  if (typeof fetchLocatePlaces === 'function') {
+                    fetchLocatePlaces(q || locateCity, locateCategory, q);
+                  }
+                }}
+                returnKeyType="search"
+                placeholder="Search any city or landmark on Locate..."
+                placeholderTextColor={textMuted}
+                style={{ flex: 1, fontSize: 13.5, color: textColor }}
+              />
+              <TouchableOpacity
+                testID="locate-search-submit-btn"
+                onPress={() => {
+                  const q = locateSearchInput.trim();
+                  if (typeof fetchLocatePlaces === 'function') {
+                    fetchLocatePlaces(q || locateCity, locateCategory, q);
+                  }
+                }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  backgroundColor: isDark ? '#FFFFFF' : '#0E1B2C',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#0E1B2C' : '#FFFFFF' }}>
+                  Find
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {['Da Nang', 'Tokyo', 'Paris', 'London', 'Seoul', 'Ha Noi', 'Bangkok'].map((cityOpt) => {
+                const active = locateCity === cityOpt;
+                return (
+                  <TouchableOpacity
+                    key={cityOpt}
+                    onPress={() => {
+                      setLocateCity(cityOpt);
+                      if (typeof fetchLocatePlaces === 'function') {
+                        fetchLocatePlaces(cityOpt, locateCategory, locateSearchInput);
+                      }
+                    }}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 99,
+                      borderWidth: 1,
+                      backgroundColor: active ? (isDark ? '#FFFFFF' : '#0E1B2C') : cardBg,
+                      borderColor: active ? (isDark ? '#FFFFFF' : '#0E1B2C') : borderColor,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: active ? (isDark ? '#0E1B2C' : '#FFFFFF') : textColor,
+                      }}
+                    >
+                      {cityOpt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'landmark', label: 'Sights' },
+                { id: 'food', label: 'Food' },
+                { id: 'nature', label: 'Nature' },
+                { id: 'culture', label: 'Culture' },
+                { id: 'beach', label: 'Beaches' },
+              ].map((catOpt) => {
+                const active = locateCategory === catOpt.id;
+                return (
+                  <TouchableOpacity
+                    key={catOpt.id}
+                    onPress={() => {
+                      setLocateCategory(catOpt.id);
+                      if (typeof fetchLocatePlaces === 'function') {
+                        fetchLocatePlaces(locateSearchInput.trim() || locateCity, catOpt.id, locateSearchInput);
+                      }
+                    }}
+                    style={{
+                      paddingHorizontal: 11,
+                      paddingVertical: 5,
+                      borderRadius: 99,
+                      borderWidth: 1,
+                      backgroundColor: active ? (isDark ? '#24262C' : '#E2E8F0') : 'transparent',
+                      borderColor: active ? (isDark ? '#475569' : '#94A3B8') : borderColor,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: active ? '800' : '600', color: active ? textColor : textMuted }}>
+                      {catOpt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {isLoadingLocate ? (
+              <View style={{ backgroundColor: cardBg, borderColor, borderWidth: 1, borderRadius: 20, padding: 26, alignItems: 'center', gap: 10 }}>
+                <ActivityIndicator size="small" color={isDark ? '#FFFFFF' : '#0E1B2C'} />
+                <Text style={{ fontSize: 13, fontWeight: '700', color: textMuted }}>Searching places on Locate...</Text>
+              </View>
+            ) : locatePlaces.length === 0 ? (
+              <View style={{ backgroundColor: cardBg, borderColor, borderWidth: 1, borderRadius: 20, padding: 24, alignItems: 'center', gap: 8 }}>
+                <LucideIcon name="map" size={24} color={textMuted} />
+                <Text style={{ fontSize: 15, fontWeight: '800', color: textColor }}>Explore Worldwide Locations</Text>
+                <Text style={{ fontSize: 12.5, color: textMuted, textAlign: 'center', lineHeight: 18 }}>
+                  Pick a destination above or search any city to discover verified attractions and favorite places for your next plan.
+                </Text>
+              </View>
+            ) : (
+              <View style={{ gap: 12 }}>
+                {locatePlaces.map((place) => {
+                  const isFav = favoritePlaces.some(
+                    (f) => f.id === place.id || (f.name && place.name && f.name.toLowerCase() === place.name.toLowerCase())
+                  );
+                  const photoUri = place.image || place.imageUrl || place.photoUri || null;
+                  return (
+                    <TouchableOpacity
+                      key={place.id || place.name}
+                      testID={`locate-place-card-${place.id}`}
+                      activeOpacity={0.85}
+                      onPress={() =>
+                        setLocationTarget({
+                          id: place.id,
+                          name: place.name,
+                          locationName: place.name,
+                          city: place.city || locateCity,
+                          country: place.country || '',
+                          category: place.category || 'Sights',
+                          address: place.address || '',
+                          lat: place.lat,
+                          lng: place.lng,
+                          rating: place.rating,
+                          description: place.description,
+                          signatureDishes: place.signatureDishes,
+                          image: photoUri,
+                          fallbackPhotoUri: photoUri,
+                        })
+                      }
+                      style={{
+                        backgroundColor: cardBg,
+                        borderColor,
+                        borderWidth: 1,
+                        borderRadius: 20,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {photoUri ? (
+                        <View style={{ height: 164, width: '100%', backgroundColor: isDark ? '#121316' : '#E2E8F0' }}>
+                          <Image source={{ uri: photoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                        </View>
+                      ) : null}
+                      <View style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                            <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#2563EB' }}>
+                              {place.category || 'Sights'}
+                            </Text>
+                            <Text style={{ fontSize: 10.5, fontWeight: '700', color: textMuted }}>
+                              · {place.city || locateCity}
+                            </Text>
+                          </View>
+                          <Text style={{ fontSize: 15.5, fontWeight: '800', color: textColor }}>{place.name}</Text>
+                          {place.description || place.address ? (
+                            <Text style={{ fontSize: 12, color: textMuted, marginTop: 3 }} numberOfLines={2}>
+                              {place.description || place.address}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <TouchableOpacity
+                          testID={`locate-favorite-btn-${place.id}`}
+                          onPress={(e) => {
+                            e?.stopPropagation?.();
+                            toggleFavoritePlace?.({
+                              ...place,
+                              city: place.city || locateCity,
+                            });
+                          }}
+                          style={{
+                            width: 42,
+                            height: 42,
+                            borderRadius: 21,
+                            borderWidth: 1,
+                            borderColor: isFav ? '#F43F5E' : borderColor,
+                            backgroundColor: isFav ? '#FFF1F2' : (isDark ? '#24262C' : '#F8FAFC'),
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <LucideIcon name="heart" size={18} color={isFav ? '#E11D48' : textMuted} />
+                        </TouchableOpacity>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        ) : (
+        <>
 
         {/* Search Input */}
         <View
@@ -639,14 +910,10 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               <LucideIcon name="compass" size={24} color={textColor} />
             </View>
             <Text style={{ fontSize: 16, fontWeight: '800', color: textColor, textAlign: 'center' }}>
-              {activeBlueprintTab === 'saved'
-                ? 'No Saved Trips Yet'
-                : 'No Public Trips Found'}
+              No Public Trips Found
             </Text>
             <Text style={{ fontSize: 12.5, color: textMuted, textAlign: 'center', lineHeight: 18 }}>
-              {activeBlueprintTab === 'saved'
-                ? 'Bookmark any verified route in Explore to keep it ready for your next journey.'
-                : 'Every trip starts Private by default. Open any trip in Plan, tap Privacy, and opt in to share your itinerary.'}
+              Every trip starts Private by default. Open any trip in Plan, tap Privacy, and opt in to share your itinerary.
             </Text>
             <TouchableOpacity
               testID="blueprint-open-my-trips-btn"
@@ -932,9 +1199,22 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                           const isBroken = brokenPhotoIds.has(ph.id);
                           const caption = ph.title || ph.locationName || '';
                           return (
-                            <View
+                            <TouchableOpacity
                               key={ph.id || `${bp.id}-ph-${idx}`}
-                              testID={`blueprint-traveler-slide-${bp.id}-${idx}`}
+                              testID={`blueprint-photo-btn-${bp.id}-${idx}`}
+                              activeOpacity={0.88}
+                              onPress={() =>
+                                setLocationTarget({
+                                  name: caption || bp.destinationCity || 'Location',
+                                  locationName: caption || bp.destinationCity || 'Location',
+                                  city: bp.destinationCity || '',
+                                  country: bp.country || '',
+                                  lat: ph.lat ?? null,
+                                  lng: ph.lng ?? null,
+                                  fallbackPhotoUri: ph.photoUri || null,
+                                  photoUri: ph.photoUri || null,
+                                })
+                              }
                               style={{
                                 width: validPhotos.length === 1 ? '100%' : 228,
                                 height: 246,
@@ -946,6 +1226,13 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                                 justifyContent: 'center',
                               }}
                             >
+                              <View
+                                testID={`blueprint-traveler-slide-${bp.id}-${idx}`}
+                                style={[
+                                  StyleSheet.absoluteFill,
+                                  { alignItems: 'center', justifyContent: 'center' },
+                                ]}
+                              >
                               {!isBroken ? (
                                 <Image
                                   testID={
@@ -1011,7 +1298,8 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                                   </Text>
                                 </View>
                               ) : null}
-                            </View>
+                              </View>
+                            </TouchableOpacity>
                           );
                         })}
                       </ScrollView>
@@ -1234,6 +1522,8 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               );
             })}
           </View>
+        )}
+        </>
         )}
       </View>
 
@@ -1972,6 +2262,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
         canBlockUser={Boolean(reportBlueprintTarget?.authorId && reportBlueprintTarget.authorId !== user?.id)}
         onClose={() => setReportBlueprintTarget(null)}
         onSubmit={handleSubmitBlueprintReport}
+      />
+
+      <LocationDetailModal
+        visible={Boolean(locationTarget)}
+        target={locationTarget}
+        onClose={() => setLocationTarget(null)}
       />
 
     </View>

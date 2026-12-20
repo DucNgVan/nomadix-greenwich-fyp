@@ -20,13 +20,39 @@ export interface GlobalCity {
 export interface DiscoveredSpot {
   id: string;
   name: string;
+  city?: string;
+  country?: string;
   category?: string;
   rating?: number;
   address?: string;
+  description?: string;
+  signatureDishes?: string[];
+  checkInCount?: number;
   lat?: number;
   lng?: number;
   image?: string | null;
+  source?: string;
   coordinates?: { lat: number; lng: number };
+}
+
+export interface LocationPhoto {
+  url: string;
+  source: 'USER_CONTRIBUTED' | 'LOCATE' | string;
+  provider?: string | null;
+  caption?: string;
+  verifiedAt?: string | null;
+}
+
+export interface ResolvedLocationData {
+  place: DiscoveredSpot & { placeKey?: string; photoOrigin?: string };
+  photos: LocationPhoto[];
+  userContributedPhotos: LocationPhoto[];
+  locatePhotos: LocationPhoto[];
+}
+
+export interface FavoritePlace extends DiscoveredSpot {
+  placeKey: string;
+  imageUrl?: string | null;
 }
 
 export interface AnchorPointInput {
@@ -56,13 +82,23 @@ function normalizeSpot(raw: Record<string, unknown>, idx: number): DiscoveredSpo
 interface PlacesState {
   cities: GlobalCity[];
   spots: DiscoveredSpot[];
+  favoritePlaces: FavoritePlace[];
   isSearchingCities: boolean;
   isLoadingSpots: boolean;
   isPlanningAi: boolean;
   activePlanningCity: string;
   error: string | null;
   searchGlobalCities: (query: string, limit?: number) => Promise<GlobalCity[]>;
-  searchCitySpots: (city: string) => Promise<DiscoveredSpot[]>;
+  searchCitySpots: (city: string, query?: string, category?: string) => Promise<DiscoveredSpot[]>;
+  fetchFavoritePlaces: (city?: string) => Promise<FavoritePlace[]>;
+  toggleFavoritePlace: (place: Partial<FavoritePlace> & { name: string }) => Promise<{ favorited: boolean; favorites?: FavoritePlace[] } | null>;
+  resolveLocationCard: (params: {
+    name?: string;
+    city?: string;
+    lat?: number | null;
+    lng?: number | null;
+    fallbackPhotoUri?: string;
+  }) => Promise<ResolvedLocationData>;
   generateMultiAgentPlan: (payload: {
     city: string;
     daysCount: number;
@@ -82,9 +118,10 @@ interface PlacesState {
   resetPlaces: () => void;
 }
 
-export const usePlacesStore = create<PlacesState>((set) => ({
+export const usePlacesStore = create<PlacesState>((set, get) => ({
   cities: [],
   spots: [],
+  favoritePlaces: [],
   isSearchingCities: false,
   isLoadingSpots: false,
   isPlanningAi: false,
@@ -95,6 +132,7 @@ export const usePlacesStore = create<PlacesState>((set) => ({
     set({
       cities: [],
       spots: [],
+      favoritePlaces: [],
       isSearchingCities: false,
       isLoadingSpots: false,
       isPlanningAi: false,
@@ -123,19 +161,138 @@ export const usePlacesStore = create<PlacesState>((set) => ({
     }
   },
 
-  searchCitySpots: async (city) => {
+  searchCitySpots: async (city, query = '', category = 'all') => {
     set({ isLoadingSpots: true, error: null });
     try {
       const res = (await apiClient.get('/places/search', {
-        params: { city: city.trim() },
+        params: {
+          city: city.trim(),
+          ...(query && query.trim() ? { query: query.trim() } : {}),
+          ...(category && category !== 'all' ? { category } : {}),
+        },
       })) as { places?: Record<string, unknown>[] } | Record<string, unknown>[];
       const rawList = Array.isArray(res) ? res : Array.isArray(res?.places) ? res.places : [];
-      const list = rawList.map(normalizeSpot);
+      const list = rawList.map((item, idx) => ({
+        ...normalizeSpot(item, idx),
+        city: String(item.city || city.trim()),
+        country: item.country ? String(item.country) : undefined,
+        description: item.description ? String(item.description) : undefined,
+        source: item.source ? String(item.source) : 'LOCATE',
+        signatureDishes: Array.isArray(item.signatureDishes) ? (item.signatureDishes as string[]) : undefined,
+      }));
       set({ spots: list, isLoadingSpots: false });
       return list;
     } catch (err: unknown) {
       set({ isLoadingSpots: false, error: (err as Error)?.message || 'Failed to search places' });
       return [];
+    }
+  },
+
+  fetchFavoritePlaces: async (city = '') => {
+    try {
+      const res = (await apiClient.get('/places/favorites', {
+        params: city ? { city } : undefined,
+      })) as { favorites?: FavoritePlace[] } | FavoritePlace[];
+      const list = Array.isArray(res) ? res : Array.isArray(res?.favorites) ? res.favorites : [];
+      if (!city) {
+        set({ favoritePlaces: list });
+      }
+      return list;
+    } catch {
+      return get().favoritePlaces || [];
+    }
+  },
+
+  toggleFavoritePlace: async (placePayload) => {
+    const name = String(placePayload?.name || '').trim();
+    if (!name) return null;
+    const norm = (v?: string) =>
+      String(v || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    const placeKey =
+      placePayload.placeKey || `${norm(placePayload.city || 'global') || 'global'}::${norm(name)}`;
+
+    let nextFavorited = true;
+    set((state) => {
+      const exists = state.favoritePlaces.some(
+        (f) => f.placeKey === placeKey || (placePayload.id && f.id === placePayload.id)
+      );
+      nextFavorited = !exists;
+      const nextList = exists
+        ? state.favoritePlaces.filter(
+            (f) => f.placeKey !== placeKey && (!placePayload.id || f.id !== placePayload.id)
+          )
+        : [
+            {
+              id: placePayload.id || placeKey,
+              placeKey,
+              name,
+              city: placePayload.city || '',
+              country: placePayload.country || '',
+              category: placePayload.category || 'Sights',
+              address: placePayload.address || '',
+              lat: placePayload.lat,
+              lng: placePayload.lng,
+              imageUrl: placePayload.imageUrl || placePayload.image || null,
+              image: placePayload.imageUrl || placePayload.image || null,
+              source: placePayload.source || 'LOCATE',
+            },
+            ...state.favoritePlaces,
+          ];
+      return { favoritePlaces: nextList };
+    });
+
+    try {
+      const res = (await apiClient.post('/places/favorites/toggle', {
+        ...placePayload,
+        name,
+        placeKey,
+        imageUrl: placePayload.imageUrl || placePayload.image || null,
+      })) as { favorited?: boolean; favorites?: FavoritePlace[] };
+      if (Array.isArray(res?.favorites)) {
+        set({ favoritePlaces: res.favorites });
+      }
+      return { favorited: typeof res?.favorited === 'boolean' ? res.favorited : nextFavorited, favorites: res?.favorites };
+    } catch {
+      return { favorited: nextFavorited };
+    }
+  },
+
+  resolveLocationCard: async ({ name = '', city = '', lat = null, lng = null, fallbackPhotoUri = '' }) => {
+    try {
+      const res = (await apiClient.get('/places/resolve', {
+        params: {
+          name,
+          city,
+          ...(lat !== null && lat !== undefined ? { lat } : {}),
+          ...(lng !== null && lng !== undefined ? { lng } : {}),
+          ...(fallbackPhotoUri ? { photoUri: fallbackPhotoUri } : {}),
+        },
+      })) as ResolvedLocationData;
+      return res;
+    } catch {
+      return {
+        place: {
+          id: `${city || 'global'}::${name || 'spot'}`,
+          placeKey: `${city || 'global'}::${name || 'spot'}`,
+          name: name || city || 'Location',
+          city: city || '',
+          lat: lat ?? undefined,
+          lng: lng ?? undefined,
+          image: fallbackPhotoUri || null,
+          photoOrigin: 'LOCATE',
+        },
+        photos: fallbackPhotoUri
+          ? [{ url: fallbackPhotoUri, source: 'LOCATE', caption: name || city }]
+          : [],
+        userContributedPhotos: [],
+        locatePhotos: [],
+      };
     }
   },
 

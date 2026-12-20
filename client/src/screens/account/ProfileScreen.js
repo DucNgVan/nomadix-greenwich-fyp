@@ -17,6 +17,9 @@ import MyBookingsModal from './MyBookingsModal';
 import AppSettingsModal from './AppSettingsModal';
 import HelpSupportModal from './HelpSupportModal';
 import LegalPrivacyModal from './LegalPrivacyModal';
+import SavedAndFavoritesModal from './SavedAndFavoritesModal';
+import { useBlueprintStore } from '../../stores/blueprint.store';
+import { usePlacesStore } from '../../stores/places.store';
 import {
   CardIcon,
   TicketIcon,
@@ -103,6 +106,22 @@ export default function ProfileScreen({ onLogout } = {}) {
   const [isAppSettingsVisible, setIsAppSettingsVisible] = useState(false);
   const [isHelpSupportVisible, setIsHelpSupportVisible] = useState(false);
   const [isLegalPrivacyVisible, setIsLegalPrivacyVisible] = useState(false);
+  const [isSavedFavoritesVisible, setIsSavedFavoritesVisible] = useState(false);
+
+  const savedBlueprintIds = useBlueprintStore((s) => s.savedBlueprintIds) || [];
+  const likedBlueprintIds = useBlueprintStore((s) => s.likedBlueprintIds) || [];
+  const favoritePlaces = usePlacesStore((s) => s.favoritePlaces) || [];
+  const fetchFavoritePlaces = usePlacesStore((s) => s.fetchFavoritePlaces);
+  const savedSummarySubtitle =
+    savedBlueprintIds.length + likedBlueprintIds.length + favoritePlaces.length > 0
+      ? `${savedBlueprintIds.length} saved · ${likedBlueprintIds.length} liked · ${favoritePlaces.length} places`
+      : 'Saved plans, liked plans & favorite places';
+
+  useEffect(() => {
+    if (accessToken && !isGuest && user?.id) {
+      fetchFavoritePlaces?.();
+    }
+  }, [accessToken, isGuest, user?.id]);
 
   const pendingNavigationTarget = useNotificationStore((s) => s.pendingNavigationTarget);
   const clearPendingNavigationTarget = useNotificationStore((s) => s.clearPendingNavigationTarget);
@@ -166,6 +185,7 @@ export default function ProfileScreen({ onLogout } = {}) {
     setIsAppSettingsVisible(false);
     setIsHelpSupportVisible(false);
     setIsLegalPrivacyVisible(false);
+    setIsSavedFavoritesVisible(false);
   };
 
   const handlePickAvatar = async () => {
@@ -427,6 +447,23 @@ export default function ProfileScreen({ onLogout } = {}) {
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
           </TouchableOpacity>
+
+          {/* Row 3: Saved & Favorites */}
+          <TouchableOpacity
+            testID="profile-menu-saved"
+            style={styles.menuItemRow}
+            onPress={() => setIsSavedFavoritesVisible(true)}
+            activeOpacity={0.7}
+          >
+            <View testID="badge-icon-saved" style={[styles.menuIconBadge, { backgroundColor: menuBadgeBg, borderColor: menuBadgeBorder, borderWidth: 1 }]}>
+              <LucideIcon name="bookmark" size={20} color={menuIconColor} />
+            </View>
+            <View style={styles.menuTextGroup}>
+              <Text style={[styles.menuTitle, { color: textColor }]}>Saved & Favorites</Text>
+              <Text style={[styles.menuSubtitle, { color: textMuted }]}>{savedSummarySubtitle}</Text>
+            </View>
+            <ChevronRightIcon size={18} color={textMuted} />
+          </TouchableOpacity>
         </View>
 
         {/* Region 2: PAYMENT & FINANCE */}
@@ -628,6 +665,12 @@ export default function ProfileScreen({ onLogout } = {}) {
       )}
       {(activeSubScreen === 'legal' || isLegalPrivacyVisible) && (
         <LegalPrivacyModal
+          visible={true}
+          onClose={closeSubScreen}
+        />
+      )}
+      {isSavedFavoritesVisible && (
+        <SavedAndFavoritesModal
           visible={true}
           onClose={closeSubScreen}
         />

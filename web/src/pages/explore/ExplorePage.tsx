@@ -16,6 +16,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { useBlueprintStore, PublicBlueprint } from '../../stores/blueprint.store';
+import { usePlacesStore, DiscoveredSpot } from '../../stores/places.store';
 import {
   EXACT_EMAIL_REGEX,
   getInitials,
@@ -25,6 +26,7 @@ import {
 import TravelerProfileModal, { PublicTravelerSeed } from '../../components/common/TravelerProfileModal';
 import ReportSafetyModal from '../../components/common/ReportSafetyModal';
 import HorizontalDragScroll from '../../components/common/HorizontalDragScroll';
+import LocationDetailModal, { LocationCardTarget } from '../../components/explore/LocationDetailModal';
 
 const BASE_CITIES = [
   'All',
@@ -70,13 +72,27 @@ export default function ExplorePage() {
     forkBlueprint,
   } = useBlueprintStore();
 
-  const [activeTab, setActiveTab] = useState<'explore' | 'saved'>('explore');
+  const [activeTab, setActiveTab] = useState<'plans' | 'locate'>('plans');
   const [selectedCity, setSelectedCity] = useState('All');
   const [selectedPace, setSelectedPace] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [forkStatus, setForkStatus] = useState<string | null>(null);
+
+  const {
+    spots: locateSpots,
+    favoritePlaces,
+    isLoadingSpots,
+    searchCitySpots,
+    fetchFavoritePlaces,
+    toggleFavoritePlace,
+  } = usePlacesStore();
+
+  const [locateCity, setLocateCity] = useState('Da Nang');
+  const [locateQuery, setLocateQuery] = useState('');
+  const [locateCategory, setLocateCategory] = useState('all');
+  const [locationTarget, setLocationTarget] = useState<LocationCardTarget | null>(null);
 
   const [profileTarget, setProfileTarget] = useState<{
     userId?: string | null;
@@ -91,7 +107,10 @@ export default function ExplorePage() {
 
   useEffect(() => {
     fetchBlueprints();
-  }, [fetchBlueprints]);
+    if (typeof fetchFavoritePlaces === 'function') {
+      fetchFavoritePlaces();
+    }
+  }, [fetchBlueprints, fetchFavoritePlaces]);
 
   const cityChips = useMemo(() => {
     const list = [...BASE_CITIES];
@@ -151,11 +170,6 @@ export default function ExplorePage() {
     return blueprints.filter((bp) => {
       if (hiddenIds.includes(bp.id)) return false;
 
-      if (activeTab === 'saved') {
-        const saved = Boolean(bp.isSavedByMe || savedBlueprintIds.includes(bp.id));
-        if (!saved) return false;
-      }
-
       if (cityNorm) {
         const bpCityNorm = normalizeSearchText(bp.destinationCity);
         const bpTitleNorm = normalizeSearchText(bp.title);
@@ -181,7 +195,7 @@ export default function ExplorePage() {
 
       return true;
     });
-  }, [blueprints, activeTab, savedBlueprintIds, selectedCity, selectedPace, searchQuery, hiddenIds]);
+  }, [blueprints, selectedCity, selectedPace, searchQuery, hiddenIds]);
 
   const handleUsePlan = async (bp: PublicBlueprint) => {
     setForkStatus(`Creating your private copy of "${bp.title}"...`);
@@ -200,33 +214,212 @@ export default function ExplorePage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      {/* Row 1: Rounded Segmented Explore | Saved Pill Bar (1:1 Mobile HomeScreen) */}
+      {/* Row 1: Rounded Segmented Plans | Locate Pill Bar */}
       <div className="rounded-full bg-[#ECEFF3] dark:bg-[#1C1D21] p-1 border border-[#E3E6E0] dark:border-[#2A2D35] grid grid-cols-2">
         <button
           type="button"
-          data-testid="web-explore-tab-explore"
-          onClick={() => setActiveTab('explore')}
+          data-testid="web-explore-tab-plans"
+          onClick={() => setActiveTab('plans')}
           className={`h-10 rounded-full text-xs font-extrabold transition ${
-            activeTab === 'explore'
+            activeTab === 'plans'
               ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C] shadow-xs'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          Explore
+          Plans
         </button>
         <button
           type="button"
-          data-testid="web-explore-tab-saved"
-          onClick={() => setActiveTab('saved')}
+          data-testid="web-explore-tab-locate"
+          onClick={() => {
+            setActiveTab('locate');
+            if (locateSpots.length === 0 && typeof searchCitySpots === 'function') {
+              searchCitySpots(locateCity, locateQuery, locateCategory);
+            }
+          }}
           className={`h-10 rounded-full text-xs font-extrabold transition ${
-            activeTab === 'saved'
+            activeTab === 'locate'
               ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C] shadow-xs'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          Saved ({savedCount})
+          Locate
         </button>
       </div>
+
+      {activeTab === 'locate' ? (
+        <div data-testid="web-explore-locate-section" className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchCitySpots(locateQuery.trim() || locateCity, locateQuery.trim(), locateCategory);
+            }}
+            className="relative flex items-center h-12 rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] px-4 gap-2.5 shadow-xs"
+          >
+            <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              data-testid="web-locate-search-input"
+              value={locateQuery}
+              onChange={(e) => setLocateQuery(e.target.value)}
+              placeholder="Search any city or landmark on Locate..."
+              className="flex-1 bg-transparent text-sm font-medium text-[#0E1B2C] dark:text-white placeholder:text-slate-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="px-3.5 py-1.5 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
+            >
+              Find
+            </button>
+          </form>
+
+          <HorizontalDragScroll className="flex items-center gap-2 pb-0.5">
+            {['Da Nang', 'Tokyo', 'Kyoto', 'Paris', 'London', 'Seoul', 'Ha Noi', 'Bangkok'].map((cOpt) => {
+              const active = locateCity === cOpt;
+              return (
+                <button
+                  key={cOpt}
+                  type="button"
+                  onClick={() => {
+                    setLocateCity(cOpt);
+                    searchCitySpots(cOpt, locateQuery.trim(), locateCategory);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition border shrink-0 ${
+                    active
+                      ? 'bg-[#0E1B2C] text-white border-[#0E1B2C] dark:bg-white dark:text-[#0E1B2C] font-extrabold'
+                      : 'bg-white dark:bg-[#1C1D21] text-[#0E1B2C] dark:text-slate-200 border-[#E3E6E0] dark:border-[#2A2D35] font-semibold'
+                  }`}
+                >
+                  {cOpt}
+                </button>
+              );
+            })}
+          </HorizontalDragScroll>
+
+          <HorizontalDragScroll className="flex items-center gap-2 pb-1">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'landmark', label: 'Sights' },
+              { id: 'food', label: 'Food' },
+              { id: 'nature', label: 'Nature' },
+              { id: 'culture', label: 'Culture' },
+              { id: 'beach', label: 'Beaches' },
+            ].map((catOpt) => {
+              const active = locateCategory === catOpt.id;
+              return (
+                <button
+                  key={catOpt.id}
+                  type="button"
+                  onClick={() => {
+                    setLocateCategory(catOpt.id);
+                    searchCitySpots(locateQuery.trim() || locateCity, locateQuery.trim(), catOpt.id);
+                  }}
+                  className={`px-3 py-1 rounded-full text-[11.5px] whitespace-nowrap transition border shrink-0 ${
+                    active
+                      ? 'bg-[#E2E8F0] dark:bg-[#2A2D35] border-[#94A3B8] text-[#0E1B2C] dark:text-white font-extrabold'
+                      : 'bg-transparent border-[#E3E6E0] dark:border-[#2A2D35] text-slate-500 dark:text-slate-400 font-semibold'
+                  }`}
+                >
+                  {catOpt.label}
+                </button>
+              );
+            })}
+          </HorizontalDragScroll>
+
+          {isLoadingSpots ? (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              {[1, 2].map((n) => (
+                <div key={n} className="nx-card p-5 h-60 animate-pulse bg-slate-100 dark:bg-[#1C1D21]" />
+              ))}
+            </div>
+          ) : locateSpots.length === 0 ? (
+            <div className="nx-card p-10 text-center space-y-2">
+              <Compass className="w-6 h-6 mx-auto text-[#0E1B2C] dark:text-white" />
+              <h3 className="text-base font-extrabold">Explore Worldwide Locations</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Pick a destination above or search any city on Earth to discover places and save favorites for your trip wizard.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+              {locateSpots.map((spot: DiscoveredSpot) => {
+                const isFav = favoritePlaces.some(
+                  (f) => f.id === spot.id || (f.name && spot.name && f.name.toLowerCase() === spot.name.toLowerCase())
+                );
+                return (
+                  <article
+                    key={spot.id}
+                    data-testid={`web-locate-place-card-${spot.id}`}
+                    onClick={() =>
+                      setLocationTarget({
+                        id: spot.id,
+                        name: spot.name,
+                        locationName: spot.name,
+                        city: spot.city || locateCity,
+                        country: spot.country || '',
+                        category: spot.category || 'Sights',
+                        address: spot.address || '',
+                        lat: spot.lat,
+                        lng: spot.lng,
+                        rating: spot.rating,
+                        description: spot.description,
+                        signatureDishes: spot.signatureDishes,
+                        image: spot.image,
+                        fallbackPhotoUri: spot.image,
+                      })
+                    }
+                    className="nx-card overflow-hidden cursor-pointer hover:shadow-md transition"
+                  >
+                    {spot.image && (
+                      <div className="relative h-44 bg-slate-200 dark:bg-[#121316]">
+                        <img src={spot.image} alt={spot.name} className="w-full h-full object-cover" />
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-extrabold">
+                          {spot.source === 'USER_CONTRIBUTED' ? 'Community Photo' : 'Locate'}
+                        </span>
+                      </div>
+                    )}
+                    <div className="p-4 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="text-[11px] font-bold text-[#0B7A75]">
+                          {spot.category || 'Sights'} · {spot.city || locateCity}
+                        </div>
+                        <h3 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white truncate">
+                          {spot.name}
+                        </h3>
+                        {(spot.description || spot.address) && (
+                          <p className="text-xs text-slate-500 line-clamp-2">
+                            {spot.description || spot.address}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`web-locate-favorite-btn-${spot.id}`}
+                        aria-label={`Favorite ${spot.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFavoritePlace?.({
+                            ...spot,
+                            city: spot.city || locateCity,
+                          });
+                        }}
+                        className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition ${
+                          isFav
+                            ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 text-rose-600'
+                            : 'border-[#E3E6E0] dark:border-[#2A2D35] text-slate-400 hover:text-rose-500'
+                        }`}
+                      >
+                        <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
 
       {/* Row 2: Clean Single-Line Search Bar (ZERO email autocomplete dropdown!) */}
       <form onSubmit={handleSearchSubmit}>
@@ -329,13 +522,9 @@ export default function ExplorePage() {
           <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-[#24262C] mx-auto flex items-center justify-center">
             <Compass className="w-6 h-6 text-[#0E1B2C] dark:text-white" />
           </div>
-          <h3 className="text-base font-extrabold">
-            {activeTab === 'saved' ? 'No Saved Trips Yet' : 'No Public Trips Found'}
-          </h3>
+          <h3 className="text-base font-extrabold">No Public Trips Found</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-            {activeTab === 'saved'
-              ? 'Bookmark any verified route in Explore to keep it ready for your next journey.'
-              : 'Every trip starts Private by default. Open any trip in Plan, tap Privacy, and opt in to share your itinerary.'}
+            Every trip starts Private by default. Open any trip in Plan, tap Privacy, and opt in to share your itinerary.
           </p>
         </div>
       ) : (
@@ -483,9 +672,21 @@ export default function ExplorePage() {
                     className="flex gap-2.5 pb-1"
                   >
                     {validPhotos.map((ph, idx) => (
-                      <div
+                      <button
                         key={ph.id || idx}
-                        className={`relative rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#121316] shrink-0 ${
+                        type="button"
+                        data-testid={`web-blueprint-photo-btn-${bp.id}-${idx}`}
+                        onClick={() =>
+                          setLocationTarget({
+                            name: ph.locationName || bp.destinationCity || 'Location',
+                            locationName: ph.locationName || bp.destinationCity || 'Location',
+                            city: bp.destinationCity,
+                            country: bp.country || '',
+                            fallbackPhotoUri: ph.photoUri,
+                            photoUri: ph.photoUri,
+                          })
+                        }
+                        className={`relative text-left rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#121316] shrink-0 group cursor-pointer ${
                           validPhotos.length === 1 ? 'w-full h-[246px]' : 'w-[228px] h-[246px]'
                         }`}
                       >
@@ -493,7 +694,7 @@ export default function ExplorePage() {
                           src={ph.photoUri}
                           alt={ph.locationName || bp.title}
                           draggable={false}
-                          className="w-full h-full object-cover pointer-events-none select-none"
+                          className="w-full h-full object-cover pointer-events-none select-none group-hover:scale-[1.03] transition-transform duration-200"
                         />
                         {validPhotos.length > 1 && (
                           <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10px] font-extrabold">
@@ -508,7 +709,7 @@ export default function ExplorePage() {
                             </span>
                           </div>
                         )}
-                      </div>
+                      </button>
                     ))}
                   </HorizontalDragScroll>
                 )}
@@ -604,6 +805,15 @@ export default function ExplorePage() {
           })}
         </div>
       )}
+        </>
+      )}
+
+      {/* Location Card Detail Modal */}
+      <LocationDetailModal
+        visible={Boolean(locationTarget)}
+        target={locationTarget}
+        onClose={() => setLocationTarget(null)}
+      />
 
       {/* Zero-PII Public Traveler Profile Modal */}
       <TravelerProfileModal

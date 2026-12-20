@@ -286,15 +286,25 @@ class PlacesProvider {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
       try {
-        const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${encodeURIComponent(
+        const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${encodeURIComponent(
           `${cityGeo.lat}|${cityGeo.lng}`
-        )}&gsradius=10000&gslimit=20&format=json`;
+        )}&ggsradius=10000&ggslimit=20&prop=coordinates|pageimages|extracts&pithumbsize=640&exintro=1&explaintext=1&exsentences=2&format=json`;
         const res = await fetch(wikiUrl, { signal: controller.signal });
         if (!res || !res.ok) return [];
         const data = await res.json();
-        const rawList = data?.query?.geosearch || [];
+        const pagesRaw = data?.query?.pages
+          ? Object.values(data.query.pages)
+          : data?.query?.geosearch || [];
         const noisePattern = /^(list of|embassy of|consulate|municipality|district of|history of|economy of)/i;
-        return rawList
+        return pagesRaw
+          .map((item) => ({
+            pageid: item.pageid,
+            title: item.title,
+            lat: item.coordinates?.[0]?.lat ?? item.lat,
+            lon: item.coordinates?.[0]?.lon ?? item.lon,
+            thumbnail: item.thumbnail?.source || null,
+            extract: item.extract || '',
+          }))
           .filter((item) => item?.title && !noisePattern.test(item.title) && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)))
           .slice(0, 14)
           .map((item, idx) => {
@@ -315,7 +325,10 @@ class PlacesProvider {
               categoryName: category.charAt(0).toUpperCase() + category.slice(1),
               rating: Number((4.4 + ((idx % 5) * 0.1)).toFixed(1)),
               address: `${cityGeo.name}${cityGeo.country ? `, ${cityGeo.country}` : ''}`,
+              image: item.thumbnail || this.openTripMapProvider._resolveAuthenticLandmarkImage(item.title, category, cityGeo.name),
+              description: item.extract || '',
               suggestedDuration: category === 'culture' ? '2 hours' : '1.5 hours',
+              source: 'LOCATE',
             };
           });
       } finally {
@@ -324,6 +337,82 @@ class PlacesProvider {
     } catch (_) {
       return [];
     }
+  }
+
+  async searchLocatePhotosByQuery({ name = '', city = '', lat = null, lng = null } = {}) {
+    const queryTerm = `${String(name || '').trim()} ${String(city || '').trim()}`.trim();
+    const collected = [];
+    const seen = new Set();
+
+    if (queryTerm) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        try {
+          const wikiSearchUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+            queryTerm
+          )}&gsrlimit=4&prop=pageimages|extracts|coordinates&pithumbsize=640&exintro=1&explaintext=1&exsentences=2&format=json`;
+          const res = await fetch(wikiSearchUrl, { signal: controller.signal });
+          if (res && res.ok) {
+            const data = await res.json();
+            for (const page of Object.values(data?.query?.pages || {})) {
+              const thumb = page?.thumbnail?.source;
+              if (thumb && !seen.has(thumb)) {
+                seen.add(thumb);
+                collected.push({
+                  url: thumb,
+                  source: 'LOCATE',
+                  provider: 'Wikipedia',
+                  caption: page.title || name,
+                  description: page.extract || '',
+                });
+              }
+            }
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch (_) {}
+    }
+
+    if (collected.length === 0 && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      const nearby = await this._searchWikipediaGeoPlaces({
+        name: city || name,
+        lat: Number(lat),
+        lng: Number(lng),
+      });
+      for (const np of nearby.slice(0, 3)) {
+        if (np.image && !seen.has(np.image)) {
+          seen.add(np.image);
+          collected.push({
+            url: np.image,
+            source: 'LOCATE',
+            provider: 'OpenTripMap / Wikipedia',
+            caption: np.name,
+            description: np.description || '',
+          });
+        }
+      }
+    }
+
+    if (collected.length === 0 && this.openTripMapProvider) {
+      const fallbackUrl = this.openTripMapProvider._resolveAuthenticLandmarkImage(
+        name || city,
+        'landmark',
+        city || 'Da Nang'
+      );
+      if (fallbackUrl) {
+        collected.push({
+          url: fallbackUrl,
+          source: 'LOCATE',
+          provider: 'Locate Visual Index',
+          caption: name || city,
+          description: '',
+        });
+      }
+    }
+
+    return collected;
   }
 
   /**
