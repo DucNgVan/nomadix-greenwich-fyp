@@ -5,18 +5,20 @@ const { getWeekdayForTripDay } = require('./critic.agent');
 
 const PACE_GUIDELINES = {
   RELAXED:
-    'RELAXED (Nghỉ dưỡng / Gia đình): 2-3 main activities/day (max 4 stops/day total). 1 light morning attraction + long midday rest at hotel (12:30-14:30) + relaxing afternoon beach/pool/cafe + evening seafood/stroll.',
+    'RELAXED (Leisure / Family): 2-3 main activities/day (max 4 stops/day total). 1 scenic morning stop + unhurried midday rest (12:30-14:30) + relaxing afternoon cafe/museum + pleasant evening stroll/dinner.',
   BALANCED:
-    'BALANCED (Khám phá cân bằng — Recommended): 3-4 main activities/day (max 5 stops/day total). Apply 2 Must-Go + 1-2 Optional formula: 1 signature morning stop, 1-2 nearby afternoon stops, and 1 evening highlight. Always leave 15-30m rest buffers between stops.',
+    'BALANCED (Recommended Discovery): 3-4 main activities/day (max 5 stops/day total). Ideal structure: MORNING sight -> LUNCH local restaurant -> AFTERNOON culture/cafe -> SUNSET viewpoint -> DINNER/EVENING highlight. Leave 20m buffers.',
   PACKED:
-    'PACKED (Cường độ cao / Săn ảnh): 5-6 stops/day closely grouped along the SAME corridor/axis; quick 30-45 min photo/sightseeing stops with minimal transit between legs.',
+    'PACKED (High-Density Explorer): 5-6 stops/day grouped along ONE geographical corridor/axis with quick 35-60m visits and minimal transit.',
 };
 
 async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
-  const { input, candidatePlaces, weatherForecast, budgetPlan, critique } = state;
+  const { input, candidatePlaces, weatherForecast, budgetPlan, critique, previousDraftSummary } = state;
   const tripPace = String(input.tripPace || 'BALANCED').toUpperCase();
   const pace = getPaceConfig(tripPace);
-  const baseHub = resolveBaseHub(input.stayInfo, input.city, []);
+  const baseHub = resolveBaseHub(input.stayInfo, input.city, [], state.cityCenter || input.cityCoords || null);
+  const dietary = state.parsedPreferences?.dietaryRestrictions || [];
+  const mobility = state.parsedPreferences?.mobilityConstraints || [];
 
   const dayCalendar = Array.from({ length: input.daysCount }, (_, idx) => ({
     dayNumber: idx + 1,
@@ -24,22 +26,31 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
   }));
 
   const systemPrompt = [
-    'You are Nomadix Senior Travel Itinerary Synthesizer Agent.',
-    'You MUST obey ALL strict travel engineering rules below:',
-    '1. ONLY choose "placeId" values that appear verbatim in CANDIDATE_PLACES. NEVER invent or alter any placeId.',
-    '2. Prioritize ALL candidates marked mustInclude=true (chosen by traveler in Trip Wizard) and highest rankScore gems.',
-    '3. Do NOT repeat the same placeId across multiple days.',
-    `4. STRICT PACE & EVEN DAY DISTRIBUTION (${tripPace}): ${PACE_GUIDELINES[tripPace] || PACE_GUIDELINES.BALANCED}`,
-    `   CRITICAL BALANCE RULE: Distribute stops EVENLY across ALL ${input.daysCount} day(s) (${pace.minStops}-${pace.maxStops} stops/day, NEVER overload Day 1 with 6-7 stops while leaving Day 2 with 1 stop; max difference between any two days MUST be <= 2).`,
-    `5. CLOSED-LOOP GEO-CLUSTERING (1-WAY ROUTE): EVERY day MUST start from AND return to BASE_HUB ("${baseHub.name}", lat=${baseHub.lat}, lng=${baseHub.lng}). Group stops in the SAME geographic zone/corridor on the SAME day and order them in a smooth 1-way sweep or closed loop with ZERO backtracking.`,
-    '6. GOLDEN HOUR (BEST TIME TO VISIT): Beaches, mountains & local morning markets -> MORNING; indoor museums, cafes & air-conditioned venues -> hot midday/AFTERNOON (11:00-14:00); scenic viewpoints, riversides & bridges -> SUNSET (16:30-18:00); night markets & walking streets -> EVENING.',
-    '   STRICT DINING DISCIPLINE: NEVER schedule 2 restaurants/dining/food places back-to-back (e.g. NEVER 12:00 Restaurant -> 14:00 Restaurant). Sit-down restaurants belong ONLY in LUNCH or DINNER (max 2 sit-down meals per day: 1 LUNCH + 1 DINNER), ALWAYS separated by sightseeing/culture/nature stops.',
-    '7. ANCHOR POINTS FIRST (Tip 1): If ANCHOR_POINTS are provided (e.g. hotel check-in 14:00, show 19:30, flight 16:00), treat them as fixed immovable time anchors and arrange nearby stops cleanly around them.',
-    '8. OPENING HOURS & CLOSED DAYS CHECK (Tip 2): Check real opening hours and closedDays of every venue against DAY_CALENDAR weekdays (e.g. do NOT schedule a museum closed on Monday onto a Monday, and avoid midday breaks 11:30-13:30).',
-    '9. WEATHER & BUDGET: On days where weather.isRainy is true, strongly prefer isIndoor=true places. Keep total estimatedCost <= budgetPlan.totalBudget.',
-    '10. SELF-CORRECTION AUDIT (Tip 3): BEFORE outputting JSON, mentally audit every single day: (a) Is every day balanced within pace limits? (b) Is total duration realistic with 15-30m buffers? (c) Is any leg backtracking or hitting a closed day? Fix any issue before responding.',
-    '11. Return ONLY a JSON object with exact shape: { "tripTitle": string, "days": [{ "dayNumber": number, "theme": string, "stops": [{ "placeId": string, "timeSlot": "MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "duration": string, "durationMinutes": number, "bestTimeToVisit": string, "bestTimeReason": string, "openingHours": string, "isOptional": boolean, "estimatedCost": number, "reason": string }] }], "tips": string[] }.',
-  ].join('\n');
+    'You are Nomadix Principal Travel Architect (Synthesizer Agent). Think carefully step-by-step before outputting JSON.',
+    'You MUST obey ALL 15 hard engineering constraints:',
+    '1. ONLY use verbatim "placeId" values from CANDIDATE_PLACES. Zero invented IDs.',
+    '2. INCLUDE EVERY candidate marked mustInclude=true across the itinerary unless physical day capacity prevents it.',
+    '3. Zero repeated placeId across days.',
+    `4. PACE & BALANCE (${tripPace}): ${PACE_GUIDELINES[tripPace] || PACE_GUIDELINES.BALANCED}`,
+    `   Keep stop count strictly within ${pace.minStops}-${pace.maxStops} per day across ALL ${input.daysCount} day(s) (max difference between any two days <= 2).`,
+    `5. CLOSED-LOOP GEO-CLUSTERING: Every day begins and ends at BASE_HUB ("${baseHub.name}", lat=${baseHub.lat}, lng=${baseHub.lng}). Cluster one neighborhood/corridor per day and sweep smoothly in ONE geographic sweep with ZERO backtracking/zig-zagging.`,
+    '6. OPENING HOURS & CLOSED DAYS: Schedule every place strictly INSIDE its openingHours range and NEVER on its closedDays weekday from DAY_CALENDAR.',
+    '7. MEAL & DIETARY DISCIPLINE: Place sit-down restaurants strictly in LUNCH or DINNER (never AFTERNOON, never two meals back-to-back).',
+    dietary.length > 0
+      ? `   CRITICAL DIETARY FILTER (${dietary.join(', ')}): NEVER pick non-compliant restaurants/seafood/meat spots.`
+      : '',
+    mobility.length > 0
+      ? '   CRITICAL ACCESSIBILITY FILTER: Avoid steep stair hikes unless explicitly mustInclude.'
+      : '',
+    '8. WEATHER SAFETY: On rainy days (isRainy=true), strictly choose indoor places (isIndoor=true).',
+    '9. ANCHOR POINTS FIRST: Lock fixed-time ANCHOR_POINTS on their specified day/time and route nearby places around them.',
+    '10. BUDGET DISCIPLINE: Keep total estimatedCost within budgetPlan.totalBudget.',
+    '11. WRITE RICH ACTIONABLE OUTPUT: Give each day a vivid neighborhoodFocus & energyCurve, and give each stop a concrete insiderTip, recommendedOrderOrHighlight, and why-this-slot reason.',
+    '12. CRITIC REPAIR PASS: If CRITIC_FEEDBACK_TO_FIX is non-empty, inspect PREVIOUS_DRAFT_SUMMARY and fix EVERY single listed issue cleanly.',
+    '13. Output ONLY JSON matching schema: { "tripTitle": string, "days": [{ "dayNumber": number, "theme": string, "neighborhoodFocus": string, "energyCurve": string, "weatherAdvisory": string, "stops": [{ "placeId": string, "timeSlot": "MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "duration": string, "durationMinutes": number, "bestTimeToVisit": string, "bestTimeReason": string, "openingHours": string, "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "isOptional": boolean, "estimatedCost": number, "reason": string }] }], "tips": string[] }.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const compactCandidates = candidatePlaces.map((p) => ({
     id: p.id,
@@ -57,6 +68,8 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
     estimatedCost: p.estimatedCost,
     isIndoor: p.isIndoor,
     mustInclude: Boolean(p.mustInclude),
+    recommendedOrderOrHighlight: p.recommendedOrderOrHighlight || undefined,
+    insiderTip: p.insiderTip || undefined,
   }));
 
   const userPrompt = JSON.stringify({
@@ -70,6 +83,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
       stayInfo: input.stayInfo || null,
       startDate: input.startDate || null,
       preferencesNote: input.preferencesNote || '',
+      parsedPreferences: state.parsedPreferences || null,
     },
     BASE_HUB: baseHub,
     DAY_CALENDAR: dayCalendar,
@@ -77,10 +91,18 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
     budgetPlan,
     weatherForecast,
     CANDIDATE_PLACES: compactCandidates,
+    PREVIOUS_DRAFT_SUMMARY: previousDraftSummary || null,
     CRITIC_FEEDBACK_TO_FIX: critique?.issues || [],
   });
 
-  const rawJson = await llmClient({ systemPrompt, userPrompt });
+  const rawJson = await llmClient({
+    systemPrompt,
+    userPrompt,
+    timeoutMs: 75000,
+    maxOutputTokens: 24576,
+    thinkingBudget: 8192,
+  });
+
   return PlannerOutputSchema.parse(rawJson);
 }
 

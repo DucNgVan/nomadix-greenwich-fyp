@@ -99,6 +99,35 @@ export default function StopDetailModal({
           </div>
         )}
 
+        {(stop.openingHours || stop.insiderTip || stop.recommendedOrderOrHighlight || stop.rainyFallback) && (
+          <div className="rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2 text-xs">
+            {stop.openingHours && (
+              <div className="text-slate-600 dark:text-slate-300">
+                <span className="font-extrabold text-[#0E1B2C] dark:text-white">Hours:</span> {stop.openingHours}
+              </div>
+            )}
+            {stop.recommendedOrderOrHighlight && (
+              <div className="text-slate-600 dark:text-slate-300">
+                <span className="font-extrabold text-[#0B7A75]">Highlight / Pick:</span> {stop.recommendedOrderOrHighlight}
+              </div>
+            )}
+            {stop.insiderTip && (
+              <div className="text-slate-600 dark:text-slate-300">
+                <span className="font-extrabold text-[#0E1B2C] dark:text-white">Insider Tip:</span> {stop.insiderTip}
+              </div>
+            )}
+            {stop.rainyFallback?.name && (
+              <div
+                data-testid="web-stop-rainy-fallback"
+                className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200"
+              >
+                <span className="font-extrabold">Rainy-Day Indoor Backup:</span> {stop.rainyFallback.name}
+                {stop.rainyFallback.reason ? ` — ${stop.rainyFallback.reason}` : ''}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Single Add Photo Control (TD-114 Parity) */}
         {!isViewerReadOnly && (
           <div className="rounded-2xl bg-[#F5F6F2] dark:bg-[#121316] p-4 space-y-3">

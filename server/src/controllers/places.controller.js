@@ -1,5 +1,6 @@
 const PlacesService = require('../services/places.service');
 const { runMultiAgentPlanner } = require('../agents/planner/orchestrator');
+const { startPlannerJob, getPlannerJob } = require('../services/plannerJob.service');
 
 const placesService = new PlacesService();
 
@@ -160,6 +161,35 @@ class PlacesController {
       return res.status(200).json({
         success: true,
         data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+  async createMultiAgentPlanJob(req, res, next) {
+    try {
+      const jobMeta = startPlannerJob(req.body || {});
+      return res.status(202).json({
+        success: true,
+        data: jobMeta,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getMultiAgentPlanJob(req, res, next) {
+    try {
+      const job = await getPlannerJob(req.params.jobId);
+      if (!job) {
+        return res.status(404).json({
+          success: false,
+          error: { code: 'JOB_NOT_FOUND', message: 'Planner job not found or expired' },
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        data: job,
       });
     } catch (err) {
       next(err);

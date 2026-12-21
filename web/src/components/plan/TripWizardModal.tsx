@@ -188,6 +188,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [budgetPerPerson, setBudgetPerPerson] = useState(3000000);
   const [vibes, setVibes] = useState<string[]>(['Culture', 'Food']);
   const [anchorText, setAnchorText] = useState('');
+  const [preferencesNote, setPreferencesNote] = useState('');
   const [selectedSpots, setSelectedSpots] = useState<DiscoveredSpot[]>([]);
   const [wizardError, setWizardError] = useState<string | null>(null);
 
@@ -270,6 +271,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
       selectedSpots,
       anchorPoints: parsedAnchors,
       cityCoords,
+      ...(preferencesNote.trim() ? { preferencesNote: preferencesNote.trim() } : {}),
     });
 
     const endObj = new Date(startDate);
@@ -299,6 +301,17 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
     const hydratedDays = hydrateDaysForMapAndDb(rawDays, cleanCity);
 
+    const aiPackingList = Array.isArray(aiRes?.packingItems)
+      ? aiRes.packingItems.map((item, idx) => ({
+          id: `pk-ai-${Date.now()}-${idx}`,
+          name: item.title,
+          title: item.title,
+          category: item.category || 'Essentials',
+          packed: false,
+          checked: false,
+        }))
+      : [];
+
     const created = await createTrip({
       title: tripName.trim() || aiRes?.tripTitle || `${cleanCity} ${daysCount}-Day AI Trip`,
       destinationCity: cleanCity,
@@ -315,6 +328,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
         currency: 'VND',
       },
       days: hydratedDays,
+      ...(aiPackingList.length > 0 ? { packingList: aiPackingList } : {}),
       aiAgentMeta: aiRes?.aiAgentMeta || { source: aiRes?.source || 'MULTI_AGENT_AI' },
     });
 
@@ -656,6 +670,19 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
                   className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
                 />
               </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">
+                Strict Preferences &amp; Constraints (dietary, mobility, vibe notes)
+              </label>
+              <input
+                type="text"
+                data-testid="web-wizard-preferences-input"
+                value={preferencesNote}
+                onChange={(e) => setPreferencesNote(e.target.value)}
+                placeholder="e.g. Vegetarian only, no seafood, avoid steep stairs, love sunrise spots"
+                className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
+              />
             </div>
           </div>
         )}

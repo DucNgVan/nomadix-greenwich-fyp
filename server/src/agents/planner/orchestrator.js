@@ -6,10 +6,11 @@ const { runBudgetAgent } = require('./budget.agent');
 const { runSynthesizerAgent } = require('./synthesizer.agent');
 const { runCriticAgent } = require('./critic.agent');
 const { optimizeDaysRouteAndSchedule, getPaceConfig } = require('./routeOptimizer.agent');
+const { runEnricherAgent } = require('./enricher.agent');
 const PlacesService = require('../../services/places.service');
 const cacheService = require('../../services/cache.service');
 
-const MAX_CRITIC_ITERATIONS = 2;
+const MAX_CRITIC_ITERATIONS = 4;
 const CACHE_TTL_SECONDS = 1800;
 
 function createValidationError(zodError) {
@@ -37,8 +38,8 @@ function buildCacheKey(input) {
     .slice(0, 60);
   const stayKey = String(input.stayInfo?.name || 'center').toLowerCase().slice(0, 30);
   const startKey = String(input.startDate || '').slice(0, 10);
-  const noteKey = String(input.preferencesNote || '').trim().toLowerCase().slice(0, 40);
-  return `nomadix:multiagent:v2:${cityKey}:${input.daysCount}:${paceKey}:${input.budgetPerPerson}:${input.travelMode}:${startKey}:${stayKey}:${vibesKey}:${spotsKey}:${anchorsKey}:${noteKey}`;
+  const noteKey = String(input.preferencesNote || '').trim().toLowerCase().slice(0, 60);
+  return `nomadix:multiagent:v3:${cityKey}:${input.daysCount}:${paceKey}:${input.budgetPerPerson}:${input.travelMode}:${startKey}:${stayKey}:${vibesKey}:${spotsKey}:${anchorsKey}:${noteKey}`;
 }
 
 function hydrateDaysFromDraft(draft, candidatePlaces) {
@@ -47,6 +48,9 @@ function hydrateDaysFromDraft(draft, candidatePlaces) {
     dayNumber: day.dayNumber || dIdx + 1,
     dayIndex: day.dayNumber || dIdx + 1,
     title: day.theme || `Day ${day.dayNumber || dIdx + 1}`,
+    neighborhoodFocus: day.neighborhoodFocus || '',
+    energyCurve: day.energyCurve || '',
+    weatherAdvisory: day.weatherAdvisory || '',
     items: (day.stops || [])
       .filter((s) => placeMap.has(s.placeId))
       .map((s) => {
@@ -63,11 +67,15 @@ function hydrateDaysFromDraft(draft, candidatePlaces) {
           rankScore: real.rankScore || null,
           image: real.image || null,
           source: real.source || 'LOCAL_DB',
+          isIndoor: Boolean(real.isIndoor),
           timeSlot: s.timeSlot || real.bestTimeToVisit || 'MORNING',
           bestTimeToVisit: s.bestTimeToVisit || real.bestTimeToVisit || s.timeSlot || 'MORNING',
           bestTimeReason: s.bestTimeReason || real.bestTimeReason || '',
           openingHours: s.openingHours || real.openingHours || '',
           closedDays: Array.isArray(real.closedDays) ? real.closedDays : [],
+          insiderTip: s.insiderTip || real.insiderTip || '',
+          recommendedOrderOrHighlight: s.recommendedOrderOrHighlight || real.recommendedOrderOrHighlight || '',
+          reservationRequired: Boolean(s.reservationRequired ?? real.reservationRequired),
           isOptional: Boolean(s.isOptional),
           duration: s.duration || real.suggestedDuration || '1.5h',
           durationMinutes: s.durationMinutes || real.recommendedDurationMinutes || 90,
@@ -79,7 +87,7 @@ function hydrateDaysFromDraft(draft, candidatePlaces) {
   }));
 }
 
-function buildAlgorithmicFallback(state, trace) {
+async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
   const placesService = new PlacesService();
   const pace = getPaceConfig(state.input.tripPace || 'BALANCED');
   const maxStops = Math.min(state.candidatePlaces.length, state.input.daysCount * pace.targetStops);
@@ -113,10 +121,14 @@ function buildAlgorithmicFallback(state, trace) {
       address: item.address || '',
       rating: item.rating || 4.5,
       image: item.image || null,
+      isIndoor: Boolean(item.isIndoor),
       timeSlot: item.bestTimeToVisit || slots[sIdx % slots.length],
       bestTimeToVisit: item.bestTimeToVisit || slots[sIdx % slots.length],
       bestTimeReason: item.bestTimeReason || '',
       openingHours: item.openingHours || '',
+      closedDays: Array.isArray(item.closedDays) ? item.closedDays : [],
+      insiderTip: item.insiderTip || '',
+      recommendedOrderOrHighlight: item.recommendedOrderOrHighlight || '',
       duration: item.suggestedDuration || '1.5h',
       durationMinutes: item.recommendedDurationMinutes || 90,
       estimatedCost: item.estimatedCost ?? 100000,
@@ -132,10 +144,24 @@ function buildAlgorithmicFallback(state, trace) {
     cityCenter: state.cityCenter || state.input.cityCoords || null,
   });
 
-  const totalEstimatedCost = optimizedFallbackDays.reduce(
+  const enriched = await runEnricherAgent(
+    {
+      ...state,
+      days: optimizedFallbackDays,
+    },
+    enrichOptions
+  );
+
+  const totalEstimatedCost = enriched.days.reduce(
     (sum, day) => sum + day.items.reduce((s, it) => s + (Number(it.estimatedCost) || 0), 0),
     0
   );
+
+  const critique = {
+    passed: true,
+    issues: [],
+    totalEstimatedCost,
+  };
 
   return {
     source: 'ALGORITHMIC_FALLBACK',
@@ -145,14 +171,21 @@ function buildAlgorithmicFallback(state, trace) {
     tripPace: state.input.tripPace || 'BALANCED',
     budgetPlan: state.budgetPlan,
     weatherForecast: state.weatherForecast,
-    days: optimizedFallbackDays,
+    days: enriched.days,
+    survivalKit: enriched.survivalKit,
+    packingItems: enriched.packingItems,
     tips: [
       'Stops are balanced across days and grouped into closed 1-way loops starting and ending at your base hub.',
-    ],
-    critique: {
-      passed: true,
-      issues: [],
-      totalEstimatedCost,
+      enriched.survivalKit?.transportGuide,
+    ].filter(Boolean),
+    critique,
+    aiAgentMeta: {
+      source: 'ALGORITHMIC_FALLBACK',
+      critiquePassed: true,
+      iterations: trace.length,
+      budgetPlan: state.budgetPlan,
+      survivalKit: enriched.survivalKit,
+      trace,
     },
     trace,
   };
@@ -165,11 +198,19 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
   }
   const input = parsed.data;
   const cacheKey = buildCacheKey(input);
+  const emitStage = (info) => {
+    if (typeof options.onStageUpdate === 'function') {
+      try {
+        options.onStageUpdate(info);
+      } catch (_) {}
+    }
+  };
 
   if (!options.bypassCache) {
     try {
       const cached = await cacheService.get(cacheKey);
       if (cached && Array.isArray(cached.days) && cached.days.length > 0) {
+        emitStage({ stage: 'COMPLETED', label: 'Loaded optimized itinerary', progressPct: 100 });
         return { ...cached, cached: true };
       }
     } catch (_) {}
@@ -182,9 +223,22 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     weatherForecast: [],
     budgetPlan: null,
     critique: null,
+    previousDraftSummary: null,
   };
 
+  const enrichLlmClient =
+    options.enrichLlmClient ||
+    (!options.llmClient && process.env.GEMINI_API_KEY && process.env.NODE_ENV !== 'test'
+      ? callGeminiJson
+      : null);
+
   // STAGE 1: Parallel Specialist Research (Scout + Weather + Budget)
+  emitStage({
+    stage: 'SCOUT_RESEARCH',
+    label: `Scouting verified places, weather & itemized budget for ${input.city}...`,
+    progressPct: 18,
+  });
+
   const scoutFn = options.scoutFn || ((s) => runScoutAgent(s));
   const weatherFn = options.weatherFn || ((s) => runWeatherAgent(s));
   const budgetFn = options.budgetFn || ((s) => runBudgetAgent(s));
@@ -209,21 +263,41 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
   });
 
   if (state.candidatePlaces.length === 0) {
-    return buildAlgorithmicFallback(state, trace);
+    return buildAlgorithmicFallback(state, trace, { llmClient: enrichLlmClient });
   }
 
-  // STAGE 2: Synthesizer + Critic Reflection Loop (max 2 iterations)
+  // STAGE 2: Synthesizer + Strict 15-Rule Critic Auto-Repair Loop (up to 4 iterations)
   const llmClient = options.llmClient || callGeminiJson;
   let bestDraft = null;
   let bestCritique = null;
+  let iterationsUsed = 0;
 
   try {
     for (let attempt = 1; attempt <= MAX_CRITIC_ITERATIONS; attempt += 1) {
+      iterationsUsed = attempt;
+      emitStage({
+        stage: `SYNTH_CRITIC_V${attempt}`,
+        label:
+          attempt === 1
+            ? 'Deep-thinking schedule sequencing across time windows & corridors...'
+            : `Critic auto-repair pass ${attempt}/${MAX_CRITIC_ITERATIONS}: resolving rule checks...`,
+        progressPct: Math.min(76, 32 + attempt * 11),
+        iteration: attempt,
+      });
+
       const draft = await runSynthesizerAgent(state, { llmClient });
       const critique = runCriticAgent(state, draft);
       state.critique = critique;
+      state.previousDraftSummary = (draft.days || []).map((d) => ({
+        dayNumber: d.dayNumber,
+        stops: (d.stops || []).map((s) => `${s.placeId}@${s.timeSlot}`),
+      }));
 
-      if (!bestDraft || critique.passed || critique.issues.length < (bestCritique?.issues?.length ?? Infinity)) {
+      if (
+        !bestDraft ||
+        critique.passed ||
+        critique.issues.length < (bestCritique?.issues?.length ?? Infinity)
+      ) {
         bestDraft = draft;
         bestCritique = critique;
       }
@@ -234,6 +308,7 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
         passed: critique.passed,
         issues: critique.issues,
         totalEstimatedCost: critique.totalEstimatedCost,
+        ...(draft._llmMeta ? { llmMeta: draft._llmMeta } : {}),
       });
 
       if (critique.passed) break;
@@ -243,15 +318,22 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
       step: 'FALLBACK_HAC',
       reason: err.message || 'LLM unavailable',
     });
-    return buildAlgorithmicFallback(state, trace);
+    return buildAlgorithmicFallback(state, trace, { llmClient: enrichLlmClient });
   }
 
-  // STAGE 3: Grounded Hydration + Closed-Loop Geo-Route & Clock Schedule Optimization
+  // STAGE 3: Grounded Hydration + Closed-Loop Geo-Route, Clock & Fare Optimization
+  emitStage({
+    stage: 'ROUTE_CLOCK_OPTIMIZED',
+    label: 'Computing 1-way closed-loop geo route, buffers & local transit fares...',
+    progressPct: 84,
+    iteration: iterationsUsed,
+  });
+
   const hydratedDays = hydrateDaysFromDraft(bestDraft, state.candidatePlaces);
   const nonEmptyStops = hydratedDays.reduce((acc, d) => acc + d.items.length, 0);
   if (nonEmptyStops === 0) {
     trace.push({ step: 'FALLBACK_HAC', reason: 'Zero valid grounded stops after hydration' });
-    return buildAlgorithmicFallback(state, trace);
+    return buildAlgorithmicFallback(state, trace, { llmClient: enrichLlmClient });
   }
 
   const optimizedDays = optimizeDaysRouteAndSchedule(hydratedDays, {
@@ -270,6 +352,27 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     ),
   });
 
+  // STAGE 4: Concierge Enrichment (Indoor Rainy Backups, Survival Kit, Insider Tips & Packing List)
+  emitStage({
+    stage: 'CONCIERGE_ENRICHMENT',
+    label: 'Synthesizing indoor rain backups, local survival kit & packing checklist...',
+    progressPct: 94,
+    iteration: iterationsUsed,
+  });
+
+  const enriched = await runEnricherAgent(
+    {
+      ...state,
+      days: optimizedDays,
+    },
+    { llmClient: enrichLlmClient }
+  );
+  trace.push({
+    step: 'CONCIERGE_ENRICHMENT',
+    agents: ['EnricherAgent'],
+    packingCount: enriched.packingItems.length,
+  });
+
   const result = {
     source: 'MULTI_AGENT_AI',
     tripTitle: bestDraft.tripTitle,
@@ -278,9 +381,19 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     tripPace: input.tripPace,
     budgetPlan: state.budgetPlan,
     weatherForecast: state.weatherForecast,
-    days: optimizedDays,
+    days: enriched.days,
+    survivalKit: enriched.survivalKit,
+    packingItems: enriched.packingItems,
     tips: bestDraft.tips || [],
     critique: bestCritique,
+    aiAgentMeta: {
+      source: 'MULTI_AGENT_AI',
+      critiquePassed: Boolean(bestCritique?.passed),
+      iterations: iterationsUsed,
+      budgetPlan: state.budgetPlan,
+      survivalKit: enriched.survivalKit,
+      trace,
+    },
     trace,
     cached: false,
   };
@@ -291,10 +404,18 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     } catch (_) {}
   }
 
+  emitStage({
+    stage: 'COMPLETED',
+    label: 'Perfectionist AI travel plan ready!',
+    progressPct: 100,
+    iteration: iterationsUsed,
+  });
+
   return result;
 }
 
 module.exports = {
   runMultiAgentPlanner,
   buildCacheKey,
+  MAX_CRITIC_ITERATIONS,
 };

@@ -402,11 +402,22 @@ function buildTransitLeg(fromPoint, toPoint, departMinutes) {
   const baseMins = Math.max(5, Math.round(estimateTransitTime(legKm, mode)));
   const isRushHour = isRushHourMinutes(departMinutes);
   const durationMinutes = mode === 'DRIVING' && isRushHour ? Math.round(baseMins * 1.3) : baseMins;
+  const rawFare = mode === 'WALKING'
+    ? 0
+    : Math.max(15000, Math.round((12000 + legKm * 13500) * (isRushHour ? 1.2 : 1) / 1000) * 1000);
+  const transportTip =
+    mode === 'WALKING'
+      ? `Scenic ~${durationMinutes}m walk along nearby streets`
+      : isRushHour
+      ? `Peak-hour Grab/Taxi (~${Math.round(rawFare / 1000)}k VND); allow extra 10m buffer`
+      : `Quick Grab/Taxi (~${Math.round(rawFare / 1000)}k VND)`;
   return {
     mode,
     distanceKm: legKm,
     distanceMeters: Math.round(legKm * 1000),
     durationMinutes,
+    estimatedFareVnd: rawFare,
+    transportTip,
     isRushHour,
   };
 }

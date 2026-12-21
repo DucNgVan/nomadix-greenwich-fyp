@@ -39,7 +39,11 @@ router.post('/cache-select', optionalAuthenticate, placesController.cacheSelecte
 // POST /api/v1/places/ai-plan - AI clustering of selected places into daily itinerary
 router.post('/ai-plan', validate(placesAiPlanSchema), placesController.generateAiPlan);
 
-// POST /api/v1/places/multi-agent-plan - 5-Agent Gemini + Weather + Budget + Critic Planner
+// POST /api/v1/places/multi-agent-plan - Multi-Agent Gemini + Weather + Budget + Critic Planner
 router.post('/multi-agent-plan', optionalAuthenticate, placesController.generateMultiAgentPlan);
+
+// Async long-running AI planner jobs (prevents gateway timeout during multi-round deep reasoning)
+router.post('/multi-agent-plan/jobs', optionalAuthenticate, placesController.createMultiAgentPlanJob);
+router.get('/multi-agent-plan/jobs/:jobId', optionalAuthenticate, placesController.getMultiAgentPlanJob);
 
 module.exports = router;

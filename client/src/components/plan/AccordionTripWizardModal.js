@@ -68,6 +68,7 @@ export default function AccordionTripWizardModal({
   const [budgetPerPerson, setBudgetPerPerson] = useState('2000000');
   const [tripPace, setTripPace] = useState('BALANCED'); // 'RELAXED' | 'BALANCED' | 'PACKED'
   const [anchorInput, setAnchorInput] = useState('');
+  const [preferencesNote, setPreferencesNote] = useState('');
 
   const parseAnchorPointsText = (rawText) => {
     if (!rawText || !String(rawText).trim()) return [];
@@ -452,6 +453,7 @@ export default function AccordionTripWizardModal({
         daysCount,
         tripPace,
         anchorPoints: parsedAnchors,
+        preferencesNote: preferencesNote.trim(),
         selectedInterests: Array.from(selectedInterests),
         selectedSpots: Array.from(selectedSpots),
         selectedSpotDetails,
@@ -1161,6 +1163,29 @@ export default function AccordionTripWizardModal({
               value={anchorInput}
               onChangeText={setAnchorInput}
               placeholder="e.g. Check-in 14:00, AO Show 19:30, Day 2 Flight 16:00"
+              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+              style={{
+                marginTop: 6,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: isDark ? '#2A2D35' : '#E2E8F0',
+                backgroundColor: isDark ? '#1C1D21' : '#F8FAFC',
+                color: isDark ? '#FFFFFF' : '#0E1B2C',
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 12.5,
+              }}
+            />
+
+            {/* Strict Preferences / Dietary / Accessibility Rules */}
+            <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>
+              Strict rules &amp; preferences (optional)
+            </Text>
+            <TextInput
+              testID="wizard-preferences-input"
+              value={preferencesNote}
+              onChangeText={setPreferencesNote}
+              placeholder="e.g. Vegetarian only, no seafood, avoid steep stairs, love sunrise cafes"
               placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               style={{
                 marginTop: 6,

@@ -1,4 +1,7 @@
 const { callGeminiJson } = require('./llm.client');
+const { calculateHaversineDistance } = require('../../utils/geo.util');
+
+const MAX_CITY_RADIUS_KM = 45;
 
 function slugify(str) {
   return String(str || 'spot')
@@ -19,7 +22,8 @@ async function geocodeWithMapbox(placeName, city) {
       token
     )}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), 4500);
+    if (typeof timer.unref === 'function') timer.unref();
     try {
       const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) return null;
@@ -52,6 +56,21 @@ function normalizeBestTime(raw) {
   return 'MORNING';
 }
 
+function isWithinCityBounds(lat, lng, cityCenter, maxKm = MAX_CITY_RADIUS_KM) {
+  if (
+    !cityCenter ||
+    !Number.isFinite(Number(cityCenter.lat)) ||
+    !Number.isFinite(Number(cityCenter.lng))
+  ) {
+    return true;
+  }
+  const distKm = calculateHaversineDistance(
+    { lat: Number(cityCenter.lat), lng: Number(cityCenter.lng) },
+    { lat: Number(lat), lng: Number(lng) }
+  );
+  return distKm <= maxKm;
+}
+
 async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn = geocodeWithMapbox } = {}) {
   const {
     city,
@@ -60,14 +79,21 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     vibes = ['Sights', 'Food'],
     preferencesNote = '',
   } = state.input;
-  const targetCount = Math.min(20, Math.max(12, daysCount * 5));
+  const cityCenter = state.cityCenter || state.input?.cityCoords || null;
+  const targetCount = Math.min(36, Math.max(16, daysCount * 7));
+  const minIndoor = Math.max(4, Math.ceil(daysCount * 1.5));
 
   const systemPrompt = [
-    'You are Nomadix Open-World Travel Discovery & Ranking Agent.',
-    `Search and discover the top ${targetCount} REAL, famous, and authentic places for tourists visiting ${city}.`,
-    'Include a geographically diverse mix across distinct zones/corridors of the city: iconic landmarks, beaches/mountains/morning local markets, indoor museums & cafes ideal for hot midday (11:00-14:00) or rainy days (at least 4 indoor places), golden-hour sunset viewpoints/riversides/bridges (16:30-18:00), authentic local restaurants, and evening walking streets/night markets.',
-    'For EVERY place, provide accurate real-world GPS coordinates (lat, lng), realistic recommendedDurationMinutes (30-45 for quick photo stops, 60 for meals/cafes, 90-120 for museums/landmarks, 180-240 for major mountain/theme parks), bestTimeToVisit ("MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING"), bestTimeReason (why that golden hour is best), openingHours (e.g. "07:00-17:30" or "08:00-11:30, 13:30-17:00"), closedDays (array of English weekday names if closed, e.g. ["Monday"], or [] if open daily), rankScore (1.0-10.0), estimatedCost in VND, and isIndoor boolean.',
-    'Return ONLY a valid JSON object: { "places": [{ "name": string, "category": "Sights"|"Food"|"Nature"|"Adventure"|"Drinks"|"Culture", "address": string, "lat": number, "lng": number, "rating": number, "rankScore": number, "bestTimeToVisit": "MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "bestTimeReason": string, "openingHours": string, "closedDays": string[], "recommendedDurationMinutes": number, "estimatedCost": number, "isIndoor": boolean }] }.',
+    'You are Nomadix Senior Open-World Travel Discovery & Ranking Agent.',
+    `Search and discover ${targetCount} REAL, authentic, verifiable places INSIDE or near ${city} (STRICTLY within 45km of city center).`,
+    'Ensure complete role coverage across EVERY part of a traveler day:',
+    '- Morning outdoor landmarks, coastal beaches, viewpoints & authentic local breakfast/coffee spots.',
+    `- At least ${minIndoor} shaded INDOOR venues (museums, galleries, temples/covered markets, specialty cafes) tagged isIndoor=true for hot midday hours & rainy backups.`,
+    '- Dedicated sit-down LUNCH & DINNER restaurants matching traveler dietary preferences (never put dinner-only night spots during noon).',
+    '- Golden-hour sunset bridges/riversides & vibrant EVENING walking streets/night markets.',
+    'STRICT RULE FOR PREFERENCES NOTE: If preferencesNote specifies dietary needs (e.g. vegetarian, no seafood, halal) or mobility (avoid steep stairs / elderly friendly), ONLY suggest compliant restaurants and accessible venues.',
+    'For EVERY place provide accurate GPS (lat, lng), openingHours ("07:30-11:30, 13:30-17:00" or "08:00-22:00"), closedDays ([] or weekday names like ["Monday"]), realistic recommendedDurationMinutes (30-240), bestTimeToVisit, bestTimeReason, insiderTip, recommendedOrderOrHighlight (signature dish or photo spot), reservationRequired boolean, rankScore (1.0-10.0), estimatedCost in VND, and isIndoor boolean.',
+    'Return ONLY JSON: { "places": [{ "name": string, "category": "Sights"|"Food"|"Nature"|"Adventure"|"Drinks"|"Culture"|"Museum", "address": string, "lat": number, "lng": number, "rating": number, "rankScore": number, "bestTimeToVisit": "MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "bestTimeReason": string, "openingHours": string, "closedDays": string[], "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "recommendedDurationMinutes": number, "estimatedCost": number, "isIndoor": boolean }] }.',
   ].join('\n');
 
   const userPrompt = JSON.stringify({
@@ -76,6 +102,7 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     tripPace,
     vibes,
     preferencesNote,
+    cityCenter,
     alreadySelectedByUser: (state.input.selectedSpots || []).map((s) => s.name),
   });
 
@@ -83,7 +110,9 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     systemPrompt,
     userPrompt,
     enableSearchGrounding: true,
-    timeoutMs: 28000,
+    timeoutMs: 65000,
+    maxOutputTokens: 20480,
+    thinkingBudget: 6144,
   });
 
   const list = Array.isArray(raw?.places) ? raw.places : Array.isArray(raw) ? raw : [];
@@ -96,20 +125,24 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     let lat = Number(item.lat);
     let lng = Number(item.lng);
     let address = String(item.address || `${city}`).trim();
+    const coordsValid = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 
-    if ((!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) && geocodeFn) {
+    if ((!coordsValid || !isWithinCityBounds(lat, lng, cityCenter)) && geocodeFn) {
       const geo = await geocodeFn(item.name, city);
-      if (geo) {
+      if (geo && isWithinCityBounds(geo.lat, geo.lng, cityCenter)) {
         lat = geo.lat;
         lng = geo.lng;
         if (!address || address === city) address = geo.address || address;
       }
     }
 
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
+    if (!isWithinCityBounds(lat, lng, cityCenter)) continue;
 
     const durMins = Math.min(360, Math.max(30, Math.round(Number(item.recommendedDurationMinutes) || 90)));
-    const rankScore = Number(Math.min(10, Math.max(1, Number(item.rankScore) || Number(item.rating) * 2 || 8.5)).toFixed(1));
+    const rankScore = Number(
+      Math.min(10, Math.max(1, Number(item.rankScore) || Number(item.rating) * 2 || 8.5)).toFixed(1)
+    );
     const closedDays = Array.isArray(item.closedDays)
       ? item.closedDays.map((d) => String(d || '').trim()).filter(Boolean)
       : [];
@@ -128,6 +161,9 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
       bestTimeReason: String(item.bestTimeReason || '').trim(),
       openingHours: String(item.openingHours || '08:00-21:00').trim(),
       closedDays,
+      insiderTip: String(item.insiderTip || '').trim(),
+      recommendedOrderOrHighlight: String(item.recommendedOrderOrHighlight || '').trim(),
+      reservationRequired: Boolean(item.reservationRequired),
       recommendedDurationMinutes: durMins,
       suggestedDuration: `${Number((durMins / 60).toFixed(1))}h`,
       estimatedCost: Math.max(0, Number(item.estimatedCost) || 100000),
@@ -136,7 +172,6 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     });
   }
 
-  // Rank descending by rankScore, then rating
   normalized.sort((a, b) => {
     if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
     return (b.rating || 0) - (a.rating || 0);
@@ -149,4 +184,6 @@ module.exports = {
   runDiscoveryAgent,
   geocodeWithMapbox,
   normalizeBestTime,
+  isWithinCityBounds,
+  MAX_CITY_RADIUS_KM,
 };

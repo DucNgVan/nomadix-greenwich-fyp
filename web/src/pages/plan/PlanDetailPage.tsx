@@ -11,6 +11,9 @@ import {
   Camera,
   Eye,
   MapPin,
+  Sparkles,
+  Umbrella,
+  ShieldAlert,
 } from 'lucide-react';
 import { StopItem, useItineraryStore } from '../../stores/itinerary.store';
 import { useMemoryStore } from '../../stores/memory.store';
@@ -298,8 +301,58 @@ export default function PlanDetailPage() {
             />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* Left Column: Undo + Timeline Cards */}
+              {/* Left Column: Undo + Concierge Brief + Timeline Cards */}
               <div className="lg:col-span-5 space-y-4">
+                {(() => {
+                  const meta = trip.aiAgentMeta as {
+                    source?: string;
+                    iterations?: number;
+                    budgetPlan?: { allocation?: Record<string, number> };
+                    survivalKit?: {
+                      transportGuide?: string;
+                      connectivityAndPayment?: string;
+                      scamAndSafetyAlerts?: string[];
+                    };
+                  } | null;
+                  if (!meta || (!meta.survivalKit && !meta.budgetPlan?.allocation)) return null;
+                  return (
+                    <div
+                      data-testid="web-concierge-brief-card"
+                      className="rounded-2xl bg-[#F5F6F2] dark:bg-[#1C1D21] border border-[#E3E6E0] dark:border-[#2A2D35] p-4 space-y-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-extrabold text-[#0B7A75]">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          AI Concierge &amp; Survival Kit
+                        </span>
+                        {meta.iterations && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">
+                            Critic Verified ({meta.iterations}x)
+                          </span>
+                        )}
+                      </div>
+                      {meta.survivalKit?.transportGuide && (
+                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                          <strong className="text-[#0E1B2C] dark:text-white">Transit:</strong>{' '}
+                          {meta.survivalKit.transportGuide}
+                        </p>
+                      )}
+                      {meta.survivalKit?.connectivityAndPayment && (
+                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                          <strong className="text-[#0E1B2C] dark:text-white">Cash &amp; SIM:</strong>{' '}
+                          {meta.survivalKit.connectivityAndPayment}
+                        </p>
+                      )}
+                      {Array.isArray(meta.survivalKit?.scamAndSafetyAlerts) &&
+                        meta.survivalKit.scamAndSafetyAlerts.length > 0 && (
+                          <div className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 rounded-xl px-2.5 py-2">
+                            <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>{meta.survivalKit.scamAndSafetyAlerts[0]}</span>
+                          </div>
+                        )}
+                    </div>
+                  );
+                })()}
                 {/* Undo Direct Edit Bar */}
                 {lastUndoSnapshot && !isViewerReadOnly && (
                   <div className="rounded-xl bg-[#0E1B2C] text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
@@ -366,6 +419,17 @@ export default function PlanDetailPage() {
                                   </span>
                                 )}
                               </div>
+                              {stop.insiderTip && (
+                                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">
+                                  {stop.insiderTip}
+                                </p>
+                              )}
+                              {stop.rainyFallback?.name && (
+                                <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                  <Umbrella className="w-3 h-3" />
+                                  <span>Rain backup: {stop.rainyFallback.name}</span>
+                                </div>
+                              )}
                             </div>
                           </button>
 
@@ -424,6 +488,9 @@ export default function PlanDetailPage() {
                             </span>
                             <span className="font-mono text-[#0B7A75]">
                               ~{stop.transitToNext.durationMinutes || 10} min
+                              {stop.transitToNext.estimatedFareVnd
+                                ? ` · ~${Math.round(Number(stop.transitToNext.estimatedFareVnd) / 1000)}k ₫`
+                                : ''}
                             </span>
                           </div>
                         )}

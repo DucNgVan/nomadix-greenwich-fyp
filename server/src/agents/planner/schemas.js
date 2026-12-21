@@ -76,7 +76,7 @@ const PlannerInputBaseSchema = z.object({
   tripPace: TripPaceSchema,
   vibes: z.array(z.string().trim().min(1)).max(8).default(['Sights', 'Food']),
   startDate: z.string().optional(),
-  preferencesNote: z.string().max(600).optional().default(''),
+  preferencesNote: z.string().max(800).optional().default(''),
   selectedSpots: z.array(SelectedSpotInputSchema).max(25).optional().default([]),
   anchorPoints: z.array(AnchorPointSchema).max(15).optional().default([]),
   stayInfo: z.any().optional().nullable(),
@@ -115,11 +115,17 @@ const StopSchema = z.object({
   isOptional: z.boolean().optional(),
   estimatedCost: z.coerce.number().nonnegative().default(0),
   reason: z.string().default('Recommended travel stop'),
+  insiderTip: z.string().optional(),
+  recommendedOrderOrHighlight: z.string().optional(),
+  reservationRequired: z.boolean().optional(),
 });
 
 const DayPlanSchema = z.object({
   dayNumber: z.coerce.number().int().min(1),
   theme: z.string().default('City Exploration'),
+  neighborhoodFocus: z.string().optional(),
+  energyCurve: z.string().optional(),
+  weatherAdvisory: z.string().optional(),
   stops: z.array(StopSchema).min(1).max(8),
 });
 

@@ -18,6 +18,17 @@ export interface StopItem {
   bestTimeToVisit?: string;
   bestTimeReason?: string;
   recommendedDurationMinutes?: number;
+  openingHours?: string;
+  insiderTip?: string;
+  recommendedOrderOrHighlight?: string;
+  reservationRequired?: boolean;
+  rainyFallback?: {
+    id?: string;
+    name: string;
+    category?: string;
+    isIndoor?: boolean;
+    reason?: string;
+  };
   completed?: boolean;
   lat?: number;
   lng?: number;
@@ -31,6 +42,8 @@ export interface StopItem {
     distanceKm?: number;
     durationMinutes?: number;
     mode?: string;
+    estimatedFareVnd?: number;
+    transportTip?: string;
     isRushHour?: boolean;
   };
 }

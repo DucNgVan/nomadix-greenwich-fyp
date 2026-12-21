@@ -9,49 +9,60 @@ import {
   StatusBar,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { usePlacesStore } from '../../stores/places.store';
 
 const AGENT_STAGES = [
   {
     id: 'discovery',
     title: 'Discovery & Ranking Agent',
-    subtitle: 'Searching top tourist attractions, local dining & hidden gems...',
+    subtitle: 'Scouting up to 36 GPS-verified local & culinary spots...',
   },
   {
     id: 'weather',
     title: 'Weather & Budget Agent',
-    subtitle: 'Checking live forecast & balancing your daily spending cap...',
+    subtitle: 'Checking forecasts, rain-safe backups & itemized budget ledger...',
   },
   {
     id: 'timing',
-    title: 'Timing & Duration Agent',
-    subtitle: 'Matching ideal visiting hours & realistic stay durations...',
+    title: 'Principal Synthesizer Agent',
+    subtitle: 'Matching opening hours, meal cadence & realistic stay buffers...',
   },
   {
     id: 'geo',
-    title: 'Geo-Route Optimizer',
-    subtitle: 'Clustering nearby locations & minimizing transit distance...',
+    title: 'Geo-Route & Transit Optimizer',
+    subtitle: 'Building 1-way closed loops & estimating local Grab fares...',
   },
   {
     id: 'critic',
-    title: 'Critic Verifier',
-    subtitle: 'Auditing GPS coordinates, pacing & zero-overlap schedule...',
+    title: '15-Rule Critic & Enricher',
+    subtitle: 'Auditing hard rules (up to 4 passes) + building survival kit...',
   },
 ];
 
+function mapStageToIndex(stageStr) {
+  const s = String(stageStr || '').toUpperCase();
+  if (s.includes('CONCIERGE') || s.includes('COMPLETED')) return 4;
+  if (s.includes('ROUTE')) return 3;
+  if (s.includes('SYNTH')) return 2;
+  if (s.includes('BUDGET') || s.includes('WEATHER')) return 1;
+  return 0;
+}
+
 export default function MultiAgentLoadingOverlay({ visible = false, city = 'your destination' }) {
   const { mode } = useThemeStore();
-  const [activeStageIdx, setActiveStageIdx] = useState(0);
+  const agentProgress = usePlacesStore((s) => s.agentProgress);
+  const [fallbackIdx, setFallbackIdx] = useState(0);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (!visible) {
-      setActiveStageIdx(0);
+      setFallbackIdx(0);
       return undefined;
     }
 
-    setActiveStageIdx(0);
+    setFallbackIdx(0);
     const stageTimer = setInterval(() => {
-      setActiveStageIdx((prev) => (prev < AGENT_STAGES.length - 1 ? prev + 1 : prev));
+      setFallbackIdx((prev) => (prev < AGENT_STAGES.length - 1 ? prev + 1 : prev));
     }, 2200);
 
     const pulseLoop = Animated.loop(
@@ -70,6 +81,7 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
 
   if (!visible) return null;
 
+  const activeStageIdx = agentProgress?.stage ? mapStageToIndex(agentProgress.stage) : fallbackIdx;
   const isDark = mode === 'dark';
   const backdropBg = isDark ? '#0B0D12' : '#F8FAFC';
   const cardBg = isDark ? '#161922' : '#FFFFFF';
@@ -78,7 +90,10 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
   const textMuted = isDark ? '#94A3B8' : '#64748B';
   const accentBg = isDark ? '#FFFFFF' : '#0E1B2C';
   const accentText = isDark ? '#0E1B2C' : '#FFFFFF';
-  const progressPercent = `${Math.round(((activeStageIdx + 1) / AGENT_STAGES.length) * 100)}%`;
+  const progressPercent = `${Math.min(
+    100,
+    Math.max(10, agentProgress?.progressPct ?? Math.round(((activeStageIdx + 1) / AGENT_STAGES.length) * 100))
+  )}%`;
 
   return (
     <Modal
@@ -113,7 +128,7 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
             Crafting your {city} itinerary
           </Text>
           <Text style={[styles.subheadline, { color: textMuted }]}>
-            Searching live destinations, optimizing routes & best visiting hours
+            {agentProgress?.label || 'Searching live destinations, optimizing routes & best visiting hours'}
           </Text>
 
           {/* Progress Bar */}

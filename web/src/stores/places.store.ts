@@ -87,6 +87,7 @@ interface PlacesState {
   isLoadingSpots: boolean;
   isPlanningAi: boolean;
   activePlanningCity: string;
+  agentProgress: { stage: string; label: string; progressPct: number; iteration: number } | null;
   error: string | null;
   searchGlobalCities: (query: string, limit?: number) => Promise<GlobalCity[]>;
   searchCitySpots: (city: string, query?: string, category?: string) => Promise<DiscoveredSpot[]>;
@@ -114,7 +115,14 @@ interface PlacesState {
     anchorPoints?: AnchorPointInput[];
     cityCoords?: { lat: number; lng: number } | null;
     preferencesNote?: string;
-  }) => Promise<{ days: TripDay[]; source?: string; aiAgentMeta?: Record<string, unknown>; tripTitle?: string } | null>;
+  }) => Promise<{
+    days: TripDay[];
+    source?: string;
+    aiAgentMeta?: Record<string, unknown>;
+    tripTitle?: string;
+    survivalKit?: Record<string, unknown>;
+    packingItems?: { title: string; category?: string }[];
+  } | null>;
   resetPlaces: () => void;
 }
 
@@ -126,6 +134,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
   isLoadingSpots: false,
   isPlanningAi: false,
   activePlanningCity: '',
+  agentProgress: null,
   error: null,
 
   resetPlaces: () =>
@@ -137,6 +146,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       isLoadingSpots: false,
       isPlanningAi: false,
       activePlanningCity: '',
+      agentProgress: null,
       error: null,
     }),
 
@@ -297,7 +307,17 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
   },
 
   generateMultiAgentPlan: async (payload) => {
-    set({ isPlanningAi: true, activePlanningCity: payload.city, error: null });
+    set({
+      isPlanningAi: true,
+      activePlanningCity: payload.city,
+      agentProgress: {
+        stage: 'SCOUT_RESEARCH',
+        label: `Launching deep AI research for ${payload.city}...`,
+        progressPct: 10,
+        iteration: 0,
+      },
+      error: null,
+    });
     try {
       const canonicalPayload = {
         city: payload.city,
@@ -324,27 +344,83 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         ...(payload.preferencesNote ? { preferencesNote: payload.preferencesNote } : {}),
       };
 
-      const res = (await apiClient.post('/places/multi-agent-plan', canonicalPayload, {
-        timeout: 55000,
-      })) as {
-        days?: TripDay[];
-        source?: string;
-        tripTitle?: string;
-        aiAgentMeta?: Record<string, unknown>;
-        data?: { days?: TripDay[]; source?: string; tripTitle?: string; aiAgentMeta?: Record<string, unknown> };
-      };
-      const unwrapped = res?.days ? res : res?.data || res;
-      set({ isPlanningAi: false, activePlanningCity: '' });
+      let unwrapped: Record<string, unknown> | null = null;
+
+      // Prefer async job queue with live multi-pass progress so deep reasoning never hits gateway timeouts
+      try {
+        const jobRes = (await apiClient.post('/places/multi-agent-plan/jobs', canonicalPayload, {
+          timeout: 20000,
+        })) as { jobId?: string; data?: { jobId?: string } };
+        const jobId = jobRes?.jobId || jobRes?.data?.jobId;
+        if (jobId) {
+          for (let poll = 0; poll < 120; poll += 1) {
+            await new Promise((r) => setTimeout(r, 1500));
+            const pollRes = (await apiClient.get(`/places/multi-agent-plan/jobs/${encodeURIComponent(jobId)}`, {
+              timeout: 15000,
+            })) as {
+              status?: string;
+              currentStage?: string;
+              stageLabel?: string;
+              progressPct?: number;
+              iteration?: number;
+              result?: Record<string, unknown>;
+              error?: { message?: string };
+              data?: Record<string, unknown>;
+            };
+            const snap = pollRes?.status ? pollRes : (pollRes?.data as typeof pollRes) || {};
+            if (snap.stageLabel) {
+              set({
+                agentProgress: {
+                  stage: String(snap.currentStage || 'RUNNING'),
+                  label: String(snap.stageLabel),
+                  progressPct: Number(snap.progressPct || 25),
+                  iteration: Number(snap.iteration || 0),
+                },
+              });
+            }
+            if (snap.status === 'COMPLETED' && snap.result) {
+              unwrapped = snap.result;
+              break;
+            }
+            if (snap.status === 'FAILED') {
+              throw new Error(snap.error?.message || 'AI planner job failed');
+            }
+          }
+        }
+      } catch (jobErr) {
+        if ((jobErr as { status?: number })?.status === 400) {
+          throw jobErr;
+        }
+        // Fallback smoothly to synchronous high-timeout endpoint if /jobs route is unavailable
+      }
+
+      if (!unwrapped) {
+        const res = (await apiClient.post('/places/multi-agent-plan', canonicalPayload, {
+          timeout: 180000,
+        })) as Record<string, unknown> & { data?: Record<string, unknown> };
+        unwrapped = res?.days ? res : res?.data || res;
+      }
+
+      set({ isPlanningAi: false, activePlanningCity: '', agentProgress: null });
       return {
-        days: Array.isArray(unwrapped?.days) ? unwrapped.days : [],
-        source: unwrapped?.source || 'MULTI_AGENT_AI',
-        tripTitle: unwrapped?.tripTitle,
-        aiAgentMeta: unwrapped?.aiAgentMeta || { source: unwrapped?.source || 'MULTI_AGENT_AI' },
+        days: Array.isArray(unwrapped?.days) ? (unwrapped.days as TripDay[]) : [],
+        source: String(unwrapped?.source || 'MULTI_AGENT_AI'),
+        tripTitle: unwrapped?.tripTitle ? String(unwrapped.tripTitle) : undefined,
+        survivalKit: (unwrapped?.survivalKit as Record<string, unknown>) || undefined,
+        packingItems: Array.isArray(unwrapped?.packingItems)
+          ? (unwrapped.packingItems as { title: string; category?: string }[])
+          : undefined,
+        aiAgentMeta: (unwrapped?.aiAgentMeta as Record<string, unknown>) || {
+          source: unwrapped?.source || 'MULTI_AGENT_AI',
+          budgetPlan: unwrapped?.budgetPlan,
+          survivalKit: unwrapped?.survivalKit,
+        },
       };
     } catch (err: unknown) {
       set({
         isPlanningAi: false,
         activePlanningCity: '',
+        agentProgress: null,
         error: (err as Error)?.message || 'AI planner timed out',
       });
       return null;

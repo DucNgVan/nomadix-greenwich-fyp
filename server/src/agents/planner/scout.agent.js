@@ -1,5 +1,5 @@
 const PlacesService = require('../../services/places.service');
-const { runDiscoveryAgent } = require('./discovery.agent');
+const { runDiscoveryAgent, isWithinCityBounds, MAX_CITY_RADIUS_KM } = require('./discovery.agent');
 
 const INDOOR_CATEGORIES = new Set([
   'food',
@@ -15,13 +15,52 @@ const INDOOR_CATEGORIES = new Set([
   'culture',
 ]);
 
+function parsePreferencesConstraints(preferencesNote = '') {
+  const note = String(preferencesNote || '').trim();
+  const dietaryRestrictions = [];
+  const mobilityConstraints = [];
+  const styleFocus = [];
+
+  if (/\b(vegetarian|vegan|chay|plant[- ]based)\b/i.test(note)) {
+    dietaryRestrictions.push('vegetarian');
+  }
+  if (/(no seafood|without seafood|seafood allergy|allergic to seafood|không hải sản|di ung hai san|kiêng hải sản)/i.test(note)) {
+    dietaryRestrictions.push('no_seafood');
+  }
+  if (/\b(halal|muslim)\b/i.test(note)) {
+    dietaryRestrictions.push('halal');
+  }
+  if (/(no pork|without pork|không thịt heo)/i.test(note)) {
+    dietaryRestrictions.push('no_pork');
+  }
+  if (/(avoid steep|no stairs|wheelchair|elderly|senior|stroller|less walking|accessible|người già|ít đi bộ|trẻ nhỏ)/i.test(note)) {
+    mobilityConstraints.push('low_walking_accessible');
+  }
+  if (/(photo|photography|sunrise|sunset|chụp ảnh|săn ảnh)/i.test(note)) {
+    styleFocus.push('photography');
+  }
+  if (/(luxury|fine dining|resort|cao cấp|sang trọng)/i.test(note)) {
+    styleFocus.push('luxury');
+  }
+  if (/(budget|cheap|backpacker|tiết kiệm|giá rẻ)/i.test(note)) {
+    styleFocus.push('budget');
+  }
+
+  return {
+    rawNote: note,
+    dietaryRestrictions,
+    mobilityConstraints,
+    styleFocus,
+  };
+}
+
 function inferIndoor(place) {
   if (typeof place.isIndoor === 'boolean') return place.isIndoor;
   const cat = String(place.category || '').toLowerCase();
   const name = String(place.name || '').toLowerCase();
   if (INDOOR_CATEGORIES.has(cat)) return true;
   if (
-    /museum|bảo tàng|cafe|coffee|cà phê|nhà hàng|restaurant|quán|chợ|market|pagoda|temple|chùa|thánh thất|bửu tòa|nhà thờ|church|cathedral|gallery/.test(
+    /museum|bảo tàng|cafe|coffee|cà phê|nhà hàng|restaurant|quán|chợ|market|pagoda|temple|chùa|thánh thất|bửu tòa|nhà thờ|church|cathedral|gallery|mall/.test(
       name
     )
   ) {
@@ -82,6 +121,11 @@ function normalizeCandidate(p, idx, fallbackCity, mustInclude = false, cityCente
     rankScore: boostedRank,
     bestTimeToVisit: p.bestTimeToVisit || null,
     bestTimeReason: p.bestTimeReason || '',
+    openingHours: p.openingHours || '',
+    closedDays: Array.isArray(p.closedDays) ? p.closedDays : [],
+    insiderTip: p.insiderTip || '',
+    recommendedOrderOrHighlight: p.recommendedOrderOrHighlight || '',
+    reservationRequired: Boolean(p.reservationRequired),
     recommendedDurationMinutes: durMins,
     estimatedCost: inferEstimatedCost(p),
     isIndoor: inferIndoor(p),
@@ -96,7 +140,9 @@ function normalizeCandidate(p, idx, fallbackCity, mustInclude = false, cityCente
 
 async function runScoutAgent(state, { placesService = null, discoveryFn = null } = {}) {
   const service = placesService || new PlacesService();
-  const { city, daysCount = 2, selectedSpots = [], cityCoords = null } = state.input;
+  const { city, daysCount = 2, selectedSpots = [], cityCoords = null, preferencesNote = '' } = state.input;
+
+  state.parsedPreferences = parsePreferencesConstraints(preferencesNote);
 
   let cityCenter =
     cityCoords && Number.isFinite(Number(cityCoords.lat)) && Number.isFinite(Number(cityCoords.lng))
@@ -126,18 +172,26 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
       if ((idKey && seenKeys.has(`id:${idKey}`)) || (nameKey && seenKeys.has(`name:${nameKey}`))) {
         continue;
       }
+
+      const rawLat = Number(item.lat ?? item.coordinates?.lat ?? item.location?.coordinates?.lat);
+      const rawLng = Number(item.lng ?? item.coordinates?.lng ?? item.location?.coordinates?.lng);
+      const hasCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && !(rawLat === 0 && rawLng === 0);
+      if (!mustInclude && hasCoords && cityCenter && !isWithinCityBounds(rawLat, rawLng, cityCenter, MAX_CITY_RADIUS_KM)) {
+        continue;
+      }
+
       if (idKey) seenKeys.add(`id:${idKey}`);
       if (nameKey) seenKeys.add(`name:${nameKey}`);
       collected.push(normalizeCandidate(item, collected.length, city, mustInclude, cityCenter));
     }
   };
 
-  // Priority 0: Spots explicitly selected by the user in Trip Wizard Step 4 (mustInclude = true)
+  // Priority 0: Spots explicitly selected by the user in Trip Wizard / Saved Favorites (mustInclude = true)
   if (Array.isArray(selectedSpots) && selectedSpots.length > 0) {
     pushUnique(selectedSpots, true);
   }
 
-  // Priority 1: Open-World AI Discovery & Ranking Agent (discovers top real places outside local DB)
+  // Priority 1: Open-World AI Discovery & Ranking Agent
   const shouldRunDiscovery =
     typeof discoveryFn === 'function' ||
     (Boolean(process.env.GEMINI_API_KEY) && process.env.NODE_ENV !== 'test');
@@ -149,13 +203,13 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
     } catch (_) {}
   }
 
-  // Priority 2: Supplement with 3-Tier Local Curated Vietnam DB + External Places
+  // Priority 2: Supplement with 3-Tier Local Curated DB + External Places
   try {
     const tiered = await service.searchPlacesTiered({ city, category: 'all' });
     pushUnique(tiered?.places || []);
   } catch (_) {}
 
-  const minNeeded = Math.max(8, daysCount * 4);
+  const minNeeded = Math.max(12, daysCount * 5);
   if (collected.length < minNeeded) {
     try {
       const searched = await service.searchPlaces({ city, category: 'all' });
@@ -163,10 +217,11 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
     } catch (_) {}
   }
 
-  return collected.slice(0, 28);
+  return collected.slice(0, 36);
 }
 
 module.exports = {
   runScoutAgent,
   normalizeCandidate,
+  parsePreferencesConstraints,
 };

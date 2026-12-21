@@ -1,4 +1,7 @@
-const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const DEFAULT_MAX_OUTPUT_TOKENS = 16384;
+const DEFAULT_THINKING_BUDGET = 6144;
+const DEFAULT_TIMEOUT_MS = 75000;
 
 function extractCleanJson(text) {
   const trimmed = String(text || '').trim();
@@ -14,24 +17,56 @@ function extractCleanJson(text) {
   return JSON.parse(trimmed);
 }
 
-async function requestGemini({ modelName, apiKey, systemPrompt, userPrompt, timeoutMs, useSearch }) {
+function attachTelemetry(parsed, meta) {
+  if (!parsed || typeof parsed !== 'object') return parsed;
+  try {
+    Object.defineProperty(parsed, '_llmMeta', {
+      value: meta,
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    });
+  } catch (_) {}
+  return parsed;
+}
+
+async function requestGemini({
+  modelName,
+  apiKey,
+  systemPrompt,
+  userPrompt,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  useSearch = false,
+  maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
+  thinkingBudget = DEFAULT_THINKING_BUDGET,
+  disableThinkingConfig = false,
+}) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     modelName
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+
+  const supportsThinking = !disableThinkingConfig && /gemini-2\.5|gemini-3/i.test(modelName);
+  const generationConfig = {
+    temperature: 0.25,
+    maxOutputTokens: Math.max(1024, Number(maxOutputTokens) || DEFAULT_MAX_OUTPUT_TOKENS),
+    ...(useSearch ? {} : { responseMimeType: 'application/json' }),
+    ...(supportsThinking && Number(thinkingBudget) > 0
+      ? { thinkingConfig: { thinkingBudget: Number(thinkingBudget) } }
+      : {}),
+  };
 
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-    generationConfig: {
-      temperature: 0.25,
-      ...(useSearch ? {} : { responseMimeType: 'application/json' }),
-    },
+    generationConfig,
     ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
   };
 
+  const startedAt = Date.now();
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -42,18 +77,33 @@ async function requestGemini({ modelName, apiKey, systemPrompt, userPrompt, time
 
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');
-      const err = new Error(`Gemini HTTP ${response.status} (${modelName}): ${errBody.slice(0, 180)}`);
+      const err = new Error(`Gemini HTTP ${response.status} (${modelName}): ${errBody.slice(0, 220)}`);
       err.status = response.status;
+      err.errBody = errBody;
       throw err;
     }
 
     const data = await response.json();
     const parts = data?.candidates?.[0]?.content?.parts || [];
-    const rawText = parts.map((p) => p.text || '').join('\n').trim();
+    const rawText = parts
+      .filter((p) => !p.thought)
+      .map((p) => p.text || '')
+      .join('\n')
+      .trim();
+
     if (!rawText) {
       throw new Error(`Empty response from Gemini (${modelName})`);
     }
-    return extractCleanJson(rawText);
+
+    const parsed = extractCleanJson(rawText);
+    const usage = data?.usageMetadata || {};
+    return attachTelemetry(parsed, {
+      model: modelName,
+      latencyMs: Date.now() - startedAt,
+      promptTokens: Number(usage.promptTokenCount || 0),
+      outputTokens: Number(usage.candidatesTokenCount || 0),
+      thinkingTokens: Number(usage.thoughtsTokenCount || 0),
+    });
   } catch (err) {
     if (err.name === 'AbortError') {
       throw new Error(`Gemini request timed out after ${timeoutMs}ms`);
@@ -67,9 +117,11 @@ async function requestGemini({ modelName, apiKey, systemPrompt, userPrompt, time
 async function callGeminiJson({
   systemPrompt,
   userPrompt,
-  timeoutMs = 30000,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
   model = null,
   enableSearchGrounding = false,
+  maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
+  thinkingBudget = DEFAULT_THINKING_BUDGET,
 }) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -84,7 +136,6 @@ async function callGeminiJson({
   let lastError = null;
 
   for (const modelName of modelsToTry) {
-    // Attempt 1 (if enabled): Google Search Grounding for live web discovery
     if (enableSearchGrounding) {
       try {
         return await requestGemini({
@@ -94,14 +145,14 @@ async function callGeminiJson({
           userPrompt,
           timeoutMs,
           useSearch: true,
+          maxOutputTokens,
+          thinkingBudget,
         });
       } catch (searchErr) {
         lastError = searchErr;
-        // Fall through cleanly to pure JSON mode on the same model
       }
     }
 
-    // Attempt 2: Deterministic JSON Structured Output
     try {
       return await requestGemini({
         modelName,
@@ -110,13 +161,41 @@ async function callGeminiJson({
         userPrompt,
         timeoutMs,
         useSearch: false,
+        maxOutputTokens,
+        thinkingBudget,
       });
     } catch (err) {
       lastError = err;
-      if (err.status === 404 || err.status === 429 || err.status === 500 || err.status === 502 || err.status === 503 || err.status === 504) {
+      // If a preview/older endpoint rejects thinkingConfig with 400, immediately retry without thinkingConfig
+      if (err.status === 400 && /thinking|generationconfig|unknown name/i.test(`${err.message} ${err.errBody || ''}`)) {
+        try {
+          return await requestGemini({
+            modelName,
+            apiKey,
+            systemPrompt,
+            userPrompt,
+            timeoutMs,
+            useSearch: false,
+            maxOutputTokens,
+            thinkingBudget: 0,
+            disableThinkingConfig: true,
+          });
+        } catch (retryErr) {
+          lastError = retryErr;
+        }
+      }
+
+      if (
+        err.status === 404 ||
+        err.status === 429 ||
+        err.status === 500 ||
+        err.status === 502 ||
+        err.status === 503 ||
+        err.status === 504
+      ) {
         continue;
       }
-      throw err;
+      throw lastError;
     }
   }
 
@@ -126,4 +205,7 @@ async function callGeminiJson({
 module.exports = {
   callGeminiJson,
   extractCleanJson,
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  DEFAULT_THINKING_BUDGET,
+  DEFAULT_TIMEOUT_MS,
 };

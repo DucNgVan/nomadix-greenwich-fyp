@@ -1243,6 +1243,7 @@ export default function PlanScreen() {
       daysCount,
       tripPace,
       anchorPoints,
+      preferencesNote,
       selectedSpots,
       selectedSpotDetails,
       selectedInterests,
@@ -1366,6 +1367,7 @@ export default function PlanScreen() {
             image: s.image || null,
           })),
           anchorPoints: Array.isArray(anchorPoints) ? anchorPoints : [],
+          ...(preferencesNote ? { preferencesNote } : {}),
           stayInfo: stayType === 'skip' ? null : (assignedHotel || stayInfo || null),
           cityCoords: cityCoords || null,
         });
@@ -1456,6 +1458,10 @@ export default function PlanScreen() {
                 bestTimeToVisit: sp.bestTimeToVisit || sp.timeSlot || 'MORNING',
                 bestTimeReason: sp.bestTimeReason || '',
                 openingHours: sp.openingHours || '',
+                insiderTip: sp.insiderTip || '',
+                recommendedOrderOrHighlight: sp.recommendedOrderOrHighlight || '',
+                reservationRequired: Boolean(sp.reservationRequired),
+                ...(sp.rainyFallback ? { rainyFallback: sp.rainyFallback } : {}),
                 isOptional: Boolean(sp.isOptional),
                 isAnchor: Boolean(sp.isAnchor),
                 rankScore: sp.rankScore || null,
@@ -1495,15 +1501,28 @@ export default function PlanScreen() {
       ? {
           source: multiAgentResult.source || 'MULTI_AGENT_AI',
           critiquePassed: Boolean(multiAgentResult.critique?.passed),
+          iterations: multiAgentResult.aiAgentMeta?.iterations || 1,
           totalEstimatedCost: multiAgentResult.critique?.totalEstimatedCost ?? 0,
+          budgetPlan: multiAgentResult.budgetPlan || multiAgentResult.aiAgentMeta?.budgetPlan || null,
+          survivalKit: multiAgentResult.survivalKit || multiAgentResult.aiAgentMeta?.survivalKit || null,
           trace: Array.isArray(multiAgentResult.trace) ? multiAgentResult.trace : [],
           tips: Array.isArray(multiAgentResult.tips) ? multiAgentResult.tips : [],
         }
       : null;
 
+    const aiPackingList = Array.isArray(multiAgentResult?.packingItems)
+      ? multiAgentResult.packingItems.map((pk, idx) => ({
+          id: `pk-mob-${Date.now()}-${idx}`,
+          title: pk.title || 'Item',
+          category: pk.category || 'Essentials',
+          checked: false,
+        }))
+      : [];
+
     const finalTripPayload = {
       ...newTripPayload,
       days: aiDays,
+      ...(aiPackingList.length > 0 ? { packingList: aiPackingList } : {}),
       ...(aiAgentMeta ? { aiAgentMeta } : {}),
     };
 
@@ -3980,6 +3999,45 @@ export default function PlanScreen() {
 
               {/* 4. Clean Editorial Timeline Stops with Base Hub Caps & 1-Tap Directions */}
               <View style={styles.timelineSection}>
+                {(() => {
+                  const meta = trip?.aiAgentMeta;
+                  if (!meta || (!meta.survivalKit && !meta.budgetPlan?.allocation)) return null;
+                  return (
+                    <View
+                      testID="plan-concierge-brief-card"
+                      style={{
+                        padding: 12,
+                        borderRadius: 14,
+                        backgroundColor: isDark ? '#1C1D21' : '#F5F6F2',
+                        borderWidth: 1,
+                        borderColor: isDark ? '#2A2D35' : '#E3E6E0',
+                        marginBottom: 10,
+                        gap: 5,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0B7A75' }}>
+                          AI Concierge Brief &amp; Survival Kit
+                        </Text>
+                        {meta.iterations ? (
+                          <Text style={{ fontSize: 10.5, fontWeight: '700', color: themeColors.textMuted }}>
+                            {meta.iterations}x Critic Verified
+                          </Text>
+                        ) : null}
+                      </View>
+                      {meta.survivalKit?.transportGuide ? (
+                        <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
+                          Transit: {meta.survivalKit.transportGuide}
+                        </Text>
+                      ) : null}
+                      {meta.survivalKit?.connectivityAndPayment ? (
+                        <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
+                          Cash &amp; SIM: {meta.survivalKit.connectivityAndPayment}
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+                })()}
                 {currentDay?.startPoint?.name ? (
                   <View
                     style={{

@@ -16,6 +16,7 @@ export const usePlacesStore = create((set, get) => ({
   agentTrace: [],
   isGeneratingMultiAgent: false,
   activePlanningCity: '',
+  agentProgress: null,
   ugcPlaces: [],
   localPlacesCache: {},
   lastTierMeta: null,
@@ -228,33 +229,87 @@ export const usePlacesStore = create((set, get) => ({
     cityCoords = null,
     preferencesNote = '',
   } = {}) => {
-    set({ isGeneratingMultiAgent: true, activePlanningCity: city, error: null });
+    set({
+      isGeneratingMultiAgent: true,
+      activePlanningCity: city,
+      agentProgress: {
+        stage: 'SCOUT_RESEARCH',
+        label: `Launching deep AI research for ${city}...`,
+        progressPct: 10,
+        iteration: 0,
+      },
+      error: null,
+    });
+    const bodyPayload = {
+      city,
+      daysCount,
+      budgetPerPerson,
+      travelMode,
+      travelersCount,
+      tripPace,
+      ...(startDate ? { startDate } : {}),
+      vibes,
+      selectedSpots,
+      anchorPoints,
+      stayInfo,
+      ...(cityCoords ? { cityCoords } : {}),
+      preferencesNote,
+    };
+
     try {
-      const response = await apiClient.post(
-        '/places/multi-agent-plan',
-        {
-          city,
-          daysCount,
-          budgetPerPerson,
-          travelMode,
-          travelersCount,
-          tripPace,
-          ...(startDate ? { startDate } : {}),
-          vibes,
-          selectedSpots,
-          anchorPoints,
-          stayInfo,
-          ...(cityCoords ? { cityCoords } : {}),
-          preferencesNote,
-        },
-        { timeout: 55000 }
-      );
-      const plan = response?.data?.data || response?.data || response;
+      let plan = null;
+
+      try {
+        const jobRes = await apiClient.post('/places/multi-agent-plan/jobs', bodyPayload, {
+          timeout: 20000,
+        });
+        const jobId = jobRes?.data?.data?.jobId || jobRes?.data?.jobId || jobRes?.jobId;
+        if (jobId) {
+          for (let poll = 0; poll < 120; poll += 1) {
+            await new Promise((r) => setTimeout(r, 1500));
+            const pollRes = await apiClient.get(
+              `/places/multi-agent-plan/jobs/${encodeURIComponent(jobId)}`,
+              { timeout: 15000 }
+            );
+            const snap = pollRes?.data?.data || pollRes?.data || pollRes || {};
+            if (snap.stageLabel) {
+              set({
+                agentProgress: {
+                  stage: String(snap.currentStage || 'RUNNING'),
+                  label: String(snap.stageLabel),
+                  progressPct: Number(snap.progressPct || 25),
+                  iteration: Number(snap.iteration || 0),
+                },
+              });
+            }
+            if (snap.status === 'COMPLETED' && snap.result) {
+              plan = snap.result;
+              break;
+            }
+            if (snap.status === 'FAILED') {
+              throw new Error(snap.error?.message || 'Multi-Agent Planner job failed');
+            }
+          }
+        }
+      } catch (jobErr) {
+        if (jobErr?.status === 400) {
+          throw jobErr;
+        }
+      }
+
+      if (!plan) {
+        const response = await apiClient.post('/places/multi-agent-plan', bodyPayload, {
+          timeout: 180000,
+        });
+        plan = response?.data?.data || response?.data || response;
+      }
+
       set({
         multiAgentPlan: plan,
         agentTrace: Array.isArray(plan?.trace) ? plan.trace : [],
         isGeneratingMultiAgent: false,
         activePlanningCity: '',
+        agentProgress: null,
       });
       return plan;
     } catch (err) {
@@ -262,6 +317,7 @@ export const usePlacesStore = create((set, get) => ({
         error: err?.message || 'Multi-Agent Planner could not generate itinerary',
         isGeneratingMultiAgent: false,
         activePlanningCity: '',
+        agentProgress: null,
       });
       return null;
     }

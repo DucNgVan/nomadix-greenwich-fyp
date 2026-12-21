@@ -5,10 +5,21 @@ const {
   isMealOrRestaurant,
   computeOptimalPathKm,
 } = require('./routeOptimizer.agent');
+const { parsePreferencesConstraints } = require('./scout.agent');
+const { MAX_CITY_RADIUS_KM } = require('./discovery.agent');
 
 const MAX_LEG_DISTANCE_KM = 35;
-const MAX_DAILY_DURATION_MINUTES = 660; // 11 hours max per day (BALANCED default)
+const MAX_DAILY_DURATION_MINUTES = 660;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+const SLOT_PROBE_MINUTES = {
+  MORNING: 9 * 60 + 30,    // 09:30
+  LUNCH: 12 * 60 + 30,     // 12:30
+  AFTERNOON: 14 * 60 + 45, // 14:45
+  SUNSET: 17 * 60 + 15,    // 17:15
+  DINNER: 19 * 60,         // 19:00
+  EVENING: 20 * 60 + 30,   // 20:30
+};
 
 function getWeekdayForTripDay(startDateStr, dayNumber) {
   if (!startDateStr) return null;
@@ -18,6 +29,61 @@ function getWeekdayForTripDay(startDateStr, dayNumber) {
   if (Number.isNaN(dt.getTime())) return null;
   dt.setUTCDate(dt.getUTCDate() + Math.max(0, Number(dayNumber || 1) - 1));
   return WEEKDAYS[dt.getUTCDay()];
+}
+
+function parseOpeningWindows(openingHoursStr) {
+  const raw = String(openingHoursStr || '').trim();
+  if (!raw || /24\s*h|always|daily\s*all/i.test(raw)) return [];
+  const regex = /(\d{1,2}):(\d{2})\s*[-–to]+\s*(\d{1,2}):(\d{2})/gi;
+  const windows = [];
+  let match;
+  while ((match = regex.exec(raw)) !== null) {
+    const startMins = Number(match[1]) * 60 + Number(match[2]);
+    let endMins = Number(match[3]) * 60 + Number(match[4]);
+    if (endMins <= startMins) endMins += 1440; // overnight venue
+    windows.push({ startMins, endMins });
+  }
+  return windows;
+}
+
+function isSlotWithinOpeningWindows(slotName, windows) {
+  if (!Array.isArray(windows) || windows.length === 0) return true;
+  const probe = SLOT_PROBE_MINUTES[String(slotName || '').toUpperCase()];
+  if (typeof probe !== 'number') return true;
+  return windows.some((w) => {
+    const probeAlt = probe + 1440;
+    return (probe >= w.startMins && probe <= w.endMins) || (probeAlt >= w.startMins && probeAlt <= w.endMins);
+  });
+}
+
+function checkDietaryViolation(place, dietaryRestrictions = []) {
+  if (!Array.isArray(dietaryRestrictions) || dietaryRestrictions.length === 0) return null;
+  if (!isMealOrRestaurant(place)) return null;
+  const hay = `${place.name || ''} ${place.category || ''} ${place.recommendedOrderOrHighlight || ''}`.toLowerCase();
+  if (/(vegetarian|vegan|chay|tofu|plant[- ]based)/i.test(hay)) return null;
+
+  if (
+    (dietaryRestrictions.includes('vegetarian') || dietaryRestrictions.includes('no_seafood')) &&
+    /(seafood|hải sản|hai san|crab|lobster|oyster|shrimp|tôm|cua|ghẹ|ốc|fisherman)/i.test(hay)
+  ) {
+    return `seafood/non-compliant venue "${place.name}" violates dietary restriction`;
+  }
+
+  if (
+    dietaryRestrictions.includes('vegetarian') &&
+    /(steak|bbq|grill|pork|beef|chicken|lẩu bò|thịt nướng|bún chả|cơm tấm|bún bò|heo quay|vịt)/i.test(hay)
+  ) {
+    return `meat-centric venue "${place.name}" violates vegetarian restriction`;
+  }
+
+  if (
+    (dietaryRestrictions.includes('halal') || dietaryRestrictions.includes('no_pork')) &&
+    /(pork|thịt heo|heo quay|bún chả|sườn|bacon|ham)/i.test(hay)
+  ) {
+    return `pork dish/venue "${place.name}" violates halal/no-pork restriction`;
+  }
+
+  return null;
 }
 
 function runCriticAgent(state, draft) {
@@ -30,6 +96,18 @@ function runCriticAgent(state, draft) {
   const tripPace = String(state.input?.tripPace || 'BALANCED').toUpperCase();
   const pace = getPaceConfig(tripPace);
   const maxDailyDuration = pace.maxDailyMinutes || MAX_DAILY_DURATION_MINUTES;
+
+  const parsedPrefs =
+    state.parsedPreferences || parsePreferencesConstraints(state.input?.preferencesNote || '');
+  const dietaryRestrictions = parsedPrefs?.dietaryRestrictions || [];
+  const cityCenter = state.cityCenter || state.input?.cityCoords || null;
+  const hasCityCenter =
+    cityCenter &&
+    typeof cityCenter.lat === 'number' &&
+    typeof cityCenter.lng === 'number' &&
+    Number.isFinite(cityCenter.lat) &&
+    Number.isFinite(cityCenter.lng) &&
+    !(cityCenter.lat === 0 && cityCenter.lng === 0);
 
   if (!draft || !Array.isArray(draft.days)) {
     return { passed: false, issues: ['Draft itinerary is missing days array.'], totalEstimatedCost: 0 };
@@ -110,6 +188,19 @@ function runCriticAgent(state, draft) {
         validDayPoints.push({ lat: realPlace.lat, lng: realPlace.lng, name: realPlace.name });
       }
 
+      // Rule 14: Destination bounding radius guard (<= 45km from cityCenter)
+      if (hasCoords && hasCityCenter) {
+        const distFromCity = calculateHaversineDistance(cityCenter, {
+          lat: realPlace.lat,
+          lng: realPlace.lng,
+        });
+        if (distFromCity > MAX_CITY_RADIUS_KM) {
+          issues.push(
+            `Day ${day.dayNumber}: "${realPlace.name}" is ${distFromCity.toFixed(1)}km outside ${state.input.city} center (max ${MAX_CITY_RADIUS_KM}km). Replace with an in-city stop.`
+          );
+        }
+      }
+
       // Rule 3: Geographic proximity guard (<= 35km between consecutive stops)
       if (
         prevPlace &&
@@ -131,7 +222,7 @@ function runCriticAgent(state, draft) {
         }
       }
 
-      // Rule 10: No consecutive restaurants/meals & meal-slot discipline
+      // Rule 10 & 15: Dining discipline & dietary restriction compliance
       const currentIsMeal = isMealOrRestaurant(realPlace);
       if (currentIsMeal) {
         dayMealCount += 1;
@@ -146,6 +237,10 @@ function runCriticAgent(state, draft) {
             `Day ${day.dayNumber}: Sit-down restaurant "${realPlace.name}" should be scheduled in LUNCH or DINNER, not AFTERNOON.`
           );
         }
+        const dietaryIssue = checkDietaryViolation(realPlace, dietaryRestrictions);
+        if (dietaryIssue) {
+          issues.push(`Day ${day.dayNumber}: Dietary rule violation — ${dietaryIssue}.`);
+        }
       }
       prevWasMeal = currentIsMeal;
       prevPlace = realPlace;
@@ -157,12 +252,21 @@ function runCriticAgent(state, draft) {
         );
       }
 
-      // Rule 5: Best time-slot alignment guard (prevent night/evening attractions in MORNING)
+      // Rule 5: Best time-slot alignment guard
       const bestSlot = String(realPlace.bestTimeToVisit || '').toUpperCase();
       const chosenSlot = String(stop.timeSlot || '').toUpperCase();
       if (bestSlot === 'EVENING' && chosenSlot === 'MORNING') {
         issues.push(
           `Day ${day.dayNumber}: "${realPlace.name}" is best visited in EVENING, move out of MORNING time slot.`
+        );
+      }
+
+      // Rule 13: Opening-hours window compatibility guard
+      const openingStr = stop.openingHours || realPlace.openingHours || '';
+      const windows = parseOpeningWindows(openingStr);
+      if (windows.length > 0 && !isSlotWithinOpeningWindows(chosenSlot, windows)) {
+        issues.push(
+          `Day ${day.dayNumber}: "${realPlace.name}" is outside opening hours (${openingStr}) during ${chosenSlot}. Move to a matching timeSlot.`
         );
       }
 
@@ -211,7 +315,18 @@ function runCriticAgent(state, draft) {
     }
   }
 
-  // Rule 8c: Cross-day balance guard (never allow 7 vs 1 skew!)
+  // Rule 12: Must-Include Spot 100% Inclusion Guarantee (up to total capacity)
+  const capacityCap = (state.input?.daysCount || 1) * pace.maxStops;
+  const mustIncludeSpots = candidates.filter((c) => c.mustInclude).slice(0, capacityCap);
+  for (const mustSpot of mustIncludeSpots) {
+    if (!usedIds.has(mustSpot.id)) {
+      issues.push(
+        `Missing user-selected mustInclude stop "${mustSpot.name}" (placeId "${mustSpot.id}"). Include it in the appropriate day and corridor.`
+      );
+    }
+  }
+
+  // Rule 8c: Cross-day balance guard
   if (dayStopCounts.length > 1) {
     const counts = dayStopCounts.map((d) => d.count);
     const maxCount = Math.max(...counts);
@@ -244,6 +359,9 @@ module.exports = {
   runCriticAgent,
   getWeekdayForTripDay,
   isMealOrRestaurant,
+  parseOpeningWindows,
+  isSlotWithinOpeningWindows,
+  checkDietaryViolation,
   MAX_LEG_DISTANCE_KM,
   MAX_DAILY_DURATION_MINUTES,
 };

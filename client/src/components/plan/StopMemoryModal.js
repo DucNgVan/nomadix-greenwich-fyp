@@ -304,6 +304,60 @@ export default function StopMemoryModal({
                 </Text>
               </View>
 
+              {(stop?.openingHours || stop?.recommendedOrderOrHighlight || stop?.insiderTip || stop?.rainyFallback) ? (
+                <View
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor,
+                    backgroundColor: surfaceBg,
+                    padding: 12,
+                    gap: 6,
+                  }}
+                >
+                  {stop?.openingHours ? (
+                    <Text style={{ fontSize: 12, color: textColor }}>
+                      <Text style={{ fontWeight: '800' }}>Hours: </Text>
+                      {stop.openingHours}
+                    </Text>
+                  ) : null}
+                  {stop?.recommendedOrderOrHighlight ? (
+                    <Text style={{ fontSize: 12, color: textColor }}>
+                      <Text style={{ fontWeight: '800', color: '#0B7A75' }}>Pick / Highlight: </Text>
+                      {stop.recommendedOrderOrHighlight}
+                    </Text>
+                  ) : null}
+                  {stop?.insiderTip ? (
+                    <Text style={{ fontSize: 12, color: mutedColor }}>
+                      <Text style={{ fontWeight: '800', color: textColor }}>Insider Tip: </Text>
+                      {stop.insiderTip}
+                    </Text>
+                  ) : null}
+                  {stop?.rainyFallback?.name ? (
+                    <View
+                      testID="stop-rainy-fallback-box"
+                      style={{
+                        marginTop: 4,
+                        padding: 10,
+                        borderRadius: 10,
+                        backgroundColor: isDark ? 'rgba(14,165,233,0.16)' : '#F0F9FF',
+                        borderWidth: 1,
+                        borderColor: isDark ? '#0369A1' : '#BAE6FD',
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#7DD3FC' : '#0369A1' }}>
+                        Rainy-Day Indoor Backup: {stop.rainyFallback.name}
+                      </Text>
+                      {stop.rainyFallback.reason ? (
+                        <Text style={{ fontSize: 11.5, color: isDark ? '#BAE6FD' : '#0C4A6E', marginTop: 2 }}>
+                          {stop.rainyFallback.reason}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+
               {/* Compact Editorial Action Bar */}
               <View style={styles.actionBar}>
                 {typeof onDirections === 'function' ? (
