@@ -113,15 +113,17 @@ describe('Itinerary Connected Route Map on Map & Places Tab (TDD RED Phase)', ()
   });
 
   test('RED-ROUTEMAP-01: Displays connected itinerary route map when Map & Places tab is active', () => {
-    const { getByTestId, getByText } = render(<PlanScreen />);
+    const { getByTestId } = render(<PlanScreen />);
 
     // Switch to Map & Places sub-tab
     const mapSubtab = getByTestId('plan-subtab-map');
     fireEvent.press(mapSubtab);
 
-    // Itinerary connected route container must be visible
+    // Full-screen interactive Mapbox route container must be visible
     expect(getByTestId('itinerary-route-map-container')).toBeTruthy();
-    expect(getByText(/Connected Itinerary Route/i)).toBeTruthy();
+    expect(getByTestId('itinerary-route-mapbox-canvas')).toBeTruthy();
+    expect(getByTestId('interactive-mapbox-webview')).toBeTruthy();
+    expect(getByTestId('map-next-stop-pill')).toBeTruthy();
   });
 
   test('RED-ROUTEMAP-02: Renders connected stops sequence with route transit links and distances on Itinerary tab', () => {
@@ -140,18 +142,18 @@ describe('Itinerary Connected Route Map on Map & Places Tab (TDD RED Phase)', ()
   });
 
   test('RED-ROUTEMAP-03: Allows filtering connected route by day using day filter pills on Map tab', () => {
-    const { getByTestId } = render(<PlanScreen />);
+    const { getByTestId, getByText } = render(<PlanScreen />);
 
     // Switch to Map & Places sub-tab
     fireEvent.press(getByTestId('plan-subtab-map'));
 
-    // Verify day filter pills exist on Map tab
-    const allDaysPill = getByTestId('route-day-pill-all');
-    expect(allDaysPill).toBeTruthy();
+    // Verify per-day filter pills exist on Map tab (Day 1, Day 2)
+    const day1Pill = getByTestId('route-day-pill-1');
+    expect(day1Pill).toBeTruthy();
 
     const day2Pill = getByTestId('route-day-pill-2');
     expect(day2Pill).toBeTruthy();
     fireEvent.press(day2Pill);
-    expect(day2Pill).toBeTruthy();
+    expect(getByText(/Ba Na Hills & Golden Bridge/i)).toBeTruthy();
   });
 });

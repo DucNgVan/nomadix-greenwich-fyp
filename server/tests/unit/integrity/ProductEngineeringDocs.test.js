@@ -197,4 +197,40 @@ describe('TD-124: 4-Phase Product & Engineering Documentation Suite + Updated Ro
       expect(stats.size).toBeGreaterThan(5000);
     }
   });
+
+  test('RED-TD171-DOC-01: Root README.md reflects release TD-171 (AI Perfectionist Planner + Plans/Locate Explore) and embeds real Mobile PNG screenshots', () => {
+    const readmePath = path.join(rootDir, 'README.md');
+    expect(fs.existsSync(readmePath)).toBe(true);
+    const readme = fs.readFileSync(readmePath, 'utf8');
+
+    expect(readme).toMatch(/TD-171/i);
+    expect(readme).toMatch(/Plans\s*\|\s*Locate|Plans.*Locate/i);
+    expect(readme).toMatch(/Survival Kit/i);
+
+    const mobileImgs = [...readme.matchAll(/docs\/screenshots\/(mobile-[a-zA-Z0-9._-]+\.png)/g)].map(
+      (m) => m[1]
+    );
+    expect(mobileImgs.length).toBeGreaterThanOrEqual(2);
+
+    for (const fileName of mobileImgs) {
+      const imgPath = path.join(rootDir, 'docs', 'screenshots', fileName);
+      expect({ file: fileName, exists: fs.existsSync(imgPath) }).toEqual({
+        file: fileName,
+        exists: true,
+      });
+      expect(fs.statSync(imgPath).size).toBeGreaterThan(5000);
+    }
+  });
+
+  test('RED-TD171-CI-01: .github/workflows/ci.yml enforces backend-test, client-test, and web-test quality gates on Node 22+', () => {
+    const ciPath = path.join(rootDir, '.github', 'workflows', 'ci.yml');
+    expect(fs.existsSync(ciPath)).toBe(true);
+    const ciYaml = fs.readFileSync(ciPath, 'utf8');
+
+    expect(ciYaml).toMatch(/backend-test:/);
+    expect(ciYaml).toMatch(/client-test:/);
+    expect(ciYaml).toMatch(/web-test:/);
+    expect(ciYaml).toMatch(/vitest run/);
+    expect(ciYaml).toMatch(/node-version:\s*['"]?22['"]?/);
+  });
 });

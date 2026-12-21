@@ -5,8 +5,17 @@ describe('TD-96 TDD RED: POST /api/v1/places/multi-agent-plan API Endpoint', () 
   const originalGeminiKey = process.env.GEMINI_API_KEY;
 
   beforeEach(() => {
-    // Isolate integration test from real network calls by forcing algorithmic fallback path
+    // Isolate integration test from real network calls by forcing deterministic algorithmic + mock fetch path
     delete process.env.GEMINI_API_KEY;
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   afterAll(() => {

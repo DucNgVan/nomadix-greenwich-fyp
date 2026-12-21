@@ -12,11 +12,21 @@ import { useNotificationStore } from '../../src/stores/notification.store';
 import apiClient from '../../src/api/client';
 
 jest.mock('../../src/api/client', () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(),
+    post: jest.fn(),
+    patch: jest.fn(),
+    put: jest.fn(),
+    delete: jest.fn(),
+    defaults: { baseURL: 'http://localhost:5001/api/v1' },
+  },
   get: jest.fn(),
   post: jest.fn(),
   patch: jest.fn(),
   put: jest.fn(),
   delete: jest.fn(),
+  getAuthToken: jest.fn(() => 'mock-jwt-token'),
   defaults: { baseURL: 'http://localhost:5001/api/v1' },
 }));
 

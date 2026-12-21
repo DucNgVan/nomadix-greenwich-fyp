@@ -372,7 +372,15 @@ export default function ExplorePage() {
                   >
                     {spot.image && (
                       <div className="relative h-44 bg-slate-200 dark:bg-[#121316]">
-                        <img src={spot.image} alt={spot.name} className="w-full h-full object-cover" />
+                        <img
+                          src={spot.image}
+                          alt={spot.name}
+                          onError={(e) => {
+                            const fallback = 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80';
+                            if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                          }}
+                          className="w-full h-full object-cover"
+                        />
                         <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-extrabold">
                           {spot.source === 'USER_CONTRIBUTED' ? 'Community Photo' : 'Locate'}
                         </span>

@@ -56,6 +56,10 @@ class WeatherProvider {
       ],
     };
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    if (typeof timer.unref === 'function') timer.unref();
+
     try {
       const url = `${this.baseUrl}?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
       const response = await fetch(url, {
@@ -64,6 +68,7 @@ class WeatherProvider {
           Accept: 'application/json',
           'User-Agent': 'Nomadix-Travel-App/1.0',
         },
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -114,6 +119,8 @@ class WeatherProvider {
       };
     } catch (err) {
       return fallback;
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

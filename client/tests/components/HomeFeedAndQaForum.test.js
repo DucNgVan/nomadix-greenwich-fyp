@@ -67,13 +67,13 @@ describe('TD-85 / TD-105: Zero ImageBackground, Zero Sample Data, 100% English U
 
     expect(getByTestId('home-blueprint-library')).toBeTruthy();
     expect(queryByTestId('blueprint-library-header')).toBeNull();
-    expect(getByTestId('blueprint-tab-explore')).toBeTruthy();
-    expect(getByTestId('blueprint-tab-saved')).toBeTruthy();
+    expect(getByTestId('blueprint-tab-plans')).toBeTruthy();
+    expect(getByTestId('blueprint-tab-locate')).toBeTruthy();
     expect(getByTestId('home-bell-btn')).toBeTruthy();
     expect(getByTestId('blueprint-empty-state')).toBeTruthy();
 
-    fireEvent.press(getByTestId('blueprint-tab-saved'));
-    expect(getByTestId('blueprint-empty-state')).toBeTruthy();
+    fireEvent.press(getByTestId('blueprint-tab-locate'));
+    expect(getByTestId('locate-search-input')).toBeTruthy();
   });
 
   test('RED-HOME-UI-LUXURY-01: Horizontal segmented blueprint tabs, real Lucide vector icons, and zero Vietnamese UI text across core screens', () => {

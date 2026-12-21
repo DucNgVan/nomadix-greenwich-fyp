@@ -50,7 +50,7 @@ describe('TD-113 Frontend RED: Concise Privacy Auto-Close, Pill Explore Bar, Act
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test('RED-TD113-FE-02: Explore | Saved segmented bar in HomeScreen uses full rounded pill borderRadius (99)', () => {
+  test('RED-TD113-FE-02: Plans | Locate segmented bar in HomeScreen uses full rounded pill borderRadius (99)', () => {
     useBlueprintStore.setState({
       blueprints: [],
       savedBlueprintIds: [],
@@ -63,7 +63,7 @@ describe('TD-113 Frontend RED: Concise Privacy Auto-Close, Pill Explore Bar, Act
     );
 
     const barStyle = StyleSheet.flatten(getByTestId('blueprint-tabs-bar').props.style);
-    const tabStyle = StyleSheet.flatten(getByTestId('blueprint-tab-explore').props.style);
+    const tabStyle = StyleSheet.flatten(getByTestId('blueprint-tab-plans').props.style);
     expect(barStyle.borderRadius).toBeGreaterThanOrEqual(99);
     expect(tabStyle.borderRadius).toBeGreaterThanOrEqual(99);
   });

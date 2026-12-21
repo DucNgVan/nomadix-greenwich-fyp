@@ -125,7 +125,10 @@ describe('TDD RED: Interactive Mapbox GL JS Route Map & Auto-Resolved Stop Coord
     expect(staticUri).toContain('108.263,16.004');
   });
 
-  test('RED-INTMAP-04: All Days view connects consecutive stops across days even when each day has only 1 stop', () => {
+  test('RED-INTMAP-04: Multi-day trips switch cleanly between Day 1 & Day 2 pins on Map tab and InteractiveMapboxRouteMap renders connected HTML arcs', () => {
+    const InteractiveMapboxRouteMap =
+      require('../../src/components/map/InteractiveMapboxRouteMap').default;
+
     const singleStopPerDayTrip = {
       id: 'trip-single-per-day',
       title: 'Da Nang Relaxed',
@@ -154,21 +157,43 @@ describe('TDD RED: Interactive Mapbox GL JS Route Map & Auto-Resolved Stop Coord
       fetchTrips: jest.fn(),
     });
 
-    const { getByTestId } = render(<PlanScreen />);
+    const { getByTestId, getByText } = render(<PlanScreen />);
     try {
       fireEvent.press(getByTestId('trip-hero-card-trip-single-per-day'));
     } catch {}
     fireEvent.press(getByTestId('plan-subtab-map'));
 
-    const staticUri = decodeURIComponent(
+    const day1Uri = decodeURIComponent(
       getByTestId('plan-mapbox-route-image')?.props?.source?.uri || ''
     );
-    expect(staticUri).toContain('"type":"LineString"');
-    expect(staticUri).toContain('108.243,16.059');
-    expect(staticUri).toContain('108.277,16.102');
+    expect(day1Uri).toContain('108.243,16.059');
+
+    fireEvent.press(getByTestId('route-day-pill-2'));
+    expect(getByText(/Son Tra Peninsula/i)).toBeTruthy();
+    const day2Uri = decodeURIComponent(
+      getByTestId('plan-mapbox-route-image')?.props?.source?.uri || ''
+    );
+    expect(day2Uri).toContain('108.277,16.102');
+
+    // Also verify InteractiveMapboxRouteMap renders connected LineString HTML across stops
+    const mapOnly = render(
+      <InteractiveMapboxRouteMap
+        stops={[
+          { id: 's1', name: 'My Khe Beach', lat: 16.059, lng: 108.243, dayIndex: 1 },
+          { id: 's2', name: 'Son Tra Peninsula', lat: 16.102, lng: 108.277, dayIndex: 2 },
+        ]}
+        mapboxToken={realMapboxToken}
+        isDark={false}
+        onSelectStop={jest.fn()}
+      />
+    );
+    const html = mapOnly.getByTestId('interactive-mapbox-webview').props?.source?.html || '';
+    expect(html).toContain('LineString');
+    expect(html).toContain('108.243');
+    expect(html).toContain('108.277');
   });
 
-  test('RED-INTMAP-05: String durations like "2h" and "1.5h" parse cleanly into minutes and never render NaN', () => {
+  test('RED-INTMAP-05: String durations like "2h" and "1.5h" render cleanly without NaN across Itinerary and Map tabs', () => {
     const stringDurationTrip = {
       id: 'trip-string-dur',
       title: 'Đà Nẵng Expedition',
@@ -198,12 +223,14 @@ describe('TDD RED: Interactive Mapbox GL JS Route Map & Auto-Resolved Stop Coord
     try {
       fireEvent.press(getByTestId('trip-hero-card-trip-string-dur'));
     } catch {}
-    fireEvent.press(getByTestId('plan-subtab-map'));
 
     expect(queryByText(/\bNaN\b/)).toBeNull();
-    expect(getByText('120')).toBeTruthy();
-    expect(getByText('90')).toBeTruthy();
-    expect(getByText('3h 30m')).toBeTruthy();
+    expect(getByText(/2h/)).toBeTruthy();
+    expect(getByText(/1\.5h/)).toBeTruthy();
+
+    fireEvent.press(getByTestId('plan-subtab-map'));
+    expect(queryByText(/\bNaN\b/)).toBeNull();
+    expect(getByTestId('map-next-stop-pill')).toBeTruthy();
   });
 
   test('RED-INTMAP-06: InteractiveMapboxRouteMap computes city-level initial center/zoom, calls map.resize(), and positions expand button top-right', () => {

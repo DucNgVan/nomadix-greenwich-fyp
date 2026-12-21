@@ -36,8 +36,8 @@ describe('TD-99 TDD RED: Full-Screen Multi-Agent Loading Overlay & Rich Timing/T
     expect(shown.getByTestId('multi-agent-loading-overlay')).toBeTruthy();
     expect(shown.getByText(/Da Nang/i)).toBeTruthy();
     expect(shown.getByText(/Discovery & Ranking Agent/i)).toBeTruthy();
-    expect(shown.getByText(/Geo-Route Optimizer/i)).toBeTruthy();
-    expect(shown.getByText(/Critic Verifier/i)).toBeTruthy();
+    expect(shown.getByText(/Geo-Route & Transit Optimizer/i)).toBeTruthy();
+    expect(shown.getByText(/15-Rule Critic & Enricher/i)).toBeTruthy();
   });
 
   test('RED-FE-MA-LOAD-02: PlanScreen displays MultiAgentLoadingOverlay while generating and persists startTime, endTime, durationMinutes, bestTimeToVisit & real transitToNext', async () => {

@@ -2,6 +2,22 @@ const request = require('supertest');
 const app = require('../../src/app');
 
 describe('Integration Test: Currency Endpoints (GET /api/v1/currency)', () => {
+  beforeEach(() => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        base: 'USD',
+        date: '2026-12-21',
+        rates: { USD: 1, EUR: 0.905, GBP: 0.76, VND: 25750 },
+        last_update_unix: 1797840000,
+      }),
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   test('RED-CURR-05: GET /api/v1/currency/latest should return 200 with rates map', async () => {
     const res = await request(app)
       .get('/api/v1/currency/latest?base=USD')

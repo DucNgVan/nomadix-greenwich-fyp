@@ -87,8 +87,8 @@ describe('TD-90 / TD-105: Privacy-First 5-Tab Navigation (Flights, Hotels, Explo
 
     const { getByTestId, getByText } = render(<HomeScreen onNavigateTab={onNavigateTab} />);
 
-    expect(getByTestId('blueprint-tab-explore')).toBeTruthy();
-    expect(getByTestId('blueprint-tab-saved')).toBeTruthy();
+    expect(getByTestId('blueprint-tab-plans')).toBeTruthy();
+    expect(getByTestId('blueprint-tab-locate')).toBeTruthy();
     expect(getByText('Da Nang 3D2N Coastal Loop')).toBeTruthy();
 
     fireEvent.press(getByTestId('blueprint-fork-remix-btn-bp-coastal-01'));

@@ -16,6 +16,15 @@ describe('TDD RED: Explore Locate Photo Resolution (UGC -> Locate) & Favorite Pl
     if (typeof favoritePlacesRepository?.clearMemory === 'function') {
       favoritePlacesRepository.clearMemory();
     }
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   test('RED-LOC-BE-01: GET /api/v1/places/resolve prioritizes traveler-contributed verifiedPhotos when present, and falls back to Locate photos when uncontributed', async () => {

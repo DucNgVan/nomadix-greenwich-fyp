@@ -19,21 +19,22 @@ const DEFAULT_RATES_USD = {
 
 class CurrencyRateApiProvider {
   constructor(options = {}) {
-    this.fetchClient = options.fetchClient || globalThis.fetch;
+    this.fetchClient = options.fetchClient || null;
     this.baseUrl = options.baseUrl || 'https://currencyrateapi.com/api/latest';
   }
 
   async getLatestRates(base = 'USD') {
     const cleanBase = (base || 'USD').trim().toUpperCase();
+    const activeFetch = this.fetchClient || globalThis.fetch;
 
     try {
-      if (!this.fetchClient) {
+      if (!activeFetch) {
         throw new Error('No fetch client available in current environment');
       }
 
       const url = `${this.baseUrl}?base=${cleanBase}`;
       const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined;
-      const response = await this.fetchClient(url, {
+      const response = await activeFetch(url, {
         method: 'GET',
         headers: {
           Accept: 'application/json',

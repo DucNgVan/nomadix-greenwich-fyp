@@ -1,8 +1,8 @@
 # NOMADIX — Privacy-First Collaborative Travel Planning, Booking & Post-Booking Platform
 
-**Release `TD-165` · University of Greenwich — BSc (Hons) Computing Final Year Project**
+**Release `TD-171` · University of Greenwich — BSc (Hons) Computing Final Year Project**
 
-Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web App · Omnichannel Back-Office**) uniting Privacy-First collaborative itinerary planning, multi-agent AI trip generation, real-time Duffel NDC flight & Nuitée hotel commerce, VNPay 2.1.0 + Tokenized Card payments, automated Post-Booking refunds/date-changes, and omnichannel Customer Operations.
+Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web App · Omnichannel Back-Office**) uniting Privacy-First collaborative itinerary planning, a **Multi-Pass Perfectionist AI Travel Concierge**, Explore **`Plans | Locate`** landmark discovery, real-time **Duffel NDC** flight & **Nuitée** hotel commerce, **VNPay 2.1.0 + Tokenized Card** payments, automated **Post-Booking** refunds/date-changes, and omnichannel Customer Operations.
 
 | Surface | Technology & Host | Live Endpoint / Access |
 | :--- | :--- | :--- |
@@ -10,25 +10,44 @@ Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web Ap
 | **Backend REST & WebSocket API** | Node.js · Express 4 · Socket.IO (Render Docker) | `https://nomadix-api-yz9y.onrender.com` |
 | **Admin Back-Office Console** | Omnichannel Ops · Financial Ledger · Trust & Safety | `https://nomadix-api-yz9y.onrender.com/admin` |
 | **Duffel Signed Webhook Receiver** | HMAC-SHA256 Verified (`order.airline_initiated_change`) | `https://nomadix-api-yz9y.onrender.com/api/v1/webhooks/duffel` |
-| **Mobile Application** | Expo SDK 58 · React Native 0.88 · Zustand | iOS / Android via Expo Go (`./client`) |
+| **Mobile Application** | Expo SDK 58 · React Native 0.88.2 · Zustand | iOS / Android via Expo Go (`./client`) |
 
 > **Engineering & Academic Dossier:** See the full 4-Phase Software Product Engineering documentation in [`docs/product-engineering/README.md`](./docs/product-engineering/README.md).
 
 ---
 
+## Release Evolution (`TD-165` → `TD-171`)
+
+| Release | Key Engineering Deliverables |
+| :--- | :--- |
+| **`TD-165` – `TD-166`** | Duffel Post-Booking Flow A/B/C, transparent 4-line fare breakdown, `/admin` Ops & Financial Ledger, Greenwich README & showcase captures |
+| **`TD-167` – `TD-168`** | Mobile password visibility toggles (`Auth` & `Account Settings`), vertical stacked `My Tickets` UI, unified real-time `Check-ins` aggregation across GPS + completed stops + memories |
+| **`TD-169`** | Explore **`Plans \| Locate`** discovery tabs, Location Detail Card (`Community Photo` priority → `Locate` fallback), PostgreSQL `user_favorite_places` synced across Explore, Profile & Plan Wizard |
+| **`TD-170` – `TD-171`** | **Perfectionist AI Planner** (`maxOutputTokens: 16k–24k`, `thinkingBudget: 6k–8k`, `45km` geo-fencing, 15-rule hard-constraint Critic up to 4 auto-repair passes, Concierge `Survival Kit` + rainy-day indoor backups, async polling jobs) + **100% Green GitHub Actions CI (`Server` + `Mobile` + `Web`)** |
+
+---
+
 ## Screenshots Showcase
 
-Real rendered views captured from the Nomadix Web client and Admin Back-Office console (`docs/screenshots/*.png`):
+Real rendered views captured from the booted **iOS Simulator (`iPhone 18 Pro Max`)**, **Nomadix Web Client (`/web`)**, and **Admin Back-Office Console (`/admin`)** (`docs/screenshots/*.png`):
+
+### Mobile Application (`./client` — Expo SDK 58 / React Native 0.88.2)
+
+| Onboarding Showcase | Traveler Profile & Real Check-ins |
+| :---: | :---: |
+| ![Nomadix Mobile Onboarding](docs/screenshots/mobile-onboarding.png) | ![Nomadix Mobile Profile](docs/screenshots/mobile-profile.png) |
 
 ### Customer Web Experience (`/web`)
 
-| Welcome & Authentication | Privacy-First Explore Feed |
+| Welcome & Authentication | Explore · Plans Feed (`Plans \| Locate`) |
 | :---: | :---: |
-| ![Nomadix Web Login](docs/screenshots/web-login.png) | ![Nomadix Web Explore](docs/screenshots/web-explore.png) |
+| ![Nomadix Web Login](docs/screenshots/web-login.png) | ![Nomadix Web Explore Plans](docs/screenshots/web-explore.png) |
+| **Explore · Locate Landmarks & Favorites** | **Perfectionist AI Plan & Concierge Survival Kit** |
+| ![Nomadix Web Locate](docs/screenshots/web-locate.png) | ![Nomadix Web Plan Detail](docs/screenshots/web-plan-detail.png) |
 | **Global Flights Discovery (Duffel NDC)** | **Global Hotels Discovery (Nuitée & Curated)** |
 | ![Nomadix Web Flights](docs/screenshots/web-flights.png) | ![Nomadix Web Hotels](docs/screenshots/web-hotels.png) |
-| **Collaborative Route Planner & Map** | **Duffel Post-Booking Date Change & Cost Breakdown** |
-| ![Nomadix Web Plan Detail](docs/screenshots/web-plan-detail.png) | ![Nomadix Post-Booking Change](docs/screenshots/web-postbooking-change.png) |
+| **Duffel Post-Booking Date Change & Cost Breakdown** | |
+| ![Nomadix Post-Booking Change](docs/screenshots/web-postbooking-change.png) | |
 
 ### Nomadix Back-Office & Customer Operations (`/admin`)
 
@@ -40,10 +59,11 @@ Real rendered views captured from the Nomadix Web client and Admin Back-Office c
 
 ## Core Architecture & Engineering Highlights
 
-### 1. Privacy-First Collaborative Planning & 5-Agent Open-World AI Planner
-- **Worldwide Destination Coverage:** Open-World Trip Wizard generates structured day-by-day itineraries for any city globally (not restricted to a fixed city list), combining curated attractions, OpenTripMap/Nominatim geocoding, and deterministic route ordering.
-- **5-Agent Pipeline:** Dedicated coordinator, geo-mapper, scheduler, budget/hotel recommender, and validator agents produce time-slotted itineraries rendered on interactive Mapbox / vector route maps with distance & drive/walk estimates.
-- **Zero-Default-Leakage Privacy (`PUBLIC_BLUEPRINT_WITH_PHOTOS`):** Private trips, personal notes, and expense ledgers never leak when publishing reusable community blueprints; collaborators operate under strict RBAC (`OWNER`, `EDITOR`, `VIEWER`) synced live via **Socket.IO**.
+### 1. Multi-Pass Perfectionist AI Planner & `Plans | Locate` Explore
+- **5-Agent Perfectionist Engine & Concierge Enrichment:** Expands research up to `36` diverse geo-fenced stops (`<= 45km` from geocoded city center), applies high-token Gemini 2.5 reasoning (`16k–24k` output tokens + `thinkingBudget`), audits schedules against a **15-Rule Critic** (dietary rules, `openingHours` windows, 100% `mustInclude` preservation, backtracking prevention) across up to **4 auto-repair passes**, estimates per-leg local ride fares, and appends a destination **`Survival Kit`** (`Transit`, `Cash & SIM`, scam alerts, rainy-day indoor fallbacks & smart packing list).
+- **Non-Blocking Async Planner Queue:** `POST /api/v1/places/multi-agent-plan/jobs` returns `202` immediately while Web & Mobile poll `GET .../jobs/:jobId` with live stage telemetry—eliminating reverse-proxy timeouts during deep planning passes.
+- **Explore `Plans | Locate` & Favorite Places (`user_favorite_places`):** Separates community travel blueprints (`Plans`) from global landmark discovery (`Locate`); clicking any blueprint photo or landmark opens `LocationDetailModal` (`Community Photo` priority → Wikipedia/`Locate` fallback), syncing saved plans & favorite stops directly into Profile and Step 1/Step 4 of the Trip Wizard.
+- **Zero-Default-Leakage Privacy (`PUBLIC_BLUEPRINT_WITH_PHOTOS`):** Private trips, personal notes, and expense ledgers never leak when publishing reusable community blueprints; collaborators operate under strict RBAC (`OWNER`, `EDITOR`, `VIEWER`) synced live via **Socket.IO**, feeding interactive Mapbox GL route maps.
 
 ### 2. Global Flight & Hotel Commerce (Duffel NDC + Nuitée)
 - **Live NDC Flight Search & Order Issuance:** Searches real carrier offers (`SGN -> HAN`, international corridors, 186+ curated airports + live Duffel Places API), issues real Duffel Air Orders (`off_...` → `ord_...` PNR), and records full `providerPrice`, `fxRateApplied`, `conditionsSnapshot`, `sliceIds`, and `passengerIds`.
@@ -52,9 +72,9 @@ Real rendered views captured from the Nomadix Web client and Admin Back-Office c
 
 ### 3. Production Duffel Post-Booking Engine (Flow A / B / C)
 - **Strict State Machine (`BOOKED` → `CANCEL_QUOTED` / `CHANGE_REQUESTED` / `AIRLINE_CHANGE_PENDING` → `PROCESSING_CONFIRM` → `CHANGED` / `CANCELLED_REFUND_PENDING` → `REFUNDED` / `VOUCHER_ISSUED` / `MANUAL_REVIEW`).**
-- **Flow A — Two-Step Cancel & Refund (`Quote → Confirm`):** Computes live Duffel cancellation quotes (`refund_amount`, `refund_to`, countdown `expires_at`), tracks Nomadix Merchant Balance settlement vs. VNPay/Card refund disbursement, and detects duplicate clicks via idempotency keys.
-- **Flow B — Three-Step Payment-First Flight Date Change (`Request → Select Offer → Pay & Confirm`):** Requests live slice change offers from Duffel and displays a transparent 4-line cost breakdown (**Fare Difference** + **Airline Penalty** + **Nomadix Service Fee** + **New Ticket Total**), collects incremental payment before calling Duffel `order_changes/confirm`, voids payment if an offer expires mid-checkout, and warns travelers to re-verify ancillaries (baggage, seats, meals).
-- **Flow C — Signed Airline-Initiated Change Webhooks:** Verifies `X-Duffel-Signature` (`HMAC-SHA256`), deduplicates `webhook_event_id`, automatically locks voluntary paid cancellation, and surfaces priority options (**Accept Schedule**, **Request Alternative**, or **Involuntary Refund**).
+- **Flow A — Two-Step Cancel & Refund (`Quote → Confirm`):** Computes live Duffel cancellation quotes (`refund_amount`, `refund_to`, countdown `expires_at`), tracks Nomadix Merchant Balance settlement vs. VNPay/Card refund disbursement, and prevents duplicate clicks via idempotency keys.
+- **Flow B — Three-Step Payment-First Flight Date Change (`Request → Select Offer → Pay & Confirm`):** Displays a transparent 4-line cost breakdown (**Fare Difference** + **Airline Penalty** + **Nomadix Service Fee** + **New Ticket Total**), collects incremental payment before calling Duffel `order_changes/confirm`, voids payment if an offer expires mid-checkout, and warns travelers to re-verify ancillaries.
+- **Flow C — Signed Airline-Initiated Change Webhooks:** Verifies `X-Duffel-Signature` (`HMAC-SHA256`), deduplicates `webhook_event_id`, locks voluntary paid cancellation, and surfaces priority options (**Accept Schedule**, **Request Alternative**, or **Involuntary Refund**).
 
 ### 4. Omnichannel Support, Financial Ledger & Trust/Safety Back-Office (`/admin`)
 - **AI Support & Omnichannel Escalation:** Traveler help center routes FAQs, Support Tickets, Split-PNR (`1 passenger / 1 leg`) requests, and fallback `MANUAL_REVIEW` booking failures directly into the real-time Agent Support Inbox (`Socket.IO`).
@@ -113,7 +133,7 @@ Full Product & Systems Engineering documentation organized following IEEE/BCS un
 
 ## Tech Stack
 
-- **Backend API & Ops Console:** Node.js, Express 4.19+, Socket.IO, PostgreSQL 16 (`knex`), MongoDB (`mongoose`), Redis, Helmet, Express-Rate-Limit, Zod/Joi validation, Duffel API v2, Nuitée Hotels, VNPay 2.1.0 (`HMAC-SHA512`), Cloudflare R2 (`S3`).
+- **Backend API & Ops Console:** Node.js 22 LTS, Express 4.19+, Socket.IO, PostgreSQL 16 (`knex`), MongoDB (`mongoose`), Redis, Helmet, Express-Rate-Limit, Zod/Joi validation, Duffel API v2, Nuitée Hotels, VNPay 2.1.0 (`HMAC-SHA512`), Cloudflare R2 (`S3`).
 - **Web Application (`/web`):** React 19, Vite 6, TypeScript, Zustand, React Router, Mapbox GL / interactive vector maps, Tailwind CSS, Vitest + React Testing Library.
 - **Mobile Application (`/client`):** Expo SDK 58, React Native 0.88.2, React 19.3, Zustand, AsyncStorage, Jest + React Native Testing Library.
 
@@ -122,7 +142,7 @@ Full Product & Systems Engineering documentation organized following IEEE/BCS un
 ## Local Development & Verification
 
 ### 1. Environment Configuration
-Create `.env` files inside `server/`, `web/`, and `client/` from their respective examples (never commit `.env` secrets to Git). Key server variables include `DATABASE_URL`, `MONGODB_URI`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `DUFFEL_API_TOKEN`, `DUFFEL_WEBHOOK_SECRET`, `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `ADMIN_CONSOLE_PASSCODE`, and `MAPBOX_ACCESS_TOKEN`.
+Create `.env` files inside `server/`, `web/`, and `client/` from their respective examples (never commit `.env` secrets to Git). Key server variables include `DATABASE_URL`, `MONGODB_URI`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `GEMINI_API_KEY`, `DUFFEL_API_TOKEN`, `DUFFEL_WEBHOOK_SECRET`, `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `ADMIN_CONSOLE_PASSCODE`, and `MAPBOX_ACCESS_TOKEN`.
 
 ### 2. Run Backend, Web & Mobile Locally
 ```bash
@@ -136,23 +156,23 @@ cd web && npm install && npm run dev
 cd client && npm install && npx expo start
 ```
 
-### 3. Automated Test Suites
+### 3. Automated CI & Test Suites (GitHub Actions: `backend-test` · `client-test` · `web-test`)
 ```bash
-# Backend Jest Suite (API, Post-Booking State Machine, VNPay, Security, Doc Integrity)
-cd server && npx jest --forceExit
+# Backend Jest CI Suite (deterministic external mocks, Security, AI Planner, Post-Booking, VNPay, Ledger & Doc Integrity)
+cd server && npx jest --runInBand --no-coverage --forceExit --testPathIgnorePatterns="(live\.test\.js|database\.real\.connection\.test\.js)"
 
-# Web Vitest Suite & Production Build
-cd web && npx vitest run && npx tsc --noEmit && npm run build
+# Web Vitest Suite, TypeScript Check & Production Build
+cd web && npx tsc --noEmit && npx vitest run && npm run build
 
-# Mobile Targeted Post-Booking & Support Jest Suites
-cd client && npx jest tests/components/TicketSupportPostBooking.test.js tests/components/TicketSupportAndRefund.test.js
+# Mobile Full React Native Jest Suite
+cd client && npx jest --maxWorkers=2 --no-coverage --forceExit
 ```
 
-| Test Layer | Runner | Verified Baseline |
+| Test Layer | Runner | Verified `TD-171` Baseline |
 | :--- | :--- | :--- |
-| **Backend (`server/`)** | Jest (`npx jest --forceExit`) | **123/123 Suites (412/412 Tests PASS)** — Security, Duffel Post-Booking Flow A/B/C, VNPay Refund, Ledger & Doc Integrity |
-| **Web (`web/`)** | Vitest + `tsc` + Vite Build | **23/23 Test Files (85/85 Tests PASS)** · 0 TS Errors · `vite build` Clean |
-| **Mobile (`client/`)** | Jest (React Native preset) | **2/2 Targeted Post-Booking & Support Suites (8/8 Tests PASS)** (`TicketSupportPostBooking`, `TicketSupportAndRefund`) |
+| **Backend (`server/`)** | Jest (`npx jest --runInBand --forceExit`) | **123/123 CI Suites (415/415 Tests PASS)** *(127 total incl. 4 live DB/Duffel suites)* — Security, 15-Rule AI Planner, Post-Booking Flow A/B/C, VNPay Refund, Ledger & Doc Integrity |
+| **Web (`web/`)** | Vitest + `tsc` + Vite Build | **25/25 Test Files (89/89 Tests PASS)** · 0 TS Errors · `vite build` Clean |
+| **Mobile (`client/`)** | Jest (React Native preset) | **225/225 Suites (829/829 Tests PASS)** — 100% Green Full Suite (`Plans \| Locate`, AI Planner, Post-Booking, Profile & Check-ins) |
 
 ---
 

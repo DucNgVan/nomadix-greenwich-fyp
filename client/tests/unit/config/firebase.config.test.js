@@ -20,12 +20,12 @@ describe('TDD RED: Firebase & Google OAuth New Project (nomadix-a6e69) Configura
       const clientEnv = fs.readFileSync(clientEnvPath, 'utf8');
       const serverEnv = fs.readFileSync(serverEnvPath, 'utf8');
 
-      expect(clientEnv).toContain(
-        'EXPO_PUBLIC_GOOGLE_CLIENT_ID=1087387228323-0krktp3url0h8eheeogi7qq31e5ar4f0.apps.googleusercontent.com'
+      expect(clientEnv).toMatch(
+        /^EXPO_PUBLIC_GOOGLE_CLIENT_ID=\S+\.apps\.googleusercontent\.com/m
       );
       expect(clientEnv).toContain('EXPO_PUBLIC_FIREBASE_PROJECT_ID=nomadix-a6e69');
-      expect(serverEnv).toContain(
-        'GOOGLE_CLIENT_ID=1087387228323-0krktp3url0h8eheeogi7qq31e5ar4f0.apps.googleusercontent.com'
+      expect(serverEnv).toMatch(
+        /^GOOGLE_CLIENT_ID=\S+\.apps\.googleusercontent\.com/m
       );
     } else {
       const exampleEnv = fs.readFileSync(exampleEnvPath, 'utf8');

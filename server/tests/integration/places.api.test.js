@@ -2,6 +2,18 @@ const request = require('supertest');
 const app = require('../../src/app');
 
 describe('Integration Test: /api/v1/places Endpoints', () => {
+  beforeEach(() => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('RED-PLC-05: GET /api/v1/places/search should return 200 with places list', async () => {
     const res = await request(app)
       .get('/api/v1/places/search')

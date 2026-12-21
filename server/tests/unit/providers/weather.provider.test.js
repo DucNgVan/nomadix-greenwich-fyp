@@ -61,4 +61,38 @@ describe('Unit Test: WeatherProvider (Open-Meteo WMO Live Integration)', () => {
     expect(result.temp).toBeDefined();
     expect(result.forecast).toHaveLength(4);
   });
+
+  it('RED-TD171-WTH-TIMEOUT: should pass an AbortSignal timeout to fetch and return localized fallback immediately when aborted', async () => {
+    jest.useFakeTimers();
+    let capturedSignal = null;
+
+    globalThis.fetch = jest.fn((_url, options = {}) => {
+      capturedSignal = options.signal || null;
+      return new Promise((_resolve, reject) => {
+        if (options.signal) {
+          options.signal.addEventListener('abort', () => {
+            const err = new Error('The operation was aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }
+      });
+    });
+
+    const provider = new WeatherProvider();
+    const promise = provider.getForecast({
+      lat: 16.0544,
+      lng: 108.2022,
+      city: 'Da Nang',
+    });
+
+    // Abort signal must be wired and trigger well before Jest's 10s limit
+    expect(capturedSignal).toBeTruthy();
+    await jest.advanceTimersByTimeAsync(3000);
+
+    const result = await promise;
+    expect(result.city).toBe('Da Nang');
+    expect(result.forecast).toHaveLength(4);
+    jest.useRealTimers();
+  });
 });

@@ -6,6 +6,15 @@ describe('TD-170 TDD RED: Async Long-Running Multi-Agent Planner Jobs API', () =
 
   beforeEach(() => {
     delete process.env.GEMINI_API_KEY;
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   afterAll(() => {

@@ -89,8 +89,8 @@ describe('TD-105: Privacy-First Clean UI Overhaul (Zero Social Posts, Zero Outer
     // Pure Blueprint Library controls must exist (bulky dark hero banner removed in TD-108)
     expect(getByTestId('home-blueprint-library')).toBeTruthy();
     expect(queryByTestId('blueprint-library-header')).toBeNull();
-    expect(getByTestId('blueprint-tab-explore')).toBeTruthy();
-    expect(getByTestId('blueprint-tab-saved')).toBeTruthy();
+    expect(getByTestId('blueprint-tab-plans')).toBeTruthy();
+    expect(getByTestId('blueprint-tab-locate')).toBeTruthy();
     expect(getByTestId('blueprint-search-input')).toBeTruthy();
     expect(getByTestId('blueprint-card-bp-dn-clean-1')).toBeTruthy();
     expect(getByTestId('blueprint-fork-remix-btn-bp-dn-clean-1')).toBeTruthy();

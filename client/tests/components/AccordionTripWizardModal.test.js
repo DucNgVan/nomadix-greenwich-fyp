@@ -27,7 +27,7 @@ describe('AccordionTripWizardModal Component (TDD RED Phase - IMG_7823 to 7828)'
     expect(getByPlaceholderText(/Search for a destination/i)).toBeTruthy();
 
     // Saved & Trending destinations
-    expect(getByText(/Saved/i)).toBeTruthy();
+    expect(getAllByText(/Saved/i).length).toBeGreaterThanOrEqual(1);
     expect(getAllByText(/Việt Nam/i).length).toBeGreaterThanOrEqual(1);
     expect(getByText(/Trending/i)).toBeTruthy();
     expect(getByText(/Đà Nẵng/i)).toBeTruthy();
@@ -36,7 +36,7 @@ describe('AccordionTripWizardModal Component (TDD RED Phase - IMG_7823 to 7828)'
     // Collapsed pills
     expect(getByText(/When/i)).toBeTruthy();
     expect(getByText(/Add dates/i)).toBeTruthy();
-    expect(getByText(/Preferences/i)).toBeTruthy();
+    expect(getAllByText(/Preferences/i).length).toBeGreaterThanOrEqual(1);
     expect(getByText(/Add interests/i)).toBeTruthy();
   });
 
@@ -196,7 +196,7 @@ describe('AccordionTripWizardModal Component (TDD RED Phase - IMG_7823 to 7828)'
     fireEvent.press(getByTestId('when-next-btn'));
 
     // Preferences step should now be expanded
-    expect(getByText(/Preferences/i)).toBeTruthy();
+    expect(getByText(/Preferences & Budget/i)).toBeTruthy();
     expect(getByText(/What are your interests\?/i)).toBeTruthy();
 
     // Select interest chips

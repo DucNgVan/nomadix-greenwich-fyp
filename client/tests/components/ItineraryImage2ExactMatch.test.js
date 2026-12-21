@@ -157,7 +157,7 @@ describe('TDD RED Phase: PlanScreen Image 2 Exact Match Verification', () => {
     // Stop 1
     expect(getByTestId('itinerary-stop-1')).toBeTruthy();
     expect(getByText('Khai Tri Boutique Hotel')).toBeTruthy();
-    expect(getByText('Basecamp')).toBeTruthy();
+    expect(getByText(/Basecamp/)).toBeTruthy();
     expect(getByText(/09:00–09:30/i)).toBeTruthy();
 
     // Transit Walk
@@ -179,7 +179,7 @@ describe('TDD RED Phase: PlanScreen Image 2 Exact Match Verification', () => {
     // Stop 3
     expect(getByTestId('itinerary-stop-3')).toBeTruthy();
     expect(getByText('My Khe Beach')).toBeTruthy();
-    expect(getByText('Beaches & Relaxation')).toBeTruthy();
+    expect(getByText(/Beaches & Relaxation/)).toBeTruthy();
     expect(getByText(/14:00–17:30/i)).toBeTruthy();
     expect(getByTestId('itinerary-stop-checkbox-stop-3')).toBeTruthy();
   });
