@@ -482,14 +482,26 @@ export const useItineraryStore = create((set, get) => ({
 
   applyAiPlan: (tripId, aiPlanDays) => {
     set((state) => {
-      if (!state.currentTrip) return state;
+      const targetTrip =
+        state.currentTrip && String(state.currentTrip.id || state.currentTrip._id) === String(tripId)
+          ? state.currentTrip
+          : (state.trips || []).find((t) => String(t.id || t._id) === String(tripId)) ||
+            state.currentTrip;
+      if (!targetTrip) return state;
 
       let newDays = [];
-      if (aiPlanDays && typeof aiPlanDays === 'object') {
+      if (Array.isArray(aiPlanDays)) {
+        newDays = aiPlanDays.map((day, idx) => ({
+          ...day,
+          dayNumber: Number(day?.dayNumber || day?.dayIndex || idx + 1),
+          dayIndex: Number(day?.dayIndex || day?.dayNumber || idx + 1),
+          items: Array.isArray(day?.items) ? day.items : [],
+        }));
+      } else if (aiPlanDays && typeof aiPlanDays === 'object') {
         const keys = Object.keys(aiPlanDays);
         newDays = keys.map((key) => {
           const dayIndex = parseInt(key, 10);
-          const rawStops = aiPlanDays[key] || [];
+          const rawStops = Array.isArray(aiPlanDays[key]) ? aiPlanDays[key] : [];
           const items = rawStops.map((stop, sIdx) => ({
             id: stop.id || `stop-${dayIndex}-${sIdx + 1}`,
             name: stop.name,
@@ -503,23 +515,26 @@ export const useItineraryStore = create((set, get) => ({
           }));
           return {
             dayIndex,
-            date: state.currentTrip.startDate || '2026-10-15',
+            date: targetTrip.startDate || '2026-10-15',
             items,
           };
         });
       }
 
       const updatedTrip = {
-        ...state.currentTrip,
-        days: newDays.length > 0 ? newDays : state.currentTrip.days,
+        ...targetTrip,
+        days: newDays.length > 0 ? newDays : targetTrip.days,
       };
 
-      const updatedTrips = state.trips.map((t) =>
-        t.id === tripId ? updatedTrip : t
+      const updatedTrips = (state.trips || []).map((t) =>
+        String(t.id || t._id) === String(tripId) ? updatedTrip : t
       );
 
       return {
-        currentTrip: updatedTrip,
+        currentTrip:
+          state.currentTrip && String(state.currentTrip.id || state.currentTrip._id) === String(tripId)
+            ? updatedTrip
+            : state.currentTrip || updatedTrip,
         trips: updatedTrips,
       };
     });

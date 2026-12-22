@@ -260,6 +260,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
     const aiRes = await generateMultiAgentPlan({
       city: cleanCity,
+      country: cityCountry,
       daysCount,
       budgetPerPerson,
       travelMode,
@@ -277,7 +278,15 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     const endObj = new Date(startDate);
     endObj.setDate(endObj.getDate() + Math.max(0, daysCount - 1));
 
-    const fallbackStopsSource = selectedSpots.length > 0 ? selectedSpots : spots;
+    const seenKeys = new Set<string>();
+    const fallbackStopsSource: DiscoveredSpot[] = [];
+    for (const sp of [...selectedSpots, ...spots]) {
+      if (!sp) continue;
+      const key = String(sp.id || sp.name || '').toLowerCase().trim();
+      if (!key || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      fallbackStopsSource.push(sp);
+    }
     const rawDays: TripDay[] =
       aiRes?.days && aiRes.days.length > 0
         ? aiRes.days

@@ -69,6 +69,7 @@ const SelectedSpotInputSchema = z.preprocess(
 
 const PlannerInputBaseSchema = z.object({
   city: z.string().trim().min(1, 'Destination city is required').max(120),
+  country: z.string().trim().max(120).optional().default(''),
   daysCount: z.coerce.number().int().min(1, 'daysCount must be at least 1').max(14, 'daysCount cannot exceed 14'),
   budgetPerPerson: z.coerce.number().nonnegative().default(3000000),
   travelMode: z.enum(['solo', 'group']).default('solo'),

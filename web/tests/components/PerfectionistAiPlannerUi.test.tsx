@@ -152,4 +152,59 @@ describe('TD-170 TDD RED: Web Perfectionist AI Planner (Preferences Input, Packi
     expect(screen.getByText(/ICOCA card/i)).toBeInTheDocument();
     expect(screen.getByText(/Kyoto National Museum/i)).toBeInTheDocument();
   });
+
+  it('RED-TD172-WEB-01: TripWizardModal fallback expands 4 selected spots with additional city catalog spots for a 3-day trip instead of stopping at 4', async () => {
+    const mockCreateTrip = vi.fn().mockResolvedValue({
+      id: 'trip-web-hn-1',
+      title: 'Hanoi 3-Day Test',
+      days: [],
+    });
+
+    const hnCatalog = Array.from({ length: 10 }, (_, idx) => ({
+      id: `hn-spot-${idx + 1}`,
+      name: `Hanoi Stop ${idx + 1}`,
+      category: idx % 2 === 0 ? 'Sights' : 'Food',
+      lat: 21.028 + idx * 0.002,
+      lng: 105.85 + idx * 0.002,
+    }));
+
+    useItineraryStore.setState({
+      trips: [],
+      createTrip: mockCreateTrip,
+    });
+
+    usePlacesStore.setState({
+      cities: [
+        { id: 'city-hanoi-vn', name: 'Hanoi', country: 'Vietnam', countryCode: 'VN', flag: '🇻🇳', lat: 21.0285, lng: 105.8542 },
+      ],
+      spots: hnCatalog,
+      favoritePlaces: [],
+      searchGlobalCities: vi.fn().mockResolvedValue([
+        { id: 'city-hanoi-vn', name: 'Hanoi', country: 'Vietnam', countryCode: 'VN', flag: '🇻🇳', lat: 21.0285, lng: 105.8542 },
+      ]),
+      searchCitySpots: vi.fn().mockResolvedValue(hnCatalog),
+      fetchFavoritePlaces: vi.fn().mockResolvedValue([]),
+      generateMultiAgentPlan: vi.fn().mockResolvedValue(null),
+    });
+
+    render(<TripWizardModal visible={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /4\. Spots/i }));
+    for (let i = 1; i <= 4; i += 1) {
+      fireEvent.click(screen.getByText(`Hanoi Stop ${i}`));
+    }
+    fireEvent.click(screen.getByRole('button', { name: /5\. Launch/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate with 5-Agent AI/i }));
+
+    await vi.waitFor(() => {
+      expect(mockCreateTrip).toHaveBeenCalledTimes(1);
+    });
+
+    const createdPayload = mockCreateTrip.mock.calls[0][0];
+    const totalStops = (createdPayload.days || []).reduce(
+      (sum: number, d: { items?: unknown[] }) => sum + (d.items?.length || 0),
+      0
+    );
+    expect(totalStops).toBeGreaterThanOrEqual(8);
+  });
 });

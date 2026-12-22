@@ -216,6 +216,7 @@ export const usePlacesStore = create((set, get) => ({
 
   generateMultiAgentPlan: async ({
     city = 'Da Nang',
+    country = '',
     daysCount = 2,
     budgetPerPerson = 3000000,
     travelMode = 'solo',
@@ -242,6 +243,7 @@ export const usePlacesStore = create((set, get) => ({
     });
     const bodyPayload = {
       city,
+      ...(country ? { country } : {}),
       daysCount,
       budgetPerPerson,
       travelMode,

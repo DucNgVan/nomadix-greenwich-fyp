@@ -102,6 +102,7 @@ interface PlacesState {
   }) => Promise<ResolvedLocationData>;
   generateMultiAgentPlan: (payload: {
     city: string;
+    country?: string;
     daysCount: number;
     days?: number;
     budgetPerPerson?: number;
@@ -321,6 +322,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
     try {
       const canonicalPayload = {
         city: payload.city,
+        ...(payload.country ? { country: payload.country } : {}),
         daysCount: Number(payload.daysCount ?? payload.days ?? 3),
         budgetPerPerson: Number(payload.budgetPerPerson ?? 3000000),
         travelMode: payload.travelMode || ((payload.travelersCount || 1) > 1 ? 'group' : 'solo'),

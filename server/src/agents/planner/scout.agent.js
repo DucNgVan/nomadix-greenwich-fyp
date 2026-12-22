@@ -140,7 +140,14 @@ function normalizeCandidate(p, idx, fallbackCity, mustInclude = false, cityCente
 
 async function runScoutAgent(state, { placesService = null, discoveryFn = null } = {}) {
   const service = placesService || new PlacesService();
-  const { city, daysCount = 2, selectedSpots = [], cityCoords = null, preferencesNote = '' } = state.input;
+  const {
+    city,
+    country = '',
+    daysCount = 2,
+    selectedSpots = [],
+    cityCoords = null,
+    preferencesNote = '',
+  } = state.input;
 
   state.parsedPreferences = parsePreferencesConstraints(preferencesNote);
 
@@ -150,12 +157,37 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
       : null;
   if (!cityCenter && typeof service.geocodeCity === 'function') {
     try {
-      const geo = await service.geocodeCity(city);
+      const geo = await service.geocodeCity(city, country);
       if (geo && Number.isFinite(Number(geo.lat)) && Number.isFinite(Number(geo.lng))) {
         cityCenter = { lat: Number(geo.lat), lng: Number(geo.lng) };
       }
     } catch (_) {}
   }
+
+  // Cross-check cityCenter if user-selected spots cluster cleanly at a real GPS centroid > 50km away
+  if (!cityCoords && Array.isArray(selectedSpots) && selectedSpots.length >= 2) {
+    const validSelected = selectedSpots
+      .map((s) => ({
+        lat: Number(s.lat ?? s.coordinates?.lat ?? s.location?.coordinates?.lat),
+        lng: Number(s.lng ?? s.coordinates?.lng ?? s.location?.coordinates?.lng),
+      }))
+      .filter((pt) => Number.isFinite(pt.lat) && Number.isFinite(pt.lng) && !(pt.lat === 0 && pt.lng === 0));
+    if (validSelected.length >= 2) {
+      const avgLat = validSelected.reduce((sum, pt) => sum + pt.lat, 0) / validSelected.length;
+      const avgLng = validSelected.reduce((sum, pt) => sum + pt.lng, 0) / validSelected.length;
+      const centroid = { lat: Number(avgLat.toFixed(5)), lng: Number(avgLng.toFixed(5)) };
+      const tightlyClustered = validSelected.every((pt) =>
+        isWithinCityBounds(pt.lat, pt.lng, centroid, MAX_CITY_RADIUS_KM)
+      );
+      if (
+        tightlyClustered &&
+        (!cityCenter || !isWithinCityBounds(cityCenter.lat, cityCenter.lng, centroid, MAX_CITY_RADIUS_KM))
+      ) {
+        cityCenter = centroid;
+      }
+    }
+  }
+
   if (cityCenter) {
     state.cityCenter = cityCenter;
   }

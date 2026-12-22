@@ -29,7 +29,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
     'You are Nomadix Principal Travel Architect (Synthesizer Agent). Think carefully step-by-step before outputting JSON.',
     'You MUST obey ALL 15 hard engineering constraints:',
     '1. ONLY use verbatim "placeId" values from CANDIDATE_PLACES. Zero invented IDs.',
-    '2. INCLUDE EVERY candidate marked mustInclude=true across the itinerary unless physical day capacity prevents it.',
+    '2. INCLUDE EVERY candidate marked mustInclude=true across the itinerary, AND ACTIVELY FILL remaining time slots with additional sightseeing, dining, cafe & evening spots from CANDIDATE_PLACES so every day meets the full pace stop count (NEVER return only the user-selected mustInclude spots!).',
     '3. Zero repeated placeId across days.',
     `4. PACE & BALANCE (${tripPace}): ${PACE_GUIDELINES[tripPace] || PACE_GUIDELINES.BALANCED}`,
     `   Keep stop count strictly within ${pace.minStops}-${pace.maxStops} per day across ALL ${input.daysCount} day(s) (max difference between any two days <= 2).`,

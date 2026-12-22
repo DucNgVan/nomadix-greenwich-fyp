@@ -16,50 +16,116 @@ function normalizeCitySearchKey(text = '') {
     .trim();
 }
 
+function collapseCityKey(text = '') {
+  return normalizeCitySearchKey(text).replace(/[^a-z0-9]+/g, '');
+}
+
+const COUNTRY_HINT_ALIASES = {
+  vietnam: 'VN', 'viet nam': 'VN', vn: 'VN',
+  japan: 'JP', 'nhat ban': 'JP', jp: 'JP',
+  france: 'FR', phap: 'FR', fr: 'FR',
+  italy: 'IT', y: 'IT', it: 'IT',
+  'united states': 'US', usa: 'US', 'hoa ky': 'US', my: 'US', us: 'US',
+  'united kingdom': 'GB', uk: 'GB', 'vuong quoc anh': 'GB', anh: 'GB', gb: 'GB',
+  thailand: 'TH', 'thai lan': 'TH', th: 'TH',
+  singapore: 'SG', sg: 'SG',
+  'south korea': 'KR', korea: 'KR', 'han quoc': 'KR', kr: 'KR',
+  australia: 'AU', uc: 'AU', au: 'AU',
+  germany: 'DE', duc: 'DE', de: 'DE',
+  spain: 'ES', 'tay ban nha': 'ES', es: 'ES',
+  switzerland: 'CH', 'thuy si': 'CH', ch: 'CH',
+};
+
+function resolveCountryCodeHint(countryHint = '') {
+  const norm = normalizeCitySearchKey(countryHint);
+  if (!norm || norm === 'worldwide' || norm === 'international') return '';
+  if (/^[a-z]{2}$/.test(norm)) return norm.toUpperCase();
+  return COUNTRY_HINT_ALIASES[norm] || '';
+}
+
 const GLOBAL_CURATED_CITIES = [
-  // Vietnam
-  { id: 'city-danang-vn', name: 'Da Nang', country: 'Vietnam', countryCode: 'VN', lat: 16.0544, lng: 108.2022, spotsCount: 24 },
-  { id: 'city-hanoi-vn', name: 'Hanoi', country: 'Vietnam', countryCode: 'VN', lat: 21.0285, lng: 105.8542, spotsCount: 28 },
-  { id: 'city-hcmc-vn', name: 'Ho Chi Minh City', country: 'Vietnam', countryCode: 'VN', lat: 10.7769, lng: 106.7009, spotsCount: 30 },
-  { id: 'city-hoian-vn', name: 'Hoi An', country: 'Vietnam', countryCode: 'VN', lat: 15.8801, lng: 108.338, spotsCount: 18 },
-  { id: 'city-dalat-vn', name: 'Da Lat', country: 'Vietnam', countryCode: 'VN', lat: 11.9404, lng: 108.4583, spotsCount: 20 },
-  { id: 'city-phuquoc-vn', name: 'Phu Quoc', country: 'Vietnam', countryCode: 'VN', lat: 10.2899, lng: 103.984, spotsCount: 16 },
-  { id: 'city-nhatrang-vn', name: 'Nha Trang', country: 'Vietnam', countryCode: 'VN', lat: 12.2388, lng: 109.1967, spotsCount: 18 },
-  { id: 'city-hue-vn', name: 'Hue', country: 'Vietnam', countryCode: 'VN', lat: 16.4637, lng: 107.5909, spotsCount: 16 },
-  { id: 'city-sapa-vn', name: 'Sa Pa', country: 'Vietnam', countryCode: 'VN', lat: 22.3364, lng: 103.8438, spotsCount: 14 },
-  { id: 'city-halong-vn', name: 'Ha Long', country: 'Vietnam', countryCode: 'VN', lat: 20.9599, lng: 107.0425, spotsCount: 15 },
-  { id: 'city-ninhbinh-vn', name: 'Ninh Binh', country: 'Vietnam', countryCode: 'VN', lat: 20.2506, lng: 105.9745, spotsCount: 15 },
-  { id: 'city-quynhon-vn', name: 'Quy Nhon', country: 'Vietnam', countryCode: 'VN', lat: 13.7829, lng: 109.2197, spotsCount: 14 },
+  // Vietnam (with accents, collapsed spellings & common travel aliases)
+  { id: 'city-danang-vn', name: 'Da Nang', country: 'Vietnam', countryCode: 'VN', lat: 16.0544, lng: 108.2022, population: 1230000, spotsCount: 24, aliases: ['Đà Nẵng', 'Da Nang', 'Danang'] },
+  { id: 'city-hanoi-vn', name: 'Hanoi', country: 'Vietnam', countryCode: 'VN', lat: 21.0285, lng: 105.8542, population: 8246600, spotsCount: 28, aliases: ['Hà Nội', 'Ha Noi', 'Hanoi', 'Thủ đô Hà Nội'] },
+  { id: 'city-hcmc-vn', name: 'Ho Chi Minh City', country: 'Vietnam', countryCode: 'VN', lat: 10.7769, lng: 106.7009, population: 9389000, spotsCount: 30, aliases: ['TP. Hồ Chí Minh', 'Hồ Chí Minh', 'Ho Chi Minh', 'HCMC', 'Saigon', 'Sài Gòn'] },
+  { id: 'city-hoian-vn', name: 'Hoi An', country: 'Vietnam', countryCode: 'VN', lat: 15.8801, lng: 108.338, population: 152000, spotsCount: 18, aliases: ['Hội An', 'Hoi An', 'Hoian'] },
+  { id: 'city-dalat-vn', name: 'Da Lat', country: 'Vietnam', countryCode: 'VN', lat: 11.9404, lng: 108.4583, population: 406000, spotsCount: 20, aliases: ['Đà Lạt', 'Da Lat', 'Dalat'] },
+  { id: 'city-phuquoc-vn', name: 'Phu Quoc', country: 'Vietnam', countryCode: 'VN', lat: 10.2899, lng: 103.984, population: 180000, spotsCount: 16, aliases: ['Phú Quốc', 'Phu Quoc', 'Phuquoc'] },
+  { id: 'city-nhatrang-vn', name: 'Nha Trang', country: 'Vietnam', countryCode: 'VN', lat: 12.2388, lng: 109.1967, population: 535000, spotsCount: 18, aliases: ['Nha Trang', 'Nhatrang'] },
+  { id: 'city-hue-vn', name: 'Hue', country: 'Vietnam', countryCode: 'VN', lat: 16.4637, lng: 107.5909, population: 652000, spotsCount: 16, aliases: ['Huế', 'Thừa Thiên Huế', 'Hue City'] },
+  { id: 'city-sapa-vn', name: 'Sa Pa', country: 'Vietnam', countryCode: 'VN', lat: 22.3364, lng: 103.8438, population: 70000, spotsCount: 14, aliases: ['Sa Pa', 'Sapa', 'Lào Cai'] },
+  { id: 'city-halong-vn', name: 'Ha Long', country: 'Vietnam', countryCode: 'VN', lat: 20.9599, lng: 107.0425, population: 322000, spotsCount: 15, aliases: ['Hạ Long', 'Ha Long', 'Halong', 'Ha Long Bay'] },
+  { id: 'city-ninhbinh-vn', name: 'Ninh Binh', country: 'Vietnam', countryCode: 'VN', lat: 20.2506, lng: 105.9745, population: 160000, spotsCount: 15, aliases: ['Ninh Bình', 'Ninh Binh', 'Tràng An', 'Tam Cốc'] },
+  { id: 'city-quynhon-vn', name: 'Quy Nhon', country: 'Vietnam', countryCode: 'VN', lat: 13.7829, lng: 109.2197, population: 457000, spotsCount: 14, aliases: ['Quy Nhơn', 'Quy Nhon', 'Quynhon'] },
+  { id: 'city-cantho-vn', name: 'Can Tho', country: 'Vietnam', countryCode: 'VN', lat: 10.0452, lng: 105.7469, population: 1250000, spotsCount: 14, aliases: ['Cần Thơ', 'Can Tho'] },
+  { id: 'city-vungtau-vn', name: 'Vung Tau', country: 'Vietnam', countryCode: 'VN', lat: 10.346, lng: 107.0843, population: 527000, spotsCount: 14, aliases: ['Vũng Tàu', 'Vung Tau'] },
+  { id: 'city-phanthiet-vn', name: 'Phan Thiet', country: 'Vietnam', countryCode: 'VN', lat: 10.9289, lng: 108.1021, population: 255000, spotsCount: 14, aliases: ['Phan Thiết', 'Phan Thiet', 'Mũi Né', 'Mui Ne'] },
   // Asia
-  { id: 'city-tokyo-jp', name: 'Tokyo', country: 'Japan', countryCode: 'JP', lat: 35.6762, lng: 139.6503, spotsCount: 40 },
-  { id: 'city-kyoto-jp', name: 'Kyoto', country: 'Japan', countryCode: 'JP', lat: 35.0116, lng: 135.7681, spotsCount: 30 },
-  { id: 'city-osaka-jp', name: 'Osaka', country: 'Japan', countryCode: 'JP', lat: 34.6937, lng: 135.5023, spotsCount: 25 },
-  { id: 'city-seoul-kr', name: 'Seoul', country: 'South Korea', countryCode: 'KR', lat: 37.5665, lng: 126.978, spotsCount: 34 },
-  { id: 'city-busan-kr', name: 'Busan', country: 'South Korea', countryCode: 'KR', lat: 35.1796, lng: 129.0756, spotsCount: 22 },
-  { id: 'city-bangkok-th', name: 'Bangkok', country: 'Thailand', countryCode: 'TH', lat: 13.7563, lng: 100.5018, spotsCount: 36 },
-  { id: 'city-singapore-sg', name: 'Singapore', country: 'Singapore', countryCode: 'SG', lat: 1.3521, lng: 103.8198, spotsCount: 28 },
-  { id: 'city-bali-id', name: 'Bali', country: 'Indonesia', countryCode: 'ID', lat: -8.4095, lng: 115.1889, spotsCount: 32 },
-  { id: 'city-taipei-tw', name: 'Taipei', country: 'Taiwan', countryCode: 'TW', lat: 25.033, lng: 121.5654, spotsCount: 24 },
+  { id: 'city-tokyo-jp', name: 'Tokyo', country: 'Japan', countryCode: 'JP', lat: 35.6762, lng: 139.6503, population: 13960000, spotsCount: 40 },
+  { id: 'city-kyoto-jp', name: 'Kyoto', country: 'Japan', countryCode: 'JP', lat: 35.0116, lng: 135.7681, population: 1465000, spotsCount: 30 },
+  { id: 'city-osaka-jp', name: 'Osaka', country: 'Japan', countryCode: 'JP', lat: 34.6937, lng: 135.5023, population: 2752000, spotsCount: 25 },
+  { id: 'city-sapporo-jp', name: 'Sapporo', country: 'Japan', countryCode: 'JP', lat: 43.0618, lng: 141.3545, population: 1973000, spotsCount: 18 },
+  { id: 'city-seoul-kr', name: 'Seoul', country: 'South Korea', countryCode: 'KR', lat: 37.5665, lng: 126.978, population: 9776000, spotsCount: 34 },
+  { id: 'city-busan-kr', name: 'Busan', country: 'South Korea', countryCode: 'KR', lat: 35.1796, lng: 129.0756, population: 3429000, spotsCount: 22 },
+  { id: 'city-jeju-kr', name: 'Jeju', country: 'South Korea', countryCode: 'KR', lat: 33.4996, lng: 126.5312, population: 670000, spotsCount: 18, aliases: ['Jeju City', 'Jeju Island'] },
+  { id: 'city-bangkok-th', name: 'Bangkok', country: 'Thailand', countryCode: 'TH', lat: 13.7563, lng: 100.5018, population: 10539000, spotsCount: 36 },
+  { id: 'city-chiangmai-th', name: 'Chiang Mai', country: 'Thailand', countryCode: 'TH', lat: 18.7883, lng: 98.9853, population: 127240, spotsCount: 20 },
+  { id: 'city-phuket-th', name: 'Phuket', country: 'Thailand', countryCode: 'TH', lat: 7.8804, lng: 98.3923, population: 416582, spotsCount: 20 },
+  { id: 'city-singapore-sg', name: 'Singapore', country: 'Singapore', countryCode: 'SG', lat: 1.3521, lng: 103.8198, population: 5686000, spotsCount: 28 },
+  { id: 'city-bali-id', name: 'Bali', country: 'Indonesia', countryCode: 'ID', lat: -8.4095, lng: 115.1889, population: 4317000, spotsCount: 32, aliases: ['Denpasar', 'Ubud'] },
+  { id: 'city-taipei-tw', name: 'Taipei', country: 'Taiwan', countryCode: 'TW', lat: 25.033, lng: 121.5654, population: 2602000, spotsCount: 24 },
   // Europe
-  { id: 'city-paris-fr', name: 'Paris', country: 'France', countryCode: 'FR', lat: 48.8566, lng: 2.3522, spotsCount: 42 },
-  { id: 'city-london-gb', name: 'London', country: 'United Kingdom', countryCode: 'GB', lat: 51.5074, lng: -0.1278, spotsCount: 40 },
-  { id: 'city-rome-it', name: 'Rome', country: 'Italy', countryCode: 'IT', lat: 41.9028, lng: 12.4964, spotsCount: 36 },
-  { id: 'city-barcelona-es', name: 'Barcelona', country: 'Spain', countryCode: 'ES', lat: 41.3874, lng: 2.1686, spotsCount: 32 },
-  { id: 'city-amsterdam-nl', name: 'Amsterdam', country: 'Netherlands', countryCode: 'NL', lat: 52.3676, lng: 4.9041, spotsCount: 28 },
-  { id: 'city-lisbon-pt', name: 'Lisbon', country: 'Portugal', countryCode: 'PT', lat: 38.7223, lng: -9.1393, spotsCount: 26 },
-  { id: 'city-prague-cz', name: 'Prague', country: 'Czechia', countryCode: 'CZ', lat: 50.0755, lng: 14.4378, spotsCount: 24 },
-  { id: 'city-zurich-ch', name: 'Zurich', country: 'Switzerland', countryCode: 'CH', lat: 47.3769, lng: 8.5417, spotsCount: 20 },
-  { id: 'city-reykjavik-is', name: 'Reykjavik', country: 'Iceland', countryCode: 'IS', lat: 64.1466, lng: -21.9426, spotsCount: 18 },
-  { id: 'city-istanbul-tr', name: 'Istanbul', country: 'Turkey', countryCode: 'TR', lat: 41.0082, lng: 28.9784, spotsCount: 32 },
+  { id: 'city-paris-fr', name: 'Paris', country: 'France', countryCode: 'FR', lat: 48.8566, lng: 2.3522, population: 2138551, spotsCount: 42 },
+  { id: 'city-nice-fr', name: 'Nice', country: 'France', countryCode: 'FR', lat: 43.7102, lng: 7.262, population: 342669, spotsCount: 18 },
+  { id: 'city-lyon-fr', name: 'Lyon', country: 'France', countryCode: 'FR', lat: 45.764, lng: 4.8357, population: 522250, spotsCount: 18 },
+  { id: 'city-london-gb', name: 'London', country: 'United Kingdom', countryCode: 'GB', lat: 51.5074, lng: -0.1278, population: 8982000, spotsCount: 40 },
+  { id: 'city-edinburgh-gb', name: 'Edinburgh', country: 'United Kingdom', countryCode: 'GB', lat: 55.9533, lng: -3.1883, population: 524930, spotsCount: 20 },
+  { id: 'city-manchester-gb', name: 'Manchester', country: 'United Kingdom', countryCode: 'GB', lat: 53.4808, lng: -2.2426, population: 553230, spotsCount: 18 },
+  { id: 'city-rome-it', name: 'Rome', country: 'Italy', countryCode: 'IT', lat: 41.9028, lng: 12.4964, population: 2873000, spotsCount: 36, aliases: ['Roma'] },
+  { id: 'city-venice-it', name: 'Venice', country: 'Italy', countryCode: 'IT', lat: 45.4408, lng: 12.3155, population: 261905, spotsCount: 22, aliases: ['Venezia'] },
+  { id: 'city-florence-it', name: 'Florence', country: 'Italy', countryCode: 'IT', lat: 43.7696, lng: 11.2558, population: 382258, spotsCount: 22, aliases: ['Firenze'] },
+  { id: 'city-milan-it', name: 'Milan', country: 'Italy', countryCode: 'IT', lat: 45.4642, lng: 9.19, population: 1352000, spotsCount: 24, aliases: ['Milano'] },
+  { id: 'city-barcelona-es', name: 'Barcelona', country: 'Spain', countryCode: 'ES', lat: 41.3874, lng: 2.1686, population: 1620000, spotsCount: 32 },
+  { id: 'city-madrid-es', name: 'Madrid', country: 'Spain', countryCode: 'ES', lat: 40.4168, lng: -3.7038, population: 3223000, spotsCount: 26 },
+  { id: 'city-amsterdam-nl', name: 'Amsterdam', country: 'Netherlands', countryCode: 'NL', lat: 52.3676, lng: 4.9041, population: 872680, spotsCount: 28 },
+  { id: 'city-lisbon-pt', name: 'Lisbon', country: 'Portugal', countryCode: 'PT', lat: 38.7223, lng: -9.1393, population: 544851, spotsCount: 26, aliases: ['Lisboa'] },
+  { id: 'city-prague-cz', name: 'Prague', country: 'Czechia', countryCode: 'CZ', lat: 50.0755, lng: 14.4378, population: 1309000, spotsCount: 24, aliases: ['Praha'] },
+  { id: 'city-berlin-de', name: 'Berlin', country: 'Germany', countryCode: 'DE', lat: 52.52, lng: 13.405, population: 3645000, spotsCount: 28 },
+  { id: 'city-munich-de', name: 'Munich', country: 'Germany', countryCode: 'DE', lat: 48.1351, lng: 11.582, population: 1472000, spotsCount: 22, aliases: ['München'] },
+  { id: 'city-zurich-ch', name: 'Zurich', country: 'Switzerland', countryCode: 'CH', lat: 47.3769, lng: 8.5417, population: 415367, spotsCount: 20, aliases: ['Zürich'] },
+  { id: 'city-geneva-ch', name: 'Geneva', country: 'Switzerland', countryCode: 'CH', lat: 46.2044, lng: 6.1432, population: 201818, spotsCount: 18, aliases: ['Genève'] },
+  { id: 'city-reykjavik-is', name: 'Reykjavik', country: 'Iceland', countryCode: 'IS', lat: 64.1466, lng: -21.9426, population: 135688, spotsCount: 18 },
+  { id: 'city-istanbul-tr', name: 'Istanbul', country: 'Turkey', countryCode: 'TR', lat: 41.0082, lng: 28.9784, population: 15460000, spotsCount: 32 },
   // Americas, Middle East, Africa & Oceania
-  { id: 'city-newyork-us', name: 'New York', country: 'United States', countryCode: 'US', lat: 40.7128, lng: -74.006, spotsCount: 45 },
-  { id: 'city-sanfrancisco-us', name: 'San Francisco', country: 'United States', countryCode: 'US', lat: 37.7749, lng: -122.4194, spotsCount: 28 },
-  { id: 'city-dubai-ae', name: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', lat: 25.2048, lng: 55.2708, spotsCount: 30 },
-  { id: 'city-cairo-eg', name: 'Cairo', country: 'Egypt', countryCode: 'EG', lat: 30.0444, lng: 31.2357, spotsCount: 24 },
-  { id: 'city-capetown-za', name: 'Cape Town', country: 'South Africa', countryCode: 'ZA', lat: -33.9249, lng: 18.4241, spotsCount: 24 },
-  { id: 'city-sydney-au', name: 'Sydney', country: 'Australia', countryCode: 'AU', lat: -33.8688, lng: 151.2093, spotsCount: 28 },
-  { id: 'city-rio-br', name: 'Rio de Janeiro', country: 'Brazil', countryCode: 'BR', lat: -22.9068, lng: -43.1729, spotsCount: 26 },
+  { id: 'city-newyork-us', name: 'New York', country: 'United States', countryCode: 'US', lat: 40.7128, lng: -74.006, population: 8804000, spotsCount: 45, aliases: ['New York City', 'NYC'] },
+  { id: 'city-sanfrancisco-us', name: 'San Francisco', country: 'United States', countryCode: 'US', lat: 37.7749, lng: -122.4194, population: 873965, spotsCount: 28 },
+  { id: 'city-losangeles-us', name: 'Los Angeles', country: 'United States', countryCode: 'US', lat: 34.0522, lng: -118.2437, population: 3898747, spotsCount: 30 },
+  { id: 'city-chicago-us', name: 'Chicago', country: 'United States', countryCode: 'US', lat: 41.8781, lng: -87.6298, population: 2746388, spotsCount: 24 },
+  { id: 'city-miami-us', name: 'Miami', country: 'United States', countryCode: 'US', lat: 25.7617, lng: -80.1918, population: 442241, spotsCount: 22 },
+  { id: 'city-dubai-ae', name: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', lat: 25.2048, lng: 55.2708, population: 3331420, spotsCount: 30 },
+  { id: 'city-cairo-eg', name: 'Cairo', country: 'Egypt', countryCode: 'EG', lat: 30.0444, lng: 31.2357, population: 9540000, spotsCount: 24 },
+  { id: 'city-capetown-za', name: 'Cape Town', country: 'South Africa', countryCode: 'ZA', lat: -33.9249, lng: 18.4241, population: 4618000, spotsCount: 24 },
+  { id: 'city-sydney-au', name: 'Sydney', country: 'Australia', countryCode: 'AU', lat: -33.8688, lng: 151.2093, population: 5312000, spotsCount: 28 },
+  { id: 'city-melbourne-au', name: 'Melbourne', country: 'Australia', countryCode: 'AU', lat: -37.8136, lng: 144.9631, population: 5078000, spotsCount: 26 },
+  { id: 'city-rio-br', name: 'Rio de Janeiro', country: 'Brazil', countryCode: 'BR', lat: -22.9068, lng: -43.1729, population: 6748000, spotsCount: 26 },
 ].map((c) => ({ ...c, code: c.countryCode, flag: isoCodeToFlag(c.countryCode) }));
+
+function findCuratedCityMatch(cityName = '', countryHint = '') {
+  const collapsedTarget = collapseCityKey(cityName);
+  if (!collapsedTarget) return null;
+  const ccHint = resolveCountryCodeHint(countryHint);
+
+  const candidates = GLOBAL_CURATED_CITIES.filter((c) => {
+    const names = [c.name, ...(Array.isArray(c.aliases) ? c.aliases : [])];
+    return names.some((n) => collapseCityKey(n) === collapsedTarget);
+  });
+  if (candidates.length === 0) return null;
+  if (ccHint) {
+    const countryMatched = candidates.find((c) => c.countryCode === ccHint);
+    return countryMatched || null; // Respect explicit differing country hint (e.g. "Paris, US")
+  }
+  return candidates[0];
+}
 
 /**
  * Places Provider
@@ -142,7 +208,7 @@ class PlacesProvider {
   /**
    * Search ANY city, town, island, or destination worldwide using Open-Meteo Global Geocoding + Mapbox Geocoding v5.
    */
-  async searchGlobalCities(query = '', limit = 12) {
+  async searchGlobalCities(query = '', limit = 12, { countryHint = '' } = {}) {
     const cleanQ = String(query || '').trim();
     const maxItems = Math.min(25, Math.max(1, Number(limit) || 12));
 
@@ -151,16 +217,37 @@ class PlacesProvider {
     }
 
     const normQ = normalizeCitySearchKey(cleanQ);
-    const results = [];
-    const seen = new Set();
+    const collapsedQ = collapseCityKey(cleanQ);
+    const ccHint = resolveCountryCodeHint(countryHint);
+    const candidateMap = new Map();
+
+    const scoreCandidate = (entry) => {
+      let score = 0;
+      const entryCollapsed = collapseCityKey(entry.name);
+      const entryNames = [entry.name, ...(Array.isArray(entry.aliases) ? entry.aliases : [])];
+      if (entryNames.some((n) => collapseCityKey(n) === collapsedQ)) score += 500;
+      else if (entryCollapsed.startsWith(collapsedQ)) score += 220;
+
+      if (ccHint && entry.countryCode === ccHint) score += 400;
+      if (entry.source === 'CURATED_GLOBAL') score += 250;
+      else if (entry.source === 'MAPBOX_GEOCODING') score += 50;
+
+      const pop = Number(entry.population || 0);
+      if (pop > 0) {
+        score += Math.min(240, Math.log10(pop + 1) * 35);
+      } else if (entry.source === 'OPEN_METEO_GEOCODING') {
+        score -= 250; // Penalize 0-population villages/hamlets over real populated cities
+      }
+      return score;
+    };
 
     const pushCity = (item) => {
       if (!item || !item.name) return;
+      const lat = Number(item.lat);
+      const lng = Number(item.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       const cc = String(item.countryCode || item.code || '').toUpperCase().slice(0, 2);
-      const dedupKey = `${normalizeCitySearchKey(item.name)}::${cc || normalizeCitySearchKey(item.country || '')}`;
-      if (seen.has(dedupKey)) return;
-      seen.add(dedupKey);
-      results.push({
+      const normalizedItem = {
         id:
           item.id ||
           `city-${normalizeCitySearchKey(item.name).replace(/[^a-z0-9]+/g, '-')}-${(cc || 'gl').toLowerCase()}`,
@@ -170,22 +257,31 @@ class PlacesProvider {
         countryCode: cc || 'GL',
         code: cc || 'GL',
         flag: item.flag || isoCodeToFlag(cc),
-        lat: Number(item.lat),
-        lng: Number(item.lng),
+        lat,
+        lng,
         population: Number(item.population || 0),
         spotsCount: Number(item.spotsCount || 15),
+        aliases: item.aliases,
         source: item.source || 'GLOBAL_GEOCODER',
-      });
+      };
+      normalizedItem._score = scoreCandidate(normalizedItem);
+
+      const dedupKey = `${collapseCityKey(normalizedItem.name)}::${cc || normalizeCitySearchKey(normalizedItem.country)}::${lat.toFixed(1)},${lng.toFixed(1)}`;
+      const existing = candidateMap.get(dedupKey);
+      if (!existing || normalizedItem._score > existing._score) {
+        candidateMap.set(dedupKey, normalizedItem);
+      }
     };
 
-    // 1. Open-Meteo Global Geocoding API (millions of cities worldwide, zero key)
+    // 1. Open-Meteo Global Geocoding API (request larger pool so populated cities outrank 0-pop hamlets)
+    const omCount = Math.max(15, maxItems);
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4500);
       try {
         const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
           cleanQ
-        )}&count=${maxItems}&language=en&format=json`;
+        )}&count=${omCount}&language=en&format=json`;
         const res = await fetch(omUrl, { signal: controller.signal });
         if (res && res.ok) {
           const data = await res.json();
@@ -213,7 +309,7 @@ class PlacesProvider {
 
     // 2. Mapbox Geocoding v5 supplement when token is configured
     const token = this.mapboxToken || process.env.MAPBOX_ACCESS_TOKEN;
-    if (token && results.length < maxItems) {
+    if (token) {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 4000);
@@ -248,33 +344,47 @@ class PlacesProvider {
       } catch (_) {}
     }
 
-    // 3. Curated local worldwide matches as offline/fast supplement
+    // 3. Curated local worldwide matches (with multilingual & Vietnamese diacritic aliases)
     for (const c of GLOBAL_CURATED_CITIES) {
-      if (
-        normalizeCitySearchKey(c.name).includes(normQ) ||
-        normalizeCitySearchKey(c.country).includes(normQ)
-      ) {
+      const aliasList = [c.name, ...(Array.isArray(c.aliases) ? c.aliases : [])];
+      const matchesNameOrAlias = aliasList.some(
+        (n) => normalizeCitySearchKey(n).includes(normQ) || collapseCityKey(n).includes(collapsedQ)
+      );
+      if (matchesNameOrAlias || normalizeCitySearchKey(c.country).includes(normQ)) {
         pushCity({ ...c, source: 'CURATED_GLOBAL' });
       }
     }
 
-    return results.slice(0, maxItems);
+    return [...candidateMap.values()]
+      .sort((a, b) => {
+        if (b._score !== a._score) return b._score - a._score;
+        return (b.population || 0) - (a.population || 0);
+      })
+      .slice(0, maxItems)
+      .map(({ _score, aliases, ...rest }) => rest);
   }
 
   /**
-   * Resolve real-world GPS coordinates for ANY city globally.
+   * Resolve real-world GPS coordinates for ANY city globally, avoiding 0-population namesake traps.
    */
-  async geocodeCity(cityName = '') {
+  async geocodeCity(cityName = '', countryHint = '') {
     const clean = String(cityName || '').trim();
     if (!clean) return null;
-    const norm = normalizeCitySearchKey(clean);
 
-    // Try live global geocoder first when available so international cities resolve accurately
-    const hits = await this.searchGlobalCities(clean, 3);
+    // 1. Deterministic check for major curated cities + Vietnamese diacritic aliases when country matches
+    const directCurated = findCuratedCityMatch(clean, countryHint);
+    if (directCurated && Number.isFinite(directCurated.lat) && Number.isFinite(directCurated.lng)) {
+      const { aliases, ...cleanCurated } = directCurated;
+      return { ...cleanCurated, source: 'CURATED_GLOBAL' };
+    }
+
+    // 2. Ranked global geocoder lookup prioritizing exact match, countryHint & highest population
+    const hits = await this.searchGlobalCities(clean, 8, { countryHint });
     if (hits.length > 0 && Number.isFinite(hits[0].lat) && Number.isFinite(hits[0].lng)) {
       return hits[0];
     }
 
+    const norm = normalizeCitySearchKey(clean);
     const curated = GLOBAL_CURATED_CITIES.find(
       (c) => normalizeCitySearchKey(c.name) === norm || norm.includes(normalizeCitySearchKey(c.name))
     );
@@ -845,11 +955,7 @@ class PlacesProvider {
 
     // Dynamic fallback for any other global city — ALWAYS anchored to its real geocoded GPS center
     const displayCity = city ? city.charAt(0).toUpperCase() + city.slice(1) : 'Global City';
-    const knownCurated =
-      cityGeo ||
-      GLOBAL_CURATED_CITIES.find(
-        (item) => normalizeCitySearchKey(item.name) === normalizeCitySearchKey(city)
-      );
+    const knownCurated = cityGeo || findCuratedCityMatch(city);
     const baseLat = Number.isFinite(Number(knownCurated?.lat)) ? Number(knownCurated.lat) : 21.0285;
     const baseLng = Number.isFinite(Number(knownCurated?.lng)) ? Number(knownCurated.lng) : 105.8542;
 
@@ -866,6 +972,7 @@ class PlacesProvider {
         address: `Central District, ${displayCity}`,
         image: 'https://images.unsplash.com/photo-1477959858617-67f30bc75b82?w=600&q=80',
         suggestedDuration: '2 hours',
+        isIndoor: false,
       },
       {
         id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-museum`,
@@ -878,7 +985,8 @@ class PlacesProvider {
         rating: 4.8,
         address: `Museum Quarter, ${displayCity}`,
         image: 'https://images.unsplash.com/photo-1565099824688-e93eb20fe622?w=600&q=80',
-        suggestedDuration: '2.5 hours',
+        suggestedDuration: '2 hours',
+        isIndoor: true,
       },
       {
         id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-promenade`,
@@ -891,7 +999,8 @@ class PlacesProvider {
         rating: 4.6,
         address: `Scenic Walk, ${displayCity}`,
         image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&q=80',
-        suggestedDuration: '2 hours',
+        suggestedDuration: '1.5 hours',
+        isIndoor: false,
       },
       {
         id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-market`,
@@ -905,6 +1014,77 @@ class PlacesProvider {
         address: `Old Quarter, ${displayCity}`,
         image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&q=80',
         suggestedDuration: '1.5 hours',
+        isIndoor: true,
+      },
+      {
+        id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-cafe`,
+        name: `${displayCity} Heritage Roastery Cafe`,
+        city: displayCity,
+        lat: Number((baseLat + 0.005).toFixed(4)),
+        lng: Number((baseLng + 0.006).toFixed(4)),
+        category: 'drinks',
+        categoryName: 'Specialty Coffee',
+        rating: 4.7,
+        address: `Artisan Quarter, ${displayCity}`,
+        image: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&q=80',
+        suggestedDuration: '1 hour',
+        isIndoor: true,
+      },
+      {
+        id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-botanic`,
+        name: `${displayCity} Botanical Sanctuary`,
+        city: displayCity,
+        lat: Number((baseLat - 0.011).toFixed(4)),
+        lng: Number((baseLng - 0.007).toFixed(4)),
+        category: 'nature',
+        categoryName: 'Park & Gardens',
+        rating: 4.6,
+        address: `Green Belt, ${displayCity}`,
+        image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&q=80',
+        suggestedDuration: '1.5 hours',
+        isIndoor: false,
+      },
+      {
+        id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-gallery`,
+        name: `${displayCity} Contemporary Art Hall`,
+        city: displayCity,
+        lat: Number((baseLat + 0.003).toFixed(4)),
+        lng: Number((baseLng - 0.013).toFixed(4)),
+        category: 'culture',
+        categoryName: 'Gallery & Heritage',
+        rating: 4.7,
+        address: `Cultural Avenue, ${displayCity}`,
+        image: 'https://images.unsplash.com/photo-1518998053901-5348d3961a04?w=600&q=80',
+        suggestedDuration: '1.5 hours',
+        isIndoor: true,
+      },
+      {
+        id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-bistro`,
+        name: `${displayCity} Evening Culinary Bistro`,
+        city: displayCity,
+        lat: Number((baseLat - 0.004).toFixed(4)),
+        lng: Number((baseLng + 0.014).toFixed(4)),
+        category: 'food',
+        categoryName: 'Dinner & Bistro',
+        rating: 4.8,
+        address: `Night District, ${displayCity}`,
+        image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80',
+        suggestedDuration: '1.5 hours',
+        isIndoor: true,
+      },
+      {
+        id: `poi-${normalizeCitySearchKey(displayCity).replace(/[^a-z0-9]+/g, '-')}-nightwalk`,
+        name: `${displayCity} Evening Lantern Boulevard`,
+        city: displayCity,
+        lat: Number((baseLat + 0.011).toFixed(4)),
+        lng: Number((baseLng - 0.003).toFixed(4)),
+        category: 'landmark',
+        categoryName: 'Night Walk & Street Views',
+        rating: 4.7,
+        address: `Walking Zone, ${displayCity}`,
+        image: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=600&q=80',
+        suggestedDuration: '1.5 hours',
+        isIndoor: false,
       },
     ];
   }

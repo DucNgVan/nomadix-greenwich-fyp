@@ -41,9 +41,9 @@ class PlacesService {
     return cities;
   }
 
-  async geocodeCity(cityName) {
+  async geocodeCity(cityName, countryHint = '') {
     if (typeof this.provider.geocodeCity !== 'function') return null;
-    return this.provider.geocodeCity(cityName);
+    return this.provider.geocodeCity(cityName, countryHint);
   }
 
   /**

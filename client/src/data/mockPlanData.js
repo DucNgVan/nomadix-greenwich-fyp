@@ -22,72 +22,72 @@ export const MOCK_COUNTRIES = [
 
 export const MOCK_CITIES = [
   // Việt Nam
-  { id: 'danang', name: 'Đà Nẵng', country: 'Việt Nam', code: 'VN', isTrending: true, spotsCount: 7 },
-  { id: 'hanoi', name: 'Hà Nội', country: 'Việt Nam', code: 'VN', isTrending: true, spotsCount: 6 },
-  { id: 'hoian', name: 'Hội An', country: 'Việt Nam', code: 'VN', isTrending: true, spotsCount: 5 },
-  { id: 'hcmc', name: 'TP. Hồ Chí Minh', country: 'Việt Nam', code: 'VN', isTrending: true, spotsCount: 6 },
-  { id: 'dalat', name: 'Đà Lạt', country: 'Việt Nam', code: 'VN', isTrending: true, spotsCount: 5 },
-  { id: 'nhatrang', name: 'Nha Trang', country: 'Việt Nam', code: 'VN', isTrending: false, spotsCount: 4 },
-  { id: 'phuquoc', name: 'Phú Quốc', country: 'Việt Nam', code: 'VN', isTrending: false, spotsCount: 4 },
-  { id: 'sapa', name: 'Sa Pa', country: 'Việt Nam', code: 'VN', isTrending: false, spotsCount: 4 },
+  { id: 'danang', name: 'Đà Nẵng', country: 'Việt Nam', code: 'VN', lat: 16.0544, lng: 108.2022, isTrending: true, spotsCount: 7 },
+  { id: 'hanoi', name: 'Hà Nội', country: 'Việt Nam', code: 'VN', lat: 21.0285, lng: 105.8542, isTrending: true, spotsCount: 10 },
+  { id: 'hoian', name: 'Hội An', country: 'Việt Nam', code: 'VN', lat: 15.8801, lng: 108.338, isTrending: true, spotsCount: 5 },
+  { id: 'hcmc', name: 'TP. Hồ Chí Minh', country: 'Việt Nam', code: 'VN', lat: 10.7769, lng: 106.7009, isTrending: true, spotsCount: 6 },
+  { id: 'dalat', name: 'Đà Lạt', country: 'Việt Nam', code: 'VN', lat: 11.9404, lng: 108.4583, isTrending: true, spotsCount: 5 },
+  { id: 'nhatrang', name: 'Nha Trang', country: 'Việt Nam', code: 'VN', lat: 12.2388, lng: 109.1967, isTrending: false, spotsCount: 4 },
+  { id: 'phuquoc', name: 'Phú Quốc', country: 'Việt Nam', code: 'VN', lat: 10.2899, lng: 103.984, isTrending: false, spotsCount: 4 },
+  { id: 'sapa', name: 'Sa Pa', country: 'Việt Nam', code: 'VN', lat: 22.3364, lng: 103.8438, isTrending: false, spotsCount: 4 },
 
   // Nhật Bản
-  { id: 'tokyo', name: 'Tokyo', country: 'Nhật Bản', code: 'JP', isTrending: true, spotsCount: 5 },
-  { id: 'kyoto', name: 'Kyoto', country: 'Nhật Bản', code: 'JP', isTrending: true, spotsCount: 5 },
-  { id: 'osaka', name: 'Osaka', country: 'Nhật Bản', code: 'JP', isTrending: false, spotsCount: 4 },
-  { id: 'sapporo', name: 'Sapporo', country: 'Nhật Bản', code: 'JP', isTrending: false, spotsCount: 4 },
+  { id: 'tokyo', name: 'Tokyo', country: 'Nhật Bản', code: 'JP', lat: 35.6762, lng: 139.6503, isTrending: true, spotsCount: 5 },
+  { id: 'kyoto', name: 'Kyoto', country: 'Nhật Bản', code: 'JP', lat: 35.0116, lng: 135.7681, isTrending: true, spotsCount: 5 },
+  { id: 'osaka', name: 'Osaka', country: 'Nhật Bản', code: 'JP', lat: 34.6937, lng: 135.5023, isTrending: false, spotsCount: 4 },
+  { id: 'sapporo', name: 'Sapporo', country: 'Nhật Bản', code: 'JP', lat: 43.0618, lng: 141.3545, isTrending: false, spotsCount: 4 },
 
   // Pháp
-  { id: 'paris', name: 'Paris', country: 'Pháp', code: 'FR', isTrending: true, spotsCount: 4 },
-  { id: 'nice', name: 'Nice', country: 'Pháp', code: 'FR', isTrending: false, spotsCount: 4 },
-  { id: 'lyon', name: 'Lyon', country: 'Pháp', code: 'FR', isTrending: false, spotsCount: 3 },
+  { id: 'paris', name: 'Paris', country: 'Pháp', code: 'FR', lat: 48.8566, lng: 2.3522, isTrending: true, spotsCount: 4 },
+  { id: 'nice', name: 'Nice', country: 'Pháp', code: 'FR', lat: 43.7102, lng: 7.262, isTrending: false, spotsCount: 4 },
+  { id: 'lyon', name: 'Lyon', country: 'Pháp', code: 'FR', lat: 45.764, lng: 4.8357, isTrending: false, spotsCount: 3 },
 
   // Ý
-  { id: 'rome', name: 'Rome', country: 'Ý', code: 'IT', isTrending: true, spotsCount: 4 },
-  { id: 'venice', name: 'Venice', country: 'Ý', code: 'IT', isTrending: false, spotsCount: 4 },
-  { id: 'florence', name: 'Florence', country: 'Ý', code: 'IT', isTrending: false, spotsCount: 4 },
-  { id: 'milan', name: 'Milan', country: 'Ý', code: 'IT', isTrending: false, spotsCount: 4 },
+  { id: 'rome', name: 'Rome', country: 'Ý', code: 'IT', lat: 41.9028, lng: 12.4964, isTrending: true, spotsCount: 4 },
+  { id: 'venice', name: 'Venice', country: 'Ý', code: 'IT', lat: 45.4408, lng: 12.3155, isTrending: false, spotsCount: 4 },
+  { id: 'florence', name: 'Florence', country: 'Ý', code: 'IT', lat: 43.7696, lng: 11.2558, isTrending: false, spotsCount: 4 },
+  { id: 'milan', name: 'Milan', country: 'Ý', code: 'IT', lat: 45.4642, lng: 9.19, isTrending: false, spotsCount: 4 },
 
   // Hoa Kỳ
-  { id: 'newyork', name: 'New York', country: 'Hoa Kỳ', code: 'US', isTrending: true, spotsCount: 6 },
-  { id: 'sanfrancisco', name: 'San Francisco', country: 'Hoa Kỳ', code: 'US', isTrending: true, spotsCount: 5 },
-  { id: 'losangeles', name: 'Los Angeles', country: 'Hoa Kỳ', code: 'US', isTrending: false, spotsCount: 5 },
-  { id: 'chicago', name: 'Chicago', country: 'Hoa Kỳ', code: 'US', isTrending: false, spotsCount: 4 },
-  { id: 'miami', name: 'Miami', country: 'Hoa Kỳ', code: 'US', isTrending: false, spotsCount: 4 },
+  { id: 'newyork', name: 'New York', country: 'Hoa Kỳ', code: 'US', lat: 40.7128, lng: -74.006, isTrending: true, spotsCount: 6 },
+  { id: 'sanfrancisco', name: 'San Francisco', country: 'Hoa Kỳ', code: 'US', lat: 37.7749, lng: -122.4194, isTrending: true, spotsCount: 5 },
+  { id: 'losangeles', name: 'Los Angeles', country: 'Hoa Kỳ', code: 'US', lat: 34.0522, lng: -118.2437, isTrending: false, spotsCount: 5 },
+  { id: 'chicago', name: 'Chicago', country: 'Hoa Kỳ', code: 'US', lat: 41.8781, lng: -87.6298, isTrending: false, spotsCount: 4 },
+  { id: 'miami', name: 'Miami', country: 'Hoa Kỳ', code: 'US', lat: 25.7617, lng: -80.1918, isTrending: false, spotsCount: 4 },
 
   // Vương quốc Anh
-  { id: 'london', name: 'London', country: 'Vương quốc Anh', code: 'GB', isTrending: true, spotsCount: 6 },
-  { id: 'edinburgh', name: 'Edinburgh', country: 'Vương quốc Anh', code: 'GB', isTrending: false, spotsCount: 4 },
-  { id: 'manchester', name: 'Manchester', country: 'Vương quốc Anh', code: 'GB', isTrending: false, spotsCount: 3 },
+  { id: 'london', name: 'London', country: 'Vương quốc Anh', code: 'GB', lat: 51.5074, lng: -0.1278, isTrending: true, spotsCount: 6 },
+  { id: 'edinburgh', name: 'Edinburgh', country: 'Vương quốc Anh', code: 'GB', lat: 55.9533, lng: -3.1883, isTrending: false, spotsCount: 4 },
+  { id: 'manchester', name: 'Manchester', country: 'Vương quốc Anh', code: 'GB', lat: 53.4808, lng: -2.2426, isTrending: false, spotsCount: 3 },
 
   // Thái Lan
-  { id: 'bangkok', name: 'Bangkok', country: 'Thái Lan', code: 'TH', isTrending: true, spotsCount: 6 },
-  { id: 'chiangmai', name: 'Chiang Mai', country: 'Thái Lan', code: 'TH', isTrending: false, spotsCount: 4 },
-  { id: 'phuket', name: 'Phuket', country: 'Thái Lan', code: 'TH', isTrending: false, spotsCount: 4 },
+  { id: 'bangkok', name: 'Bangkok', country: 'Thái Lan', code: 'TH', lat: 13.7563, lng: 100.5018, isTrending: true, spotsCount: 6 },
+  { id: 'chiangmai', name: 'Chiang Mai', country: 'Thái Lan', code: 'TH', lat: 18.7883, lng: 98.9853, isTrending: false, spotsCount: 4 },
+  { id: 'phuket', name: 'Phuket', country: 'Thái Lan', code: 'TH', lat: 7.8804, lng: 98.3923, isTrending: false, spotsCount: 4 },
 
   // Singapore
-  { id: 'singapore', name: 'Singapore', country: 'Singapore', code: 'SG', isTrending: true, spotsCount: 5 },
+  { id: 'singapore', name: 'Singapore', country: 'Singapore', code: 'SG', lat: 1.3521, lng: 103.8198, isTrending: true, spotsCount: 5 },
 
   // Hàn Quốc
-  { id: 'seoul', name: 'Seoul', country: 'Hàn Quốc', code: 'KR', isTrending: true, spotsCount: 6 },
-  { id: 'busan', name: 'Busan', country: 'Hàn Quốc', code: 'KR', isTrending: false, spotsCount: 4 },
-  { id: 'jeju', name: 'Jeju', country: 'Hàn Quốc', code: 'KR', isTrending: false, spotsCount: 4 },
+  { id: 'seoul', name: 'Seoul', country: 'Hàn Quốc', code: 'KR', lat: 37.5665, lng: 126.978, isTrending: true, spotsCount: 6 },
+  { id: 'busan', name: 'Busan', country: 'Hàn Quốc', code: 'KR', lat: 35.1796, lng: 129.0756, isTrending: false, spotsCount: 4 },
+  { id: 'jeju', name: 'Jeju', country: 'Hàn Quốc', code: 'KR', lat: 33.4996, lng: 126.5312, isTrending: false, spotsCount: 4 },
 
   // Úc
-  { id: 'sydney', name: 'Sydney', country: 'Úc', code: 'AU', isTrending: true, spotsCount: 5 },
-  { id: 'melbourne', name: 'Melbourne', country: 'Úc', code: 'AU', isTrending: false, spotsCount: 4 },
+  { id: 'sydney', name: 'Sydney', country: 'Úc', code: 'AU', lat: -33.8688, lng: 151.2093, isTrending: true, spotsCount: 5 },
+  { id: 'melbourne', name: 'Melbourne', country: 'Úc', code: 'AU', lat: -37.8136, lng: 144.9631, isTrending: false, spotsCount: 4 },
 
   // Đức
-  { id: 'berlin', name: 'Berlin', country: 'Đức', code: 'DE', isTrending: false, spotsCount: 4 },
-  { id: 'munich', name: 'Munich', country: 'Đức', code: 'DE', isTrending: false, spotsCount: 4 },
+  { id: 'berlin', name: 'Berlin', country: 'Đức', code: 'DE', lat: 52.52, lng: 13.405, isTrending: false, spotsCount: 4 },
+  { id: 'munich', name: 'Munich', country: 'Đức', code: 'DE', lat: 48.1351, lng: 11.582, isTrending: false, spotsCount: 4 },
 
   // Tây Ban Nha
-  { id: 'barcelona', name: 'Barcelona', country: 'Tây Ban Nha', code: 'ES', isTrending: true, spotsCount: 5 },
-  { id: 'madrid', name: 'Madrid', country: 'Tây Ban Nha', code: 'ES', isTrending: false, spotsCount: 4 },
+  { id: 'barcelona', name: 'Barcelona', country: 'Tây Ban Nha', code: 'ES', lat: 41.3874, lng: 2.1686, isTrending: true, spotsCount: 5 },
+  { id: 'madrid', name: 'Madrid', country: 'Tây Ban Nha', code: 'ES', lat: 40.4168, lng: -3.7038, isTrending: false, spotsCount: 4 },
 
   // Thụy Sĩ
-  { id: 'zurich', name: 'Zurich', country: 'Thụy Sĩ', code: 'CH', isTrending: false, spotsCount: 4 },
-  { id: 'geneva', name: 'Geneva', country: 'Thụy Sĩ', code: 'CH', isTrending: false, spotsCount: 3 },
+  { id: 'zurich', name: 'Zurich', country: 'Thụy Sĩ', code: 'CH', lat: 47.3769, lng: 8.5417, isTrending: false, spotsCount: 4 },
+  { id: 'geneva', name: 'Geneva', country: 'Thụy Sĩ', code: 'CH', lat: 46.2044, lng: 6.1432, isTrending: false, spotsCount: 3 },
 ];
 
 export const MOCK_SPOTS_BY_CITY = {

@@ -389,7 +389,12 @@ export default function AccordionTripWizardModal({
 
   // Handlers
   const handleSelectCity = (city) => {
-    setSelectedCity(city);
+    setSelectedCity((prev) => {
+      if ((prev?.id && city?.id && prev.id !== city.id) || (prev?.name && city?.name && prev.name !== city.name)) {
+        setSelectedSpots(new Set());
+      }
+      return city;
+    });
     setCurrentStep(2); // Auto-advance to When?
   };
 

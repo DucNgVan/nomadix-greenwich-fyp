@@ -1269,8 +1269,20 @@ export default function PlanScreen() {
         ? selectedSpotDetails
         : citySpotsCatalog.filter((s) => selectedSpots?.includes(s.id));
 
-    // Step 1: Immediately construct & save local baseline trip so UI responds instantly (zero delay)
-    const spotsToUse = chosenSpots.length > 0 ? chosenSpots : citySpotsCatalog;
+    // Step 1: Merge user must-include spots + remaining catalog spots so multi-day fallback is never truncated to only 4 picks
+    const desiredMinFallbackStops = Math.max(chosenSpots.length, totalDays * 3);
+    const seenFallbackKeys = new Set();
+    const spotsToUse = [];
+    for (const sp of [...chosenSpots, ...citySpotsCatalog]) {
+      if (!sp) continue;
+      const key = String(sp.id || sp.name || '').toLowerCase().trim();
+      if (!key || seenFallbackKeys.has(key)) continue;
+      seenFallbackKeys.add(key);
+      spotsToUse.push(sp);
+      if (spotsToUse.length >= Math.max(desiredMinFallbackStops, citySpotsCatalog.length) && spotsToUse.length >= desiredMinFallbackStops) {
+        break;
+      }
+    }
     const baselineDays = Array.from({ length: totalDays }, (_, dIdx) => ({
       dayNumber: dIdx + 1,
       dayIndex: dIdx + 1,
@@ -1345,6 +1357,7 @@ export default function PlanScreen() {
       try {
         multiAgentResult = await placesStore.generateMultiAgentPlan({
           city: cleanDest,
+          country: cleanCountry,
           daysCount: totalDays,
           budgetPerPerson: budgetPerPersonVal,
           travelMode: travelModeVal,
