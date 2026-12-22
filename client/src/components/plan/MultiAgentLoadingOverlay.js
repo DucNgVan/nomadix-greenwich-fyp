@@ -56,7 +56,7 @@ function mapStageToIndex(stageStr) {
 }
 
 export default function MultiAgentLoadingOverlay({ visible = false, city = 'your destination' }) {
-  const { mode } = useThemeStore();
+  const { mode, colors } = useThemeStore();
   const agentProgress = usePlacesStore((s) => s.agentProgress);
   const [fallbackIdx, setFallbackIdx] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -118,11 +118,11 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
   const activeStageIdx = agentProgress?.stage ? mapStageToIndex(agentProgress.stage) : fallbackIdx;
   const isDark = mode === 'dark';
 
-  // Nomadix Signature Editorial Tokens (Pine Teal #0B7A75 + Midnight Navy #0E1B2C)
-  const canvasBg = isDark ? '#121316' : '#F5F6F2';
-  const cardBg = isDark ? '#1C1D21' : '#FFFFFF';
+  // Nomadix Signature Editorial Tokens synced 1:1 with Mobile root canvas (Pine Teal #0B7A75 + Midnight Navy #0E1B2C)
+  const canvasBg = colors?.background || (isDark ? '#121316' : '#F8FAFC');
+  const cardBg = colors?.card || (isDark ? '#1C1D21' : '#FFFFFF');
   const activeRowBg = isDark ? 'rgba(20, 184, 166, 0.12)' : '#F0FDF9';
-  const borderColor = isDark ? '#2A2D35' : '#E3E6E0';
+  const borderColor = colors?.border || (isDark ? '#2A2D35' : '#E2E8F0');
   const activeBorderColor = isDark ? 'rgba(20, 184, 166, 0.4)' : '#99F6E4';
   const textColor = isDark ? '#FFFFFF' : '#0E1B2C';
   const textSecondary = isDark ? '#CBD5E1' : '#475569';
@@ -318,8 +318,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 40,
-    elevation: 16,
+    zIndex: 5,
+    elevation: 0,
   },
   scrollView: {
     flex: 1,
@@ -329,7 +329,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingTop: 16,
+    paddingBottom: 92,
   },
   innerContainer: {
     width: '100%',

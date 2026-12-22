@@ -325,4 +325,19 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     const scoutDesc = screen.getByText(/Scanning up to 36 GPS-verified local/i);
     expect(scoutDesc.className).not.toContain('truncate');
   });
+
+  it('RED-TD176-WEB-01: Web MultiAgentLoadingOverlay spans smoothly to bottom-0 behind the floating mobile dock with pb-24 safe clearance', () => {
+    usePlacesStore.setState({ isPlanningAi: true, activePlanningCity: 'Hanoi' });
+
+    render(
+      <MemoryRouter>
+        <PlanHubPage />
+      </MemoryRouter>
+    );
+
+    const overlay = screen.getByTestId('web-multi-agent-overlay');
+    expect(overlay.className).toContain('bottom-0');
+    expect(overlay.className).toContain('pb-24');
+    expect(overlay.className).not.toContain('bottom-20');
+  });
 });

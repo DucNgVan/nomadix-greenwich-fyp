@@ -650,6 +650,7 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
     position: 'relative',
+    paddingBottom: 76,
   },
   activePlanLayer: {
     flex: 1,
@@ -669,11 +670,13 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
   },
   bottomBar: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 8,
+    zIndex: 20,
     flexDirection: 'row',
     borderWidth: 1,
-    marginHorizontal: 12,
-    marginBottom: 8,
-    marginTop: 4,
     paddingTop: 8,
     paddingBottom: 8,
     paddingHorizontal: 6,
@@ -681,9 +684,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     shadowColor: '#0E1B2C',
-    shadowOffset: { width: 0, height: 6 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
-    shadowRadius: 14,
+    shadowRadius: 12,
     elevation: 8,
   },
   tabButton: {

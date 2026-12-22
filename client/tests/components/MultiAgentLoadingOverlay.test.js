@@ -3,10 +3,13 @@ import { StyleSheet, ScrollView } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import apiClient from '../../src/api/client';
 import MultiAgentLoadingOverlay from '../../src/components/plan/MultiAgentLoadingOverlay';
+import App from '../../App';
 import PlanScreen from '../../src/screens/plan/PlanScreen';
+import { useAuthStore } from '../../src/stores/auth.store';
+import { useBlueprintStore } from '../../src/stores/blueprint.store';
 import { usePlacesStore } from '../../src/stores/places.store';
 import { useItineraryStore } from '../../src/stores/itinerary.store';
-import { useThemeStore } from '../../src/stores/theme.store';
+import { useThemeStore, lightColors, darkColors } from '../../src/stores/theme.store';
 
 jest.mock('../../src/api/client', () => ({
   __esModule: true,
@@ -155,5 +158,73 @@ describe('TD-99 TDD RED: Full-Screen Multi-Agent Loading Overlay & Rich Timing/T
     const scroll = view.UNSAFE_getByType(ScrollView);
     const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
     expect(contentStyle.flexGrow).toBe(1);
+  });
+
+  test('RED-TD176-MOB-01: MultiAgentLoadingOverlay matches exact Mobile colors.background (no #F5F6F2 cut), removes elevation > tabbar, and clears bottom dock', () => {
+    act(() => {
+      useThemeStore.getState().setThemeMode('light');
+    });
+    const lightView = render(<MultiAgentLoadingOverlay visible={true} city="Da Nang" />);
+    const lightOverlay = StyleSheet.flatten(
+      lightView.getByTestId('multi-agent-loading-overlay').props.style
+    );
+    expect(lightOverlay.backgroundColor).toBe(lightColors.background);
+    expect(lightOverlay.backgroundColor).not.toBe('#F5F6F2');
+    expect(lightOverlay.elevation || 0).toBe(0);
+
+    const scroll = lightView.UNSAFE_getByType(ScrollView);
+    const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+    expect(contentStyle.paddingBottom).toBeGreaterThanOrEqual(88);
+    lightView.unmount();
+
+    act(() => {
+      useThemeStore.getState().setThemeMode('dark');
+    });
+    const darkView = render(<MultiAgentLoadingOverlay visible={true} city="Da Nang" />);
+    const darkOverlay = StyleSheet.flatten(
+      darkView.getByTestId('multi-agent-loading-overlay').props.style
+    );
+    expect(darkOverlay.backgroundColor).toBe(darkColors.background);
+    expect(darkOverlay.elevation || 0).toBe(0);
+  });
+
+  test('RED-TD176-MOB-02: App floating app-bottom-tabbar renders above seamless root canvas background with matching overlay color and higher zIndex', () => {
+    useThemeStore.getState().setThemeMode('light');
+    useAuthStore.setState({
+      user: { id: 'u-td176-1', fullName: 'Nguyen Van Duc', email: 'duc@nomadix.vn' },
+      isAuthenticated: true,
+      isGuest: false,
+    });
+    useBlueprintStore.setState({
+      blueprints: [],
+      savedBlueprintIds: [],
+      isLoading: false,
+      fetchBlueprints: jest.fn().mockResolvedValue([]),
+    });
+    useItineraryStore.setState({
+      trips: [],
+      currentTrip: null,
+      isLoading: false,
+      error: null,
+      fetchTrips: jest.fn().mockResolvedValue([]),
+    });
+    usePlacesStore.setState({
+      isGeneratingMultiAgent: true,
+      activePlanningCity: 'Da Nang',
+    });
+
+    const appView = render(<App initialHasCompletedOnboarding={true} initialTab="plan" />);
+    const safeAreaStyle = StyleSheet.flatten(appView.getByTestId('app-root-safe-area').props.style);
+    const overlayStyle = StyleSheet.flatten(
+      appView.getByTestId('multi-agent-loading-overlay').props.style
+    );
+    const bottomBarStyle = StyleSheet.flatten(
+      appView.getByTestId('app-bottom-tabbar').props.style
+    );
+
+    expect(bottomBarStyle.position).toBe('absolute');
+    expect(bottomBarStyle.bottom).toBeGreaterThanOrEqual(4);
+    expect(bottomBarStyle.zIndex).toBeGreaterThan(overlayStyle.zIndex || 0);
+    expect(overlayStyle.backgroundColor).toBe(safeAreaStyle.backgroundColor);
   });
 });

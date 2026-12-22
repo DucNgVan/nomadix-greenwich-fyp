@@ -84,7 +84,7 @@ export default function MultiAgentLoadingOverlay({ visible, city }: Props) {
       data-testid="web-multi-agent-overlay"
       role="status"
       aria-live="polite"
-      className="fixed top-16 right-0 bottom-20 left-0 lg:left-64 lg:bottom-0 z-20 bg-[#F5F6F2]/95 dark:bg-[#121316]/95 backdrop-blur-md text-[#0E1B2C] dark:text-white flex flex-col p-4 sm:p-6 overflow-y-auto"
+      className="fixed top-16 right-0 bottom-0 left-0 lg:left-64 z-20 bg-[#F5F6F2]/95 dark:bg-[#121316]/95 backdrop-blur-md text-[#0E1B2C] dark:text-white flex flex-col p-4 pb-24 sm:p-6 lg:pb-6 overflow-y-auto"
     >
       <div
         data-testid="web-ma-card"
