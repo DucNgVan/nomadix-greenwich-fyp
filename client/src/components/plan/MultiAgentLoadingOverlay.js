@@ -5,8 +5,7 @@ import {
   StyleSheet,
   Animated,
   ActivityIndicator,
-  Modal,
-  StatusBar,
+  ScrollView,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore } from '../../stores/places.store';
@@ -96,22 +95,15 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
   )}%`;
 
   return (
-    <Modal
-      visible={true}
-      transparent={false}
-      statusBarTranslucent={true}
-      presentationStyle="overFullScreen"
-      animationType="fade"
-      onRequestClose={() => {}}
+    <View
+      testID="multi-agent-loading-overlay"
+      style={[styles.overlay, { backgroundColor: backdropBg }]}
     >
-      <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={backdropBg}
-        translucent={true}
-      />
-      <View
-        testID="multi-agent-loading-overlay"
-        style={[styles.overlay, { backgroundColor: backdropBg }]}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        style={{ width: '100%' }}
       >
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
           <Animated.View
@@ -205,20 +197,29 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
             })}
           </View>
         </View>
-      </View>
-    </Modal>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 40,
+    elevation: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 32,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 20,
   },
   card: {
     width: '100%',

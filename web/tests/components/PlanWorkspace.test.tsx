@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import AppShell from '../../src/components/layout/AppShell';
 import PlanHubPage from '../../src/pages/plan/PlanHubPage';
 import PlanDetailPage from '../../src/pages/plan/PlanDetailPage';
 import { useItineraryStore } from '../../src/stores/itinerary.store';
@@ -260,5 +261,40 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     await waitFor(() => {
       expect(screen.getByText(/nomadix\.app\/recap\/abc123/i)).toBeInTheDocument();
     });
+  });
+
+  it('RED-TD173-WEB-01: Web MultiAgentLoadingOverlay scopes only inside /plan below navigation bars so user can freely switch tabs and shows generating badge on Plan link', () => {
+    usePlacesStore.setState({ isPlanningAi: true, activePlanningCity: 'Hanoi' });
+
+    render(
+      <MemoryRouter initialEntries={['/plan']}>
+        <AppShell>
+          <Routes>
+            <Route path="/plan" element={<PlanHubPage />} />
+            <Route path="/explore" element={<div data-testid="web-explore-stub">Explore Stub Screen</div>} />
+            <Route path="/flights" element={<div data-testid="web-flights-stub">Flights Stub Screen</div>} />
+          </Routes>
+        </AppShell>
+      </MemoryRouter>
+    );
+
+    const overlay = screen.getByTestId('web-multi-agent-overlay');
+    expect(overlay).toBeInTheDocument();
+    expect(overlay.className).not.toContain('z-[70]');
+    expect(overlay.className).not.toContain('inset-0');
+    expect(overlay.className).toContain('z-20');
+
+    // Switch tab to Explore while Plan AI generation runs in background
+    const exploreLinks = screen.getAllByRole('link', { name: /Explore/i });
+    fireEvent.click(exploreLinks[0]);
+
+    expect(screen.getByTestId('web-explore-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('web-multi-agent-overlay')).toBeNull();
+    expect(screen.getAllByTestId('web-plan-generating-dot').length).toBeGreaterThan(0);
+
+    // Return to Plan tab and overlay is still active
+    const planLinks = screen.getAllByRole('link', { name: /Plan/i });
+    fireEvent.click(planLinks[0]);
+    expect(screen.getByTestId('web-multi-agent-overlay')).toBeInTheDocument();
   });
 });

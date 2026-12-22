@@ -1,4 +1,12 @@
 const OpenTripMapProvider = require('./opentripmap.provider');
+const { calculateHaversineDistance } = require('../utils/geo.util');
+const {
+  searchWorldCities,
+  getWorldCitiesStats,
+  getSupportedCountries,
+  resolveCountryCodeHint: resolveGlobalCountryCode,
+  expandExonymQuery,
+} = require('../data/globalCitiesIndex');
 
 function isoCodeToFlag(countryCode = '') {
   const code = String(countryCode || '').trim().toUpperCase();
@@ -38,9 +46,9 @@ const COUNTRY_HINT_ALIASES = {
 
 function resolveCountryCodeHint(countryHint = '') {
   const norm = normalizeCitySearchKey(countryHint);
-  if (!norm || norm === 'worldwide' || norm === 'international') return '';
+  if (!norm || norm === 'all' || norm === 'worldwide' || norm === 'international') return '';
   if (/^[a-z]{2}$/.test(norm)) return norm.toUpperCase();
-  return COUNTRY_HINT_ALIASES[norm] || '';
+  return COUNTRY_HINT_ALIASES[norm] || resolveGlobalCountryCode(countryHint) || '';
 }
 
 const GLOBAL_CURATED_CITIES = [
@@ -140,15 +148,26 @@ class PlacesProvider {
     this.fetchClient = this._defaultFetchClient.bind(this);
   }
 
+  getWorldCitiesStats() {
+    return getWorldCitiesStats();
+  }
+
+  getSupportedCountries() {
+    return getSupportedCountries();
+  }
+
   async _defaultFetchClient(city, category, query) {
+    const cityGeo = await this.geocodeCity(city);
+    const canonicalCityName = cityGeo?.name || city;
+
     // 1. If external Foursquare API key is available, query Foursquare Places v3
     if (this.foursquareApiKey && this.foursquareApiKey !== 'mock_key') {
       const params = new URLSearchParams({
-        near: city,
+        near: canonicalCityName,
         limit: '50',
       });
       if (query) params.append('query', query);
-      
+
       const response = await fetch(`https://api.foursquare.com/v3/places/search?${params.toString()}`, {
         headers: {
           Authorization: this.foursquareApiKey,
@@ -164,13 +183,13 @@ class PlacesProvider {
       }
     }
 
-    // 2. OpenTripMap Provider (Sync-and-Serve API)
+    // 2. OpenTripMap Provider (Sync-and-Serve API) using canonical geocoded city name
     if (this.openTripMapProvider && this.openTripMapProvider.apiKey) {
       try {
-        const otmPlaces = await this.openTripMapProvider.searchPlacesByCity(city);
+        const otmPlaces = await this.openTripMapProvider.searchPlacesByCity(canonicalCityName);
         if (otmPlaces && otmPlaces.length > 0) {
           // Verify OpenTripMap did not silently return generic Da Nang fallback for a non-Vietnam city
-          const normCity = normalizeCitySearchKey(city);
+          const normCity = normalizeCitySearchKey(canonicalCityName);
           const isDaNangQuery = normCity.includes('da nang') || normCity.includes('danang');
           const looksLikeForeignDefault =
             !isDaNangQuery &&
@@ -191,7 +210,6 @@ class PlacesProvider {
     }
 
     // 3. Worldwide Wikipedia GeoSearch around the city's real geocoded GPS coordinates (zero-key global coverage)
-    const cityGeo = await this.geocodeCity(city);
     if (cityGeo && Number.isFinite(cityGeo.lat) && Number.isFinite(cityGeo.lng)) {
       const wikiPlaces = await this._searchWikipediaGeoPlaces(cityGeo);
       if (wikiPlaces.length > 0) {
@@ -206,30 +224,64 @@ class PlacesProvider {
   }
 
   /**
-   * Search ANY city, town, island, or destination worldwide using Open-Meteo Global Geocoding + Mapbox Geocoding v5.
+   * Search ANY city, town, island, or destination worldwide using 135k+ GeoNames Index + Open-Meteo + Mapbox Geocoding.
    */
   async searchGlobalCities(query = '', limit = 12, { countryHint = '' } = {}) {
     const cleanQ = String(query || '').trim();
-    const maxItems = Math.min(25, Math.max(1, Number(limit) || 12));
+    const maxItems = Math.min(50, Math.max(1, Number(limit) || 12));
+    const ccHint = resolveCountryCodeHint(countryHint);
 
     if (!cleanQ) {
+      if (ccHint) {
+        const curatedInCountry = GLOBAL_CURATED_CITIES
+          .filter((c) => c.countryCode === ccHint)
+          .map((c) => ({ ...c, source: 'CURATED_GLOBAL' }));
+        const indexInCountry = searchWorldCities({ query: '', countryHint: ccHint, limit: maxItems });
+        const seen = new Set();
+        const combined = [];
+        for (const item of [...curatedInCountry, ...indexInCountry]) {
+          const key = `${collapseCityKey(item.name)}::${item.countryCode}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          combined.push(item);
+          if (combined.length >= maxItems) break;
+        }
+        return combined;
+      }
       return GLOBAL_CURATED_CITIES.slice(0, maxItems);
     }
 
     const normQ = normalizeCitySearchKey(cleanQ);
     const collapsedQ = collapseCityKey(cleanQ);
-    const ccHint = resolveCountryCodeHint(countryHint);
+    const exonym = expandExonymQuery(cleanQ);
+    const queryAsCountry = resolveCountryCodeHint(cleanQ);
+    const omQueryTerm = exonym?.name || cleanQ;
     const candidateMap = new Map();
 
     const scoreCandidate = (entry) => {
       let score = 0;
       const entryCollapsed = collapseCityKey(entry.name);
       const entryNames = [entry.name, ...(Array.isArray(entry.aliases) ? entry.aliases : [])];
-      if (entryNames.some((n) => collapseCityKey(n) === collapsedQ)) score += 500;
-      else if (entryCollapsed.startsWith(collapsedQ)) score += 220;
+      if (
+        entryNames.some(
+          (n) =>
+            collapseCityKey(n) === collapsedQ ||
+            (exonym && collapseCityKey(n) === collapseCityKey(exonym.name))
+        )
+      ) {
+        score += 550;
+      } else if (entryCollapsed.startsWith(collapsedQ)) {
+        score += 220;
+      }
 
       if (ccHint && entry.countryCode === ccHint) score += 400;
+      if (queryAsCountry && entry.countryCode === queryAsCountry) {
+        score += 360;
+        if (entry.isCapital) score += 180;
+      }
+      if (exonym?.countryCode && entry.countryCode === exonym.countryCode) score += 320;
       if (entry.source === 'CURATED_GLOBAL') score += 250;
+      else if (entry.source === 'WORLD_CITIES_INDEX') score += entry.isCapital ? 160 : 80;
       else if (entry.source === 'MAPBOX_GEOCODING') score += 50;
 
       const pop = Number(entry.population || 0);
@@ -247,6 +299,7 @@ class PlacesProvider {
       const lng = Number(item.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       const cc = String(item.countryCode || item.code || '').toUpperCase().slice(0, 2);
+      if (ccHint && cc && cc !== ccHint) return;
       const normalizedItem = {
         id:
           item.id ||
@@ -260,6 +313,7 @@ class PlacesProvider {
         lat,
         lng,
         population: Number(item.population || 0),
+        isCapital: Boolean(item.isCapital),
         spotsCount: Number(item.spotsCount || 15),
         aliases: item.aliases,
         source: item.source || 'GLOBAL_GEOCODER',
@@ -268,19 +322,33 @@ class PlacesProvider {
 
       const dedupKey = `${collapseCityKey(normalizedItem.name)}::${cc || normalizeCitySearchKey(normalizedItem.country)}::${lat.toFixed(1)},${lng.toFixed(1)}`;
       const existing = candidateMap.get(dedupKey);
-      if (!existing || normalizedItem._score > existing._score) {
+      if (
+        !existing ||
+        normalizedItem._score > existing._score ||
+        (normalizedItem._score === existing._score && !existing.region && normalizedItem.region)
+      ) {
         candidateMap.set(dedupKey, normalizedItem);
       }
     };
 
-    // 1. Open-Meteo Global Geocoding API (request larger pool so populated cities outrank 0-pop hamlets)
+    // 1. Offline 135k+ GeoNames Global Cities Index (instant, supports country names & Vietnamese exonyms)
+    const worldHits = searchWorldCities({
+      query: cleanQ,
+      countryHint: ccHint,
+      limit: Math.max(25, maxItems * 2),
+    });
+    for (const wc of worldHits) {
+      pushCity(wc);
+    }
+
+    // 2. Open-Meteo Global Geocoding API (supplements small towns < 1,000 pop & admin regions)
     const omCount = Math.max(15, maxItems);
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4500);
       try {
         const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-          cleanQ
+          omQueryTerm
         )}&count=${omCount}&language=en&format=json`;
         const res = await fetch(omUrl, { signal: controller.signal });
         if (res && res.ok) {
@@ -307,7 +375,7 @@ class PlacesProvider {
       }
     } catch (_) {}
 
-    // 2. Mapbox Geocoding v5 supplement when token is configured
+    // 3. Mapbox Geocoding v5 supplement when token is configured
     const token = this.mapboxToken || process.env.MAPBOX_ACCESS_TOKEN;
     if (token) {
       try {
@@ -315,7 +383,7 @@ class PlacesProvider {
         const timer = setTimeout(() => controller.abort(), 4000);
         try {
           const mbUrl = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
-            cleanQ
+            omQueryTerm
           )}.json?types=place,locality,region&limit=${Math.min(8, maxItems)}&access_token=${encodeURIComponent(
             token
           )}`;
@@ -344,13 +412,13 @@ class PlacesProvider {
       } catch (_) {}
     }
 
-    // 3. Curated local worldwide matches (with multilingual & Vietnamese diacritic aliases)
+    // 4. Curated local worldwide matches (with multilingual & Vietnamese diacritic aliases)
     for (const c of GLOBAL_CURATED_CITIES) {
       const aliasList = [c.name, ...(Array.isArray(c.aliases) ? c.aliases : [])];
       const matchesNameOrAlias = aliasList.some(
         (n) => normalizeCitySearchKey(n).includes(normQ) || collapseCityKey(n).includes(collapsedQ)
       );
-      if (matchesNameOrAlias || normalizeCitySearchKey(c.country).includes(normQ)) {
+      if (matchesNameOrAlias || normalizeCitySearchKey(c.country).includes(normQ) || (queryAsCountry && c.countryCode === queryAsCountry)) {
         pushCity({ ...c, source: 'CURATED_GLOBAL' });
       }
     }
@@ -638,12 +706,36 @@ class PlacesProvider {
       places = this._getCuratedCatalog(city, resolvedCityGeo);
     }
 
+    if (!resolvedCityGeo) {
+      try {
+        resolvedCityGeo = await this.geocodeCity(city);
+      } catch (_) {}
+    }
+
+    if (
+      resolvedCityGeo &&
+      Number.isFinite(Number(resolvedCityGeo.lat)) &&
+      Number.isFinite(Number(resolvedCityGeo.lng)) &&
+      Array.isArray(places) &&
+      places.length > 0
+    ) {
+      // Discard foreign-continent / wrong-city hits (e.g., > 65km away from cityGeo)
+      places = places.filter((p) => {
+        const pLat = Number(p.lat);
+        const pLng = Number(p.lng);
+        if (!Number.isFinite(pLat) || !Number.isFinite(pLng) || (pLat === 0 && pLng === 0)) {
+          return true;
+        }
+        return (
+          calculateHaversineDistance(
+            { lat: Number(resolvedCityGeo.lat), lng: Number(resolvedCityGeo.lng) },
+            { lat: pLat, lng: pLng }
+          ) <= 65
+        );
+      });
+    }
+
     if (!places || places.length === 0) {
-      if (!resolvedCityGeo) {
-        try {
-          resolvedCityGeo = await this.geocodeCity(city);
-        } catch (_) {}
-      }
       places = this._getCuratedCatalog(city, resolvedCityGeo);
     }
 

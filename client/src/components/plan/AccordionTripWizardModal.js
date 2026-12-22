@@ -118,12 +118,22 @@ export default function AccordionTripWizardModal({
       list = list.filter((c) => c.code === selectedCountryCode);
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      list = list.filter(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          c.country.toLowerCase().includes(q)
-      );
+      const normText = (v) =>
+        String(v || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[\u0110\u0111]/g, 'd')
+          .toLowerCase()
+          .trim();
+      const q = normText(searchQuery);
+      list = list.filter((c) => {
+        const aliasHit = Array.isArray(c.aliases) && c.aliases.some((a) => normText(a).includes(q));
+        return (
+          aliasHit ||
+          normText(c.name).includes(q) ||
+          normText(c.country).includes(q)
+        );
+      });
     }
     return list;
   }, [searchQuery, selectedCountryCode]);
@@ -131,11 +141,30 @@ export default function AccordionTripWizardModal({
   const placesStore = usePlacesStore();
   const fetchPlaces = placesStore?.fetchPlaces;
   const searchGlobalCities = placesStore?.searchGlobalCities;
+  const fetchSupportedCountries = placesStore?.fetchSupportedCountries;
   const fetchFavoritePlaces = placesStore?.fetchFavoritePlaces;
+  const supportedCountries = placesStore?.supportedCountries || [];
   const apiPlaces = placesStore?.places || [];
   const favoritePlaces = placesStore?.favoritePlaces || [];
   const [liveGlobalCities, setLiveGlobalCities] = useState([]);
   const [isLoadingGlobalCities, setIsLoadingGlobalCities] = useState(false);
+
+  const countryFilterOptions = React.useMemo(() => {
+    const merged = [...MOCK_COUNTRIES];
+    const seen = new Set(merged.map((c) => String(c.code || '').toUpperCase()));
+    for (const sc of supportedCountries) {
+      const code = String(sc?.code || '').toUpperCase();
+      if (!code || seen.has(code)) continue;
+      seen.add(code);
+      merged.push({
+        id: code,
+        code,
+        name: sc.name || code,
+        flag: sc.flag || '🌍',
+      });
+    }
+    return merged;
+  }, [supportedCountries]);
 
   React.useEffect(() => {
     if (visible && typeof fetchFavoritePlaces === 'function') {
@@ -144,12 +173,19 @@ export default function AccordionTripWizardModal({
         if (res && typeof res.catch === 'function') res.catch(() => {});
       } catch {}
     }
-  }, [visible, fetchFavoritePlaces]);
+    if (visible && typeof fetchSupportedCountries === 'function') {
+      try {
+        const res = fetchSupportedCountries();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch {}
+    }
+  }, [visible, fetchFavoritePlaces, fetchSupportedCountries]);
 
-  // Live worldwide city autocomplete (supports ANY city/island/town on Earth)
+  // Live worldwide city autocomplete (supports 135k+ cities & country filtering globally)
   React.useEffect(() => {
     const q = searchQuery.trim();
-    if (!visible || currentStep !== 1 || q.length < 2 || typeof searchGlobalCities !== 'function') {
+    const hasCountry = Boolean(selectedCountryCode && selectedCountryCode !== 'ALL');
+    if (!visible || currentStep !== 1 || (q.length < 2 && !hasCountry) || typeof searchGlobalCities !== 'function') {
       setLiveGlobalCities([]);
       setIsLoadingGlobalCities(false);
       return undefined;
@@ -158,7 +194,11 @@ export default function AccordionTripWizardModal({
     let cancelled = false;
     const executeSearch = () => {
       setIsLoadingGlobalCities(true);
-      Promise.resolve(searchGlobalCities(q))
+      Promise.resolve(
+        hasCountry
+          ? searchGlobalCities(q, 24, { country: selectedCountryCode })
+          : searchGlobalCities(q)
+      )
         .then((list) => {
           if (!cancelled) {
             setLiveGlobalCities(Array.isArray(list) ? list : []);
@@ -184,7 +224,7 @@ export default function AccordionTripWizardModal({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, visible, currentStep, searchGlobalCities]);
+  }, [searchQuery, selectedCountryCode, visible, currentStep, searchGlobalCities]);
 
   // Automatically fetch real OpenTripMap places whenever selectedCity changes or on mount
   React.useEffect(() => {
@@ -202,9 +242,13 @@ export default function AccordionTripWizardModal({
 
   // City Spots Data (Merges offline catalog with live OpenTripMap API places)
   const cityData = useMemo(() => {
+    const selectedCoords =
+      Number.isFinite(Number(selectedCity?.lat)) && Number.isFinite(Number(selectedCity?.lng))
+        ? { lat: Number(selectedCity.lat), lng: Number(selectedCity.lng) }
+        : null;
     const baseData =
       MOCK_SPOTS_BY_CITY[selectedCity?.name] ||
-      getCitySpotsCatalog(selectedCity?.name, selectedCity?.country);
+      getCitySpotsCatalog(selectedCity?.name, selectedCity?.country, selectedCoords);
 
     const normFavCity = (val) =>
       String(val || '')
@@ -272,8 +316,8 @@ export default function AccordionTripWizardModal({
         subtitle: p.address || `${p.city || selectedCity?.name} • OpenTripMap`,
         rating: p.rating || 4.8,
         duration: p.suggestedDuration ? parseFloat(p.suggestedDuration) : 1.5,
-        lat: p.lat || 16.06,
-        lng: p.lng || 108.22,
+        lat: p.lat ?? selectedCity?.lat,
+        lng: p.lng ?? selectedCity?.lng,
         address: p.address || `${selectedCity?.name}`,
         description: p.description || `${p.name} is a premier attraction in ${selectedCity?.name}.`,
         rate: p.rate || 3,
@@ -432,19 +476,43 @@ export default function AccordionTripWizardModal({
           category: s.category || cat.title || cat.id || 'Sights',
         }))
       );
+      const resolvedCenter =
+        Number.isFinite(Number(selectedCity?.lat)) && Number.isFinite(Number(selectedCity?.lng))
+          ? { lat: Number(selectedCity.lat), lng: Number(selectedCity.lng) }
+          : null;
+      const isCoordNearCenter = (sLat, sLng) => {
+        if (!resolvedCenter || !Number.isFinite(sLat) || !Number.isFinite(sLng)) return true;
+        const dLat = ((sLat - resolvedCenter.lat) * Math.PI) / 180;
+        const dLng = ((sLng - resolvedCenter.lng) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos((resolvedCenter.lat * Math.PI) / 180) *
+            Math.cos((sLat * Math.PI) / 180) *
+            Math.sin(dLng / 2) ** 2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) <= 100;
+      };
       const selectedSpotDetails = allCatalogSpots
         .filter((s) => selectedSpots.has(s.id))
-        .map((s) => ({
-          id: s.id,
-          name: s.name,
-          category: s.category || 'Sights',
-          lat: typeof s.lat === 'number' ? s.lat : Number(s.lat) || undefined,
-          lng: typeof s.lng === 'number' ? s.lng : Number(s.lng) || undefined,
-          address: s.address || s.subtitle || '',
-          duration: s.duration || 1.5,
-          rating: s.rating || 4.6,
-          image: s.image || null,
-        }));
+        .map((s) => {
+          const rawLat = typeof s.lat === 'number' ? s.lat : Number(s.lat);
+          const rawLng = typeof s.lng === 'number' ? s.lng : Number(s.lng);
+          const hasValidCoord =
+            Number.isFinite(rawLat) &&
+            Number.isFinite(rawLng) &&
+            !(rawLat === 0 && rawLng === 0) &&
+            isCoordNearCenter(rawLat, rawLng);
+          return {
+            id: s.id,
+            name: s.name,
+            category: s.category || 'Sights',
+            lat: hasValidCoord ? rawLat : undefined,
+            lng: hasValidCoord ? rawLng : undefined,
+            address: s.address || s.subtitle || '',
+            duration: s.duration || 1.5,
+            rating: s.rating || 4.6,
+            image: s.image || null,
+          };
+        });
       const resolvedStayInfo = stayType === 'skip' ? null : (assignedHotel || cityData?.stay || null);
       const parsedAnchors = parseAnchorPointsText(anchorInput);
       onComplete({
@@ -569,8 +637,8 @@ export default function AccordionTripWizardModal({
               />
             </View>
 
-            {/* Live Worldwide Geocoder Results + 1-Tap Custom Destination */}
-            {searchQuery.trim().length >= 2 ? (
+            {/* Live Worldwide Geocoder Results (Search or Selected Country) + 1-Tap Custom Destination */}
+            {(searchQuery.trim().length >= 2 || (selectedCountryCode && selectedCountryCode !== 'ALL')) ? (
               <View style={styles.sectionBlock}>
                 <Text style={styles.sectionEyebrow}>
                   {isLoadingGlobalCities ? 'Searching Worldwide...' : 'Worldwide Matches'}
@@ -604,9 +672,10 @@ export default function AccordionTripWizardModal({
                     </TouchableOpacity>
                   ))}
 
-                  {!liveGlobalCities.some(
-                    (c) => c.name?.toLowerCase() === searchQuery.trim().toLowerCase()
-                  ) &&
+                  {searchQuery.trim().length >= 2 &&
+                    !liveGlobalCities.some(
+                      (c) => c.name?.toLowerCase() === searchQuery.trim().toLowerCase()
+                    ) &&
                     !filteredTrending.some(
                       (c) => c.name?.toLowerCase() === searchQuery.trim().toLowerCase()
                     ) && (
@@ -653,7 +722,7 @@ export default function AccordionTripWizardModal({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.countryFilterScroll}
               >
-                {MOCK_COUNTRIES.map((ctry) => {
+                {countryFilterOptions.map((ctry) => {
                   const isActive = selectedCountryCode === ctry.code;
                   const filterCode = ctry.code.toLowerCase() === 'all' ? 'all' : (ctry.code || ctry.id);
                   return (
@@ -769,7 +838,7 @@ export default function AccordionTripWizardModal({
                     <View style={styles.trendingLeft}>
                       <View style={styles.trendingFlag}>
                         <Text style={{ fontSize: 18 }}>
-                          {MOCK_COUNTRIES.find((c) => c.code === city.code)?.flag || '🌍'}
+                          {city.flag || countryFilterOptions.find((c) => c.code === city.code)?.flag || '🌍'}
                         </Text>
                       </View>
                       <View>

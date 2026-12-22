@@ -46,11 +46,11 @@ import apiClient, { toServerOrigin } from '../../api/client';
 import { joinTripRoom, leaveTripRoom } from '../../realtime/chatSocket';
 import { pickImageFromDevice } from '../../utils/imagePicker.util';
 import { computeSmartBillSplit, parseCurrencyNumber } from '../../utils/expenseSplit.util';
-import { MOCK_SPOTS_BY_CITY } from '../../data/mockPlanData';
+import { MOCK_SPOTS_BY_CITY, getCitySpotsCatalog } from '../../data/mockPlanData';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
-export default function PlanScreen() {
+export default function PlanScreen({ isTabActive = true } = {}) {
   const { mode, colors: themeColors } = useThemeStore();
   const sharePlanToFeed = useSocialStore((s) => s.sharePlanToFeed);
   const updateTripPrivacy = useBlueprintStore((s) => s.updateTripPrivacy);
@@ -1263,11 +1263,36 @@ export default function PlanScreen() {
     const travelersCountVal =
       wizardResult.travelersCount || (travelModeVal === 'group' ? 3 : 1);
 
-    const citySpotsCatalog = MOCK_SPOTS_BY_CITY[cleanDest]?.categories?.flatMap((c) => c.spots) || [];
+    const catalogEntry =
+      MOCK_SPOTS_BY_CITY[cleanDest] ||
+      getCitySpotsCatalog(cleanDest, cleanCountry, cityCoords);
+    const citySpotsCatalog = catalogEntry?.categories?.flatMap((c) => c.spots) || [];
     const chosenSpots =
       Array.isArray(selectedSpotDetails) && selectedSpotDetails.length > 0
         ? selectedSpotDetails
         : citySpotsCatalog.filter((s) => selectedSpots?.includes(s.id));
+
+    // Guard against foreign-continent coordinates (e.g. legacy 40.71xx NY leak) when target cityCoords is known
+    const isSpotNearCityCenter = (latVal, lngVal) => {
+      if (
+        !cityCoords ||
+        !Number.isFinite(Number(cityCoords.lat)) ||
+        !Number.isFinite(Number(cityCoords.lng)) ||
+        !Number.isFinite(latVal) ||
+        !Number.isFinite(lngVal)
+      ) {
+        return true;
+      }
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(latVal - Number(cityCoords.lat));
+      const dLng = toRad(lngVal - Number(cityCoords.lng));
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(Number(cityCoords.lat))) *
+          Math.cos(toRad(latVal)) *
+          Math.sin(dLng / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) <= 80;
+    };
 
     // Step 1: Merge user must-include spots + remaining catalog spots so multi-day fallback is never truncated to only 4 picks
     const desiredMinFallbackStops = Math.max(chosenSpots.length, totalDays * 3);
@@ -1293,8 +1318,16 @@ export default function PlanScreen() {
         .map((sp, idx) => {
           const fallbackLat = Number.isFinite(Number(cityCoords?.lat)) ? Number(cityCoords.lat) : 16.0678;
           const fallbackLng = Number.isFinite(Number(cityCoords?.lng)) ? Number(cityCoords.lng) : 108.2208;
-          const stopLat = Number(sp.lat ?? sp.location?.coordinates?.lat ?? fallbackLat);
-          const stopLng = Number(sp.lng ?? sp.location?.coordinates?.lng ?? fallbackLng);
+          const rawLat = Number(sp.lat ?? sp.location?.coordinates?.lat);
+          const rawLng = Number(sp.lng ?? sp.location?.coordinates?.lng);
+          const rawValid =
+            Number.isFinite(rawLat) &&
+            Number.isFinite(rawLng) &&
+            !(rawLat === 0 && rawLng === 0) &&
+            isSpotNearCityCenter(rawLat, rawLng);
+          const offsetAngle = ((dIdx * 5 + idx) * 60 * Math.PI) / 180;
+          const stopLat = rawValid ? rawLat : Number((fallbackLat + Math.sin(offsetAngle) * 0.005).toFixed(5));
+          const stopLng = rawValid ? rawLng : Number((fallbackLng + Math.cos(offsetAngle) * 0.005).toFixed(5));
           return {
             id: sp.id || `spot-${dIdx}-${idx}`,
             name: sp.name,
@@ -2825,10 +2858,6 @@ export default function PlanScreen() {
           </View>
           {renderCreateTripModal()}
           {renderPlanManageModals()}
-          <MultiAgentLoadingOverlay
-            visible={Boolean(placesStore?.isGeneratingMultiAgent)}
-            city={placesStore?.activePlanningCity || 'your destination'}
-          />
           <NewTripModal
             visible={newTripWizardModalVisible}
             onClose={() => setNewTripWizardModalVisible(false)}
@@ -2843,6 +2872,10 @@ export default function PlanScreen() {
             onComplete={handleAccordionWizardComplete}
           />
         </View>
+        <MultiAgentLoadingOverlay
+          visible={Boolean(placesStore?.isGeneratingMultiAgent) && isTabActive}
+          city={placesStore?.activePlanningCity || 'your destination'}
+        />
       </View>
     );
   }
@@ -6284,7 +6317,7 @@ export default function PlanScreen() {
       </View>
 
       <MultiAgentLoadingOverlay
-        visible={Boolean(placesStore?.isGeneratingMultiAgent)}
+        visible={Boolean(placesStore?.isGeneratingMultiAgent) && isTabActive}
         city={placesStore?.activePlanningCity || 'your destination'}
       />
 

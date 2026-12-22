@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Compass,
@@ -14,6 +14,7 @@ import {
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useNotificationStore, NotificationItem } from '../../stores/notification.store';
+import { usePlacesStore } from '../../stores/places.store';
 import { getInitials, getLevelFrameSpec } from '../../utils/format';
 import ServerStatusBanner from '../common/ServerStatusBanner';
 import NotificationToastBanner from '../common/NotificationToastBanner';
@@ -36,9 +37,15 @@ export default function AppShell({ children, onSelectNotification }: Props) {
   const { mode, toggleTheme } = useThemeStore();
   const { user, isGuest, logout } = useAuthStore();
   const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const isPlanningAi = usePlacesStore((s) => Boolean(s.isPlanningAi));
+  const setCurrentAppRoute = usePlacesStore((s) => s.setCurrentAppRoute);
   const [notifOpen, setNotifOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setCurrentAppRoute?.(location.pathname);
+  }, [location.pathname, setCurrentAppRoute]);
 
   const isDark = mode === 'dark';
   const frame = getLevelFrameSpec(user?.level || 1);
@@ -46,7 +53,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
   return (
     <div className="min-h-screen flex bg-[#F5F6F2] dark:bg-[#121316] text-[#0E1B2C] dark:text-white">
       {/* Desktop Left Navigation Rail */}
-      <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 border-r border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] sticky top-0 h-screen">
+      <aside className="hidden lg:flex lg:flex-col lg:z-30 w-64 shrink-0 border-r border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] sticky top-0 h-screen">
         <div className="px-6 py-5 flex items-center gap-3 border-b border-[#EEF0EB] dark:border-[#2A2D35]">
           <div className="w-10 h-10 rounded-2xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] flex items-center justify-center font-black text-lg shadow-sm">
             N
@@ -74,6 +81,13 @@ export default function AppShell({ children, onSelectNotification }: Props) {
               >
                 <Icon className="w-5 h-5" />
                 <span>{label}</span>
+                {to === '/plan' && isPlanningAi && (
+                  <span
+                    data-testid="web-plan-generating-dot"
+                    aria-label="Generating plan"
+                    className="ml-auto w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"
+                  />
+                )}
               </NavLink>
             );
           })}
@@ -204,7 +218,15 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                   N
                 </span>
               ) : (
-                <Icon className="w-5 h-5" />
+                <span className="relative inline-flex">
+                  <Icon className="w-5 h-5" />
+                  {to === '/plan' && isPlanningAi && (
+                    <span
+                      data-testid="web-plan-generating-dot-mobile"
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
+                    />
+                  )}
+                </span>
               )}
               <span>{label}</span>
             </NavLink>

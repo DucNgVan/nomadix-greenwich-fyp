@@ -207,4 +207,61 @@ describe('TD-170 TDD RED: Web Perfectionist AI Planner (Preferences Input, Packi
     );
     expect(totalStops).toBeGreaterThanOrEqual(8);
   });
+
+  it('RED-TD174-WEB-01: TripWizardModal forwards country filter/search and sanitizes foreign-continent spot coordinates away from New York onto target cityCenter', async () => {
+    const mockCreateTrip = vi.fn().mockResolvedValue({
+      id: 'trip-web-la-1',
+      title: 'Vientiane Laos Escape',
+      days: [],
+    });
+
+    useItineraryStore.setState({
+      trips: [],
+      createTrip: mockCreateTrip,
+    });
+
+    usePlacesStore.setState({
+      cities: [
+        { id: 'city-vientiane-la', name: 'Vientiane', country: 'Laos', countryCode: 'LA', flag: '🇱🇦', lat: 17.9667, lng: 102.6 },
+      ],
+      spots: [
+        { id: 'tainted-ny', name: 'Viengchan Artisan Craft & Souvenir Lane', category: 'Shopping', lat: 40.7165, lng: -74.0015 },
+        { id: 'vte-1', name: 'Pha That Luang', category: 'Culture', lat: 17.9757, lng: 102.6363 },
+      ],
+      favoritePlaces: [],
+      searchGlobalCities: vi.fn().mockResolvedValue([
+        { id: 'city-vientiane-la', name: 'Vientiane', country: 'Laos', countryCode: 'LA', flag: '🇱🇦', lat: 17.9667, lng: 102.6 },
+      ]),
+      searchCitySpots: vi.fn().mockResolvedValue([
+        { id: 'tainted-ny', name: 'Viengchan Artisan Craft & Souvenir Lane', category: 'Shopping', lat: 40.7165, lng: -74.0015 },
+        { id: 'vte-1', name: 'Pha That Luang', category: 'Culture', lat: 17.9757, lng: 102.6363 },
+      ]),
+      fetchFavoritePlaces: vi.fn().mockResolvedValue([]),
+      generateMultiAgentPlan: vi.fn().mockResolvedValue(null),
+    });
+
+    render(<TripWizardModal visible={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+
+    const searchInput = screen.getByPlaceholderText(/Search any city worldwide/i);
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: 'Vientiane' } });
+    fireEvent.click(screen.getByTestId('web-city-option-Vientiane'));
+
+    fireEvent.click(screen.getByRole('button', { name: /4\. Spots/i }));
+    fireEvent.click(screen.getByText('Viengchan Artisan Craft & Souvenir Lane'));
+    fireEvent.click(screen.getByRole('button', { name: /5\. Launch/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate with 5-Agent AI/i }));
+
+    await vi.waitFor(() => {
+      expect(mockCreateTrip).toHaveBeenCalledTimes(1);
+    });
+
+    const payload = mockCreateTrip.mock.calls[0][0];
+    const items = (payload.days || []).flatMap((d: { items?: Array<{ lat?: number; lng?: number }> }) => d.items || []);
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(Math.abs(Number(item.lat) - 17.9667)).toBeLessThan(0.5);
+      expect(Math.abs(Number(item.lng) - 102.6)).toBeLessThan(0.5);
+    }
+  });
 });

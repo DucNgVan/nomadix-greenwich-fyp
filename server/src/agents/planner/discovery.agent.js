@@ -13,12 +13,16 @@ function slugify(str) {
     .slice(0, 32);
 }
 
-async function geocodeWithMapbox(placeName, city) {
+async function geocodeWithMapbox(placeName, city, cityCenter = null) {
   const token = process.env.MAPBOX_ACCESS_TOKEN;
   if (!token || !placeName) return null;
   try {
     const q = encodeURIComponent(`${placeName}, ${city}`);
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1&access_token=${encodeURIComponent(
+    const proximityParam =
+      cityCenter && Number.isFinite(Number(cityCenter.lat)) && Number.isFinite(Number(cityCenter.lng))
+        ? `&proximity=${encodeURIComponent(`${Number(cityCenter.lng)},${Number(cityCenter.lat)}`)}`
+        : '';
+    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1${proximityParam}&access_token=${encodeURIComponent(
       token
     )}`;
     const controller = new AbortController();
@@ -128,7 +132,7 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     const coordsValid = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 
     if ((!coordsValid || !isWithinCityBounds(lat, lng, cityCenter)) && geocodeFn) {
-      const geo = await geocodeFn(item.name, city);
+      const geo = await geocodeFn(item.name, city, cityCenter);
       if (geo && isWithinCityBounds(geo.lat, geo.lng, cityCenter)) {
         lat = geo.lat;
         lng = geo.lng;

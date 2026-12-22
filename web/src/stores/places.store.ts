@@ -81,15 +81,19 @@ function normalizeSpot(raw: Record<string, unknown>, idx: number): DiscoveredSpo
 
 interface PlacesState {
   cities: GlobalCity[];
+  supportedCountries: Array<{ code: string; name: string; flag: string; citiesCount?: number }>;
   spots: DiscoveredSpot[];
   favoritePlaces: FavoritePlace[];
   isSearchingCities: boolean;
   isLoadingSpots: boolean;
   isPlanningAi: boolean;
   activePlanningCity: string;
+  currentAppRoute: string;
+  setCurrentAppRoute: (route: string) => void;
   agentProgress: { stage: string; label: string; progressPct: number; iteration: number } | null;
   error: string | null;
-  searchGlobalCities: (query: string, limit?: number) => Promise<GlobalCity[]>;
+  searchGlobalCities: (query: string, limit?: number, country?: string) => Promise<GlobalCity[]>;
+  fetchSupportedCountries: () => Promise<Array<{ code: string; name: string; flag: string; citiesCount?: number }>>;
   searchCitySpots: (city: string, query?: string, category?: string) => Promise<DiscoveredSpot[]>;
   fetchFavoritePlaces: (city?: string) => Promise<FavoritePlace[]>;
   toggleFavoritePlace: (place: Partial<FavoritePlace> & { name: string }) => Promise<{ favorited: boolean; favorites?: FavoritePlace[] } | null>;
@@ -129,12 +133,15 @@ interface PlacesState {
 
 export const usePlacesStore = create<PlacesState>((set, get) => ({
   cities: [],
+  supportedCountries: [],
   spots: [],
   favoritePlaces: [],
   isSearchingCities: false,
   isLoadingSpots: false,
   isPlanningAi: false,
   activePlanningCity: '',
+  currentAppRoute: '',
+  setCurrentAppRoute: (route) => set({ currentAppRoute: String(route || '') }),
   agentProgress: null,
   error: null,
 
@@ -151,24 +158,41 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       error: null,
     }),
 
-  searchGlobalCities: async (query, limit = 12) => {
+  searchGlobalCities: async (query, limit = 20, country = '') => {
     set({ isSearchingCities: true });
     try {
       const res = (await apiClient.get('/places/cities', {
-        params: { q: String(query || '').trim(), limit },
+        params: {
+          q: String(query || '').trim(),
+          limit,
+          ...(country && country !== 'ALL' ? { country } : {}),
+        },
       })) as GlobalCity[] | { data?: GlobalCity[]; cities?: GlobalCity[] };
       const list = Array.isArray(res)
         ? res
-        : Array.isArray(res?.cities)
-        ? res.cities
         : Array.isArray(res?.data)
         ? res.data
+        : Array.isArray(res?.cities)
+        ? res.cities
         : [];
       set({ cities: list, isSearchingCities: false });
       return list;
     } catch {
       set({ isSearchingCities: false });
-      return [];
+      return get().cities;
+    }
+  },
+
+  fetchSupportedCountries: async () => {
+    try {
+      const res = (await apiClient.get('/places/countries')) as
+        | Array<{ code: string; name: string; flag: string; citiesCount?: number }>
+        | { data?: Array<{ code: string; name: string; flag: string; citiesCount?: number }> };
+      const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+      if (list.length > 0) set({ supportedCountries: list });
+      return list;
+    } catch {
+      return get().supportedCountries;
     }
   },
 

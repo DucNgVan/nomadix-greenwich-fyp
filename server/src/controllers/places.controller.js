@@ -8,11 +8,24 @@ class PlacesController {
   async searchCities(req, res, next) {
     try {
       const q = req.query.q || req.query.query || '';
-      const limit = req.query.limit || 12;
-      const cities = await placesService.searchGlobalCities({ q, limit });
+      const limit = req.query.limit || 20;
+      const country = req.query.country || '';
+      const cities = await placesService.searchGlobalCities({ q, limit, country });
       return res.status(200).json({
         success: true,
         data: cities,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async listCountries(req, res, next) {
+    try {
+      const countries = placesService.getSupportedCountries();
+      return res.status(200).json({
+        success: true,
+        data: countries,
       });
     } catch (err) {
       next(err);

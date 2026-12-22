@@ -6,18 +6,39 @@
 export const MOCK_COUNTRIES = [
   { id: 'all', code: 'ALL', name: 'All Destinations', flag: '🌍' },
   { id: 'VN', code: 'VN', name: 'Việt Nam', flag: '🇻🇳' },
-  { id: 'JP', code: 'JP', name: 'Nhật Bản', flag: '🇯🇵' },
-  { id: 'FR', code: 'FR', name: 'Pháp', flag: '🇫🇷' },
-  { id: 'IT', code: 'IT', name: 'Ý', flag: '🇮🇹' },
-  { id: 'US', code: 'US', name: 'Hoa Kỳ', flag: '🇺🇸' },
-  { id: 'GB', code: 'GB', name: 'Vương quốc Anh', flag: '🇬🇧' },
-  { id: 'TH', code: 'TH', name: 'Thái Lan', flag: '🇹🇭' },
+  { id: 'LA', code: 'LA', name: 'Lào', flag: '🇱🇦', aliases: ['Laos', 'Lao'] },
+  { id: 'TH', code: 'TH', name: 'Thái Lan', flag: '🇹🇭', aliases: ['Thailand'] },
+  { id: 'KH', code: 'KH', name: 'Campuchia', flag: '🇰🇭', aliases: ['Cambodia'] },
   { id: 'SG', code: 'SG', name: 'Singapore', flag: '🇸🇬' },
-  { id: 'KR', code: 'KR', name: 'Hàn Quốc', flag: '🇰🇷' },
-  { id: 'AU', code: 'AU', name: 'Úc', flag: '🇦🇺' },
-  { id: 'DE', code: 'DE', name: 'Đức', flag: '🇩🇪' },
-  { id: 'ES', code: 'ES', name: 'Tây Ban Nha', flag: '🇪🇸' },
-  { id: 'CH', code: 'CH', name: 'Thụy Sĩ', flag: '🇨🇭' },
+  { id: 'MY', code: 'MY', name: 'Malaysia', flag: '🇲🇾' },
+  { id: 'ID', code: 'ID', name: 'Indonesia', flag: '🇮🇩' },
+  { id: 'PH', code: 'PH', name: 'Philippines', flag: '🇵🇭' },
+  { id: 'JP', code: 'JP', name: 'Nhật Bản', flag: '🇯🇵', aliases: ['Japan'] },
+  { id: 'KR', code: 'KR', name: 'Hàn Quốc', flag: '🇰🇷', aliases: ['South Korea', 'Korea'] },
+  { id: 'CN', code: 'CN', name: 'Trung Quốc', flag: '🇨🇳', aliases: ['China'] },
+  { id: 'TW', code: 'TW', name: 'Đài Loan', flag: '🇹🇼', aliases: ['Taiwan'] },
+  { id: 'HK', code: 'HK', name: 'Hồng Kông', flag: '🇭🇰', aliases: ['Hong Kong'] },
+  { id: 'IN', code: 'IN', name: 'Ấn Độ', flag: '🇮🇳', aliases: ['India'] },
+  { id: 'AE', code: 'AE', name: 'UAE (Dubai)', flag: '🇦🇪', aliases: ['United Arab Emirates'] },
+  { id: 'FR', code: 'FR', name: 'Pháp', flag: '🇫🇷', aliases: ['France'] },
+  { id: 'IT', code: 'IT', name: 'Ý', flag: '🇮🇹', aliases: ['Italy'] },
+  { id: 'GB', code: 'GB', name: 'Vương quốc Anh', flag: '🇬🇧', aliases: ['United Kingdom', 'UK'] },
+  { id: 'DE', code: 'DE', name: 'Đức', flag: '🇩🇪', aliases: ['Germany'] },
+  { id: 'ES', code: 'ES', name: 'Tây Ban Nha', flag: '🇪🇸', aliases: ['Spain'] },
+  { id: 'CH', code: 'CH', name: 'Thụy Sĩ', flag: '🇨🇭', aliases: ['Switzerland'] },
+  { id: 'NL', code: 'NL', name: 'Hà Lan', flag: '🇳🇱', aliases: ['Netherlands'] },
+  { id: 'PT', code: 'PT', name: 'Bồ Đào Nha', flag: '🇵🇹', aliases: ['Portugal'] },
+  { id: 'CZ', code: 'CZ', name: 'Séc', flag: '🇨🇿', aliases: ['Czechia', 'Czech Republic'] },
+  { id: 'IS', code: 'IS', name: 'Iceland', flag: '🇮🇸' },
+  { id: 'TR', code: 'TR', name: 'Thổ Nhĩ Kỳ', flag: '🇹🇷', aliases: ['Turkey'] },
+  { id: 'US', code: 'US', name: 'Hoa Kỳ', flag: '🇺🇸', aliases: ['United States', 'USA'] },
+  { id: 'CA', code: 'CA', name: 'Canada', flag: '🇨🇦' },
+  { id: 'AU', code: 'AU', name: 'Úc', flag: '🇦🇺', aliases: ['Australia'] },
+  { id: 'NZ', code: 'NZ', name: 'New Zealand', flag: '🇳🇿' },
+  { id: 'BR', code: 'BR', name: 'Brazil', flag: '🇧🇷' },
+  { id: 'PE', code: 'PE', name: 'Peru', flag: '🇵🇪' },
+  { id: 'EG', code: 'EG', name: 'Ai Cập', flag: '🇪🇬', aliases: ['Egypt'] },
+  { id: 'ZA', code: 'ZA', name: 'Nam Phi', flag: '🇿🇦', aliases: ['South Africa'] },
 ];
 
 export const MOCK_CITIES = [
@@ -30,6 +51,13 @@ export const MOCK_CITIES = [
   { id: 'nhatrang', name: 'Nha Trang', country: 'Việt Nam', code: 'VN', lat: 12.2388, lng: 109.1967, isTrending: false, spotsCount: 4 },
   { id: 'phuquoc', name: 'Phú Quốc', country: 'Việt Nam', code: 'VN', lat: 10.2899, lng: 103.984, isTrending: false, spotsCount: 4 },
   { id: 'sapa', name: 'Sa Pa', country: 'Việt Nam', code: 'VN', lat: 22.3364, lng: 103.8438, isTrending: false, spotsCount: 4 },
+
+  // Lào & Campuchia
+  { id: 'vientiane', name: 'Vientiane', country: 'Lào', code: 'LA', lat: 17.9667, lng: 102.6, isTrending: true, spotsCount: 6, aliases: ['Viêng Chăn', 'Vieng Chan', 'Viengchan'] },
+  { id: 'luangprabang', name: 'Luang Prabang', country: 'Lào', code: 'LA', lat: 19.8856, lng: 102.1347, isTrending: true, spotsCount: 5, aliases: ['Luông Pha Băng'] },
+  { id: 'vangvieng', name: 'Vang Vieng', country: 'Lào', code: 'LA', lat: 18.9235, lng: 102.4478, isTrending: false, spotsCount: 4 },
+  { id: 'phnompenh', name: 'Phnom Penh', country: 'Campuchia', code: 'KH', lat: 11.5564, lng: 104.9282, isTrending: false, spotsCount: 5, aliases: ['Phnôm Pênh'] },
+  { id: 'siemreap', name: 'Siem Reap', country: 'Campuchia', code: 'KH', lat: 13.3633, lng: 103.8564, isTrending: true, spotsCount: 6, aliases: ['Xiêm Riệp'] },
 
   // Nhật Bản
   { id: 'tokyo', name: 'Tokyo', country: 'Nhật Bản', code: 'JP', lat: 35.6762, lng: 139.6503, isTrending: true, spotsCount: 5 },
@@ -48,46 +76,56 @@ export const MOCK_CITIES = [
   { id: 'florence', name: 'Florence', country: 'Ý', code: 'IT', lat: 43.7696, lng: 11.2558, isTrending: false, spotsCount: 4 },
   { id: 'milan', name: 'Milan', country: 'Ý', code: 'IT', lat: 45.4642, lng: 9.19, isTrending: false, spotsCount: 4 },
 
-  // Hoa Kỳ
+  // Hoa Kỳ & Canada
   { id: 'newyork', name: 'New York', country: 'Hoa Kỳ', code: 'US', lat: 40.7128, lng: -74.006, isTrending: true, spotsCount: 6 },
   { id: 'sanfrancisco', name: 'San Francisco', country: 'Hoa Kỳ', code: 'US', lat: 37.7749, lng: -122.4194, isTrending: true, spotsCount: 5 },
   { id: 'losangeles', name: 'Los Angeles', country: 'Hoa Kỳ', code: 'US', lat: 34.0522, lng: -118.2437, isTrending: false, spotsCount: 5 },
   { id: 'chicago', name: 'Chicago', country: 'Hoa Kỳ', code: 'US', lat: 41.8781, lng: -87.6298, isTrending: false, spotsCount: 4 },
   { id: 'miami', name: 'Miami', country: 'Hoa Kỳ', code: 'US', lat: 25.7617, lng: -80.1918, isTrending: false, spotsCount: 4 },
+  { id: 'vancouver', name: 'Vancouver', country: 'Canada', code: 'CA', lat: 49.2827, lng: -123.1207, isTrending: false, spotsCount: 4 },
 
   // Vương quốc Anh
   { id: 'london', name: 'London', country: 'Vương quốc Anh', code: 'GB', lat: 51.5074, lng: -0.1278, isTrending: true, spotsCount: 6 },
   { id: 'edinburgh', name: 'Edinburgh', country: 'Vương quốc Anh', code: 'GB', lat: 55.9533, lng: -3.1883, isTrending: false, spotsCount: 4 },
   { id: 'manchester', name: 'Manchester', country: 'Vương quốc Anh', code: 'GB', lat: 53.4808, lng: -2.2426, isTrending: false, spotsCount: 3 },
 
-  // Thái Lan
+  // Thái Lan & Đông Nam Á / Châu Á khác
   { id: 'bangkok', name: 'Bangkok', country: 'Thái Lan', code: 'TH', lat: 13.7563, lng: 100.5018, isTrending: true, spotsCount: 6 },
   { id: 'chiangmai', name: 'Chiang Mai', country: 'Thái Lan', code: 'TH', lat: 18.7883, lng: 98.9853, isTrending: false, spotsCount: 4 },
   { id: 'phuket', name: 'Phuket', country: 'Thái Lan', code: 'TH', lat: 7.8804, lng: 98.3923, isTrending: false, spotsCount: 4 },
-
-  // Singapore
   { id: 'singapore', name: 'Singapore', country: 'Singapore', code: 'SG', lat: 1.3521, lng: 103.8198, isTrending: true, spotsCount: 5 },
-
-  // Hàn Quốc
+  { id: 'kualalumpur', name: 'Kuala Lumpur', country: 'Malaysia', code: 'MY', lat: 3.139, lng: 101.6869, isTrending: false, spotsCount: 5 },
+  { id: 'bali', name: 'Denpasar (Bali)', country: 'Indonesia', code: 'ID', lat: -8.65, lng: 115.2167, isTrending: true, spotsCount: 6, aliases: ['Bali', 'Ubud'] },
+  { id: 'manila', name: 'Manila', country: 'Philippines', code: 'PH', lat: 14.5995, lng: 120.9842, isTrending: false, spotsCount: 4 },
+  { id: 'beijing', name: 'Beijing', country: 'Trung Quốc', code: 'CN', lat: 39.9042, lng: 116.4074, isTrending: false, spotsCount: 6, aliases: ['Bắc Kinh'] },
+  { id: 'shanghai', name: 'Shanghai', country: 'Trung Quốc', code: 'CN', lat: 31.2304, lng: 121.4737, isTrending: false, spotsCount: 6, aliases: ['Thượng Hải'] },
+  { id: 'taipei', name: 'Taipei', country: 'Đài Loan', code: 'TW', lat: 25.033, lng: 121.5654, isTrending: true, spotsCount: 5, aliases: ['Đài Bắc'] },
+  { id: 'hongkong', name: 'Hong Kong', country: 'Hồng Kông', code: 'HK', lat: 22.3193, lng: 114.1694, isTrending: true, spotsCount: 5, aliases: ['Hồng Kông'] },
   { id: 'seoul', name: 'Seoul', country: 'Hàn Quốc', code: 'KR', lat: 37.5665, lng: 126.978, isTrending: true, spotsCount: 6 },
   { id: 'busan', name: 'Busan', country: 'Hàn Quốc', code: 'KR', lat: 35.1796, lng: 129.0756, isTrending: false, spotsCount: 4 },
   { id: 'jeju', name: 'Jeju', country: 'Hàn Quốc', code: 'KR', lat: 33.4996, lng: 126.5312, isTrending: false, spotsCount: 4 },
+  { id: 'newdelhi', name: 'New Delhi', country: 'Ấn Độ', code: 'IN', lat: 28.6139, lng: 77.209, isTrending: false, spotsCount: 5 },
+  { id: 'dubai', name: 'Dubai', country: 'UAE (Dubai)', code: 'AE', lat: 25.2048, lng: 55.2708, isTrending: true, spotsCount: 6 },
 
-  // Úc
+  // Úc, New Zealand & Châu Âu / Mỹ Latinh / Châu Phi
   { id: 'sydney', name: 'Sydney', country: 'Úc', code: 'AU', lat: -33.8688, lng: 151.2093, isTrending: true, spotsCount: 5 },
   { id: 'melbourne', name: 'Melbourne', country: 'Úc', code: 'AU', lat: -37.8136, lng: 144.9631, isTrending: false, spotsCount: 4 },
-
-  // Đức
+  { id: 'auckland', name: 'Auckland', country: 'New Zealand', code: 'NZ', lat: -36.8485, lng: 174.7633, isTrending: false, spotsCount: 4 },
   { id: 'berlin', name: 'Berlin', country: 'Đức', code: 'DE', lat: 52.52, lng: 13.405, isTrending: false, spotsCount: 4 },
   { id: 'munich', name: 'Munich', country: 'Đức', code: 'DE', lat: 48.1351, lng: 11.582, isTrending: false, spotsCount: 4 },
-
-  // Tây Ban Nha
   { id: 'barcelona', name: 'Barcelona', country: 'Tây Ban Nha', code: 'ES', lat: 41.3874, lng: 2.1686, isTrending: true, spotsCount: 5 },
   { id: 'madrid', name: 'Madrid', country: 'Tây Ban Nha', code: 'ES', lat: 40.4168, lng: -3.7038, isTrending: false, spotsCount: 4 },
-
-  // Thụy Sĩ
   { id: 'zurich', name: 'Zurich', country: 'Thụy Sĩ', code: 'CH', lat: 47.3769, lng: 8.5417, isTrending: false, spotsCount: 4 },
   { id: 'geneva', name: 'Geneva', country: 'Thụy Sĩ', code: 'CH', lat: 46.2044, lng: 6.1432, isTrending: false, spotsCount: 3 },
+  { id: 'amsterdam', name: 'Amsterdam', country: 'Hà Lan', code: 'NL', lat: 52.3676, lng: 4.9041, isTrending: true, spotsCount: 5 },
+  { id: 'lisbon', name: 'Lisbon', country: 'Bồ Đào Nha', code: 'PT', lat: 38.7223, lng: -9.1393, isTrending: false, spotsCount: 5 },
+  { id: 'prague', name: 'Prague', country: 'Séc', code: 'CZ', lat: 50.0755, lng: 14.4378, isTrending: false, spotsCount: 5 },
+  { id: 'reykjavik', name: 'Reykjavik', country: 'Iceland', code: 'IS', lat: 64.1466, lng: -21.9426, isTrending: false, spotsCount: 4 },
+  { id: 'istanbul', name: 'Istanbul', country: 'Thổ Nhĩ Kỳ', code: 'TR', lat: 41.0082, lng: 28.9784, isTrending: true, spotsCount: 5 },
+  { id: 'rio', name: 'Rio de Janeiro', country: 'Brazil', code: 'BR', lat: -22.9068, lng: -43.1729, isTrending: false, spotsCount: 5 },
+  { id: 'cusco', name: 'Cusco', country: 'Peru', code: 'PE', lat: -13.5319, lng: -71.9675, isTrending: false, spotsCount: 5 },
+  { id: 'cairo', name: 'Cairo', country: 'Ai Cập', code: 'EG', lat: 30.0444, lng: 31.2357, isTrending: false, spotsCount: 5 },
+  { id: 'capetown', name: 'Cape Town', country: 'Nam Phi', code: 'ZA', lat: -33.9249, lng: 18.4241, isTrending: false, spotsCount: 5 },
 ];
 
 export const MOCK_SPOTS_BY_CITY = {
@@ -831,21 +869,64 @@ export const MOCK_SPOTS_BY_CITY = {
   },
 };
 
-export function getCitySpotsCatalog(cityName, countryName = '') {
+function normalizeMockLookupKey(val = '') {
+  return String(val || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+export function getCitySpotsCatalog(cityName, countryName = '', cityCoords = null) {
   if (!cityName) return MOCK_SPOTS_BY_CITY['Đà Nẵng'];
   if (MOCK_SPOTS_BY_CITY[cityName]) {
     return MOCK_SPOTS_BY_CITY[cityName];
   }
 
-  // Normalize lookup
+  // Normalize lookup against curated catalog & Vietnamese exonyms
   const cleanName = cityName.trim();
+  const normQuery = normalizeMockLookupKey(cleanName);
   const foundKey = Object.keys(MOCK_SPOTS_BY_CITY).find(
-    (k) => k.toLowerCase() === cleanName.toLowerCase()
+    (k) => normalizeMockLookupKey(k) === normQuery
   );
   if (foundKey) return MOCK_SPOTS_BY_CITY[foundKey];
 
-  // Dynamic curated fallback generator for ANY city worldwide
-  const slug = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-');
+  // Look up real GPS coordinates from input cityCoords or expanded MOCK_CITIES index (including aliases)
+  const matchedMockCity = MOCK_CITIES.find((c) => {
+    const names = [c.name, ...(Array.isArray(c.aliases) ? c.aliases : [])];
+    return names.some((n) => normalizeMockLookupKey(n) === normQuery);
+  });
+
+  const resolvedLat =
+    cityCoords && Number.isFinite(Number(cityCoords.lat))
+      ? Number(cityCoords.lat)
+      : matchedMockCity && Number.isFinite(Number(matchedMockCity.lat))
+      ? Number(matchedMockCity.lat)
+      : null;
+  const resolvedLng =
+    cityCoords && Number.isFinite(Number(cityCoords.lng))
+      ? Number(cityCoords.lng)
+      : matchedMockCity && Number.isFinite(Number(matchedMockCity.lng))
+      ? Number(matchedMockCity.lng)
+      : null;
+
+  const hasValidCenter =
+    Number.isFinite(resolvedLat) &&
+    Number.isFinite(resolvedLng) &&
+    !(resolvedLat === 0 && resolvedLng === 0);
+
+  const offsetCoord = (dLat, dLng) =>
+    hasValidCenter
+      ? {
+          lat: Number((resolvedLat + dLat).toFixed(4)),
+          lng: Number((resolvedLng + dLng).toFixed(4)),
+        }
+      : { lat: undefined, lng: undefined };
+
+  // Dynamic curated fallback generator for ANY city worldwide — anchored to true cityCoords, NEVER Manhattan 40.71xx
+  const slug = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'city';
   return {
     stay: {
       name: `${cleanName} Grand Boutique Hotel`,
@@ -856,9 +937,9 @@ export function getCitySpotsCatalog(cityName, countryName = '') {
     },
     suggestedHotels: [
       { id: `${slug}-h1`, name: `${cleanName} Grand Boutique Hotel`, address: `Downtown ${cleanName}`, rating: 4.9 },
-      { id: `${slug}-h2`, name: `The Ritz-Carlton ${cleanName}`, address: `Central Avenue, ${cleanName}`, rating: 4.8 },
+      { id: `${slug}-h2`, name: `The Central Residence ${cleanName}`, address: `Central Avenue, ${cleanName}`, rating: 4.8 },
       { id: `${slug}-h3`, name: `Heritage House ${cleanName}`, address: `Historic Quarter, ${cleanName}`, rating: 4.7 },
-      { id: `${slug}-h4`, name: `${cleanName} Central Stay`, address: `Market Street, ${cleanName}`, rating: 4.6 },
+      { id: `${slug}-h4`, name: `${cleanName} Riverside Stay`, address: `Market Street, ${cleanName}`, rating: 4.6 },
     ],
     categories: [
       {
@@ -874,8 +955,7 @@ export function getCitySpotsCatalog(cityName, countryName = '') {
             subtitle: `Central ${cleanName} • Historic Heritage`,
             rating: 4.9,
             duration: 2.0,
-            lat: 40.7128,
-            lng: -74.0060,
+            ...offsetCoord(0, 0),
             image: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?q=80&w=400&auto=format&fit=crop',
           },
           {
@@ -885,8 +965,7 @@ export function getCitySpotsCatalog(cityName, countryName = '') {
             subtitle: `Museum District • Arts & History`,
             rating: 4.8,
             duration: 2.5,
-            lat: 40.7135,
-            lng: -74.0070,
+            ...offsetCoord(0.004, -0.005),
             image: 'https://images.unsplash.com/photo-1582555172866-f73bb12a2ab3?q=80&w=400&auto=format&fit=crop',
           },
         ],
@@ -904,19 +983,17 @@ export function getCitySpotsCatalog(cityName, countryName = '') {
             subtitle: `Food Hall • Local Culinary Specialties`,
             rating: 4.9,
             duration: 1.5,
-            lat: 40.7140,
-            lng: -74.0055,
+            ...offsetCoord(-0.003, 0.004),
             image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=400&auto=format&fit=crop',
           },
           {
             id: `spot-${slug}-dining-2`,
             testId: `spot-card-${slug}-dining-2`,
-            name: `Le Petit Cafe & Bakery ${cleanName}`,
-            subtitle: `Promenade • Artisan Coffee & Pastries`,
+            name: `${cleanName} Heritage Cafe & Roastery`,
+            subtitle: `Promenade • Specialty Coffee & Pastries`,
             rating: 4.8,
             duration: 1.0,
-            lat: 40.7145,
-            lng: -74.0050,
+            ...offsetCoord(0.002, 0.005),
             image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?q=80&w=400&auto=format&fit=crop',
           },
         ],
@@ -934,8 +1011,7 @@ export function getCitySpotsCatalog(cityName, countryName = '') {
             subtitle: `Green Sanctuary • Scenic Views`,
             rating: 4.8,
             duration: 2.0,
-            lat: 40.7150,
-            lng: -74.0040,
+            ...offsetCoord(-0.005, -0.003),
             image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=400&auto=format&fit=crop',
           },
           {
@@ -945,8 +1021,7 @@ export function getCitySpotsCatalog(cityName, countryName = '') {
             subtitle: `Observatory • Panoramic Skyline`,
             rating: 4.9,
             duration: 1.5,
-            lat: 40.7155,
-            lng: -74.0035,
+            ...offsetCoord(0.006, 0.003),
             image: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?q=80&w=400&auto=format&fit=crop',
           },
         ],
@@ -960,23 +1035,21 @@ export function getCitySpotsCatalog(cityName, countryName = '') {
           {
             id: `spot-${slug}-shop-1`,
             testId: `spot-card-${slug}-shop-1`,
-            name: `${cleanName} Galleria & Fashion Arcade`,
-            subtitle: `Luxury Boulevard • Premier Boutiques`,
+            name: `${cleanName} Central Walk & Night Market`,
+            subtitle: `Downtown • Evening Stroll & Souvenirs`,
             rating: 4.8,
             duration: 2.0,
-            lat: 40.7160,
-            lng: -74.0020,
+            ...offsetCoord(-0.004, 0.006),
             image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?q=80&w=400&auto=format&fit=crop',
           },
           {
             id: `spot-${slug}-shop-2`,
             testId: `spot-card-${slug}-shop-2`,
-            name: `${cleanName} Artisan Craft & Souvenir Lane`,
-            subtitle: `Old Quarter • Handcrafted Goods`,
+            name: `${cleanName} Craft & Heritage Market`,
+            subtitle: `Old Quarter • Local Crafts`,
             rating: 4.7,
             duration: 1.5,
-            lat: 40.7165,
-            lng: -74.0015,
+            ...offsetCoord(0.003, -0.006),
             image: 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?q=80&w=400&auto=format&fit=crop',
           },
         ],

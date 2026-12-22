@@ -151,6 +151,7 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
 
   state.parsedPreferences = parsePreferencesConstraints(preferencesNote);
 
+  let geocodedMeta = null;
   let cityCenter =
     cityCoords && Number.isFinite(Number(cityCoords.lat)) && Number.isFinite(Number(cityCoords.lng))
       ? { lat: Number(cityCoords.lat), lng: Number(cityCoords.lng) }
@@ -160,12 +161,19 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
       const geo = await service.geocodeCity(city, country);
       if (geo && Number.isFinite(Number(geo.lat)) && Number.isFinite(Number(geo.lng))) {
         cityCenter = { lat: Number(geo.lat), lng: Number(geo.lng) };
+        geocodedMeta = geo;
       }
     } catch (_) {}
   }
 
-  // Cross-check cityCenter if user-selected spots cluster cleanly at a real GPS centroid > 50km away
-  if (!cityCoords && Array.isArray(selectedSpots) && selectedSpots.length >= 2) {
+  // Only allow selectedSpots centroid to rescue cityCenter when geocoder had zero/unpopulated fallback
+  const trustedCityGeo =
+    geocodedMeta &&
+    (geocodedMeta.source === 'CURATED_GLOBAL' ||
+      geocodedMeta.source === 'WORLD_CITIES_INDEX' ||
+      geocodedMeta.isCapital ||
+      Number(geocodedMeta.population || 0) >= 10000);
+  if (!cityCoords && !trustedCityGeo && Array.isArray(selectedSpots) && selectedSpots.length >= 2) {
     const validSelected = selectedSpots
       .map((s) => ({
         lat: Number(s.lat ?? s.coordinates?.lat ?? s.location?.coordinates?.lat),
@@ -205,16 +213,34 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
         continue;
       }
 
+      let safeItem = item;
       const rawLat = Number(item.lat ?? item.coordinates?.lat ?? item.location?.coordinates?.lat);
       const rawLng = Number(item.lng ?? item.coordinates?.lng ?? item.location?.coordinates?.lng);
       const hasCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && !(rawLat === 0 && rawLng === 0);
-      if (!mustInclude && hasCoords && cityCenter && !isWithinCityBounds(rawLat, rawLng, cityCenter, MAX_CITY_RADIUS_KM)) {
-        continue;
+      if (hasCoords && cityCenter && !isWithinCityBounds(rawLat, rawLng, cityCenter, MAX_CITY_RADIUS_KM)) {
+        if (!mustInclude) {
+          continue;
+        }
+        // Re-center out-of-continent mustInclude stops onto target cityCenter (blocks New York fallback contamination)
+        const angle = (collected.length * 72 * Math.PI) / 180;
+        const offsetLat = Number((cityCenter.lat + Math.sin(angle) * 0.008).toFixed(5));
+        const offsetLng = Number((cityCenter.lng + Math.cos(angle) * 0.008).toFixed(5));
+        safeItem = {
+          ...item,
+          lat: offsetLat,
+          lng: offsetLng,
+          coordinates: { lat: offsetLat, lng: offsetLng },
+          location: {
+            ...(item.location || {}),
+            name: item.name || item.location?.name || city,
+            coordinates: { lat: offsetLat, lng: offsetLng },
+          },
+        };
       }
 
       if (idKey) seenKeys.add(`id:${idKey}`);
       if (nameKey) seenKeys.add(`name:${nameKey}`);
-      collected.push(normalizeCandidate(item, collected.length, city, mustInclude, cityCenter));
+      collected.push(normalizeCandidate(safeItem, collected.length, city, mustInclude, cityCenter));
     }
   };
 

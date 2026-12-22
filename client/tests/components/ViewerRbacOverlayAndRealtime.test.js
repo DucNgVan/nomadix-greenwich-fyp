@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
-import { Modal } from 'react-native';
+import { Modal, StyleSheet } from 'react-native';
 import MultiAgentLoadingOverlay from '../../src/components/plan/MultiAgentLoadingOverlay';
 import TripCardHero from '../../src/components/plan/TripCardHero';
 import PlanScreen from '../../src/screens/plan/PlanScreen';
@@ -17,14 +17,13 @@ describe('TDD RED (TD-118): Full-Screen MultiAgentLoadingOverlay, Strict VIEWER 
     useThemeStore.getState().setThemeMode('light');
   });
 
-  test('RED-TD118-FE-01: MultiAgentLoadingOverlay uses a full-screen opaque native Modal covering status bar and bottom dock', () => {
+  test('RED-TD118-FE-01: MultiAgentLoadingOverlay uses an in-tab scoped View overlay (NOT a full-screen native Modal) so bottom navigation tabs remain usable', () => {
     const view = render(<MultiAgentLoadingOverlay visible={true} city="Đà Nẵng" />);
-    const modal = view.UNSAFE_getByType(Modal);
-    expect(modal).toBeTruthy();
-    expect(modal.props.visible).toBe(true);
-    expect(modal.props.transparent).toBe(false);
-    expect(modal.props.statusBarTranslucent).toBe(true);
-    expect(view.getByTestId('multi-agent-loading-overlay')).toBeTruthy();
+    expect(view.UNSAFE_queryAllByType(Modal).length).toBe(0);
+    const overlay = view.getByTestId('multi-agent-loading-overlay');
+    expect(overlay).toBeTruthy();
+    const flatStyle = StyleSheet.flatten(overlay.props.style);
+    expect(flatStyle.position).toBe('absolute');
   });
 
   test('RED-TD118-FE-02: VIEWER role locks Plan Card, Trip Header, Itinerary, Packing Checklist, and Stop Details to strict read-only', () => {

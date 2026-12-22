@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -45,9 +45,14 @@ export default function PlanHubPage() {
   const [deletingTrip, setDeletingTrip] = useState<TripItinerary | null>(null);
   const [leavingTrip, setLeavingTrip] = useState<TripItinerary | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchTrips();
+    return () => {
+      isMountedRef.current = false;
+    };
   }, [fetchTrips]);
 
   const activeTrips = useMemo(
@@ -579,7 +584,13 @@ export default function PlanHubPage() {
       <TripWizardModal
         visible={wizardOpen}
         onClose={() => setWizardOpen(false)}
-        onCreated={(created) => navigate(`/plan/${encodeURIComponent(created.id)}`)}
+        onCreated={(created) => {
+          const currentRoute = usePlacesStore.getState().currentAppRoute;
+          const stillOnPlanHub = currentRoute ? currentRoute === '/plan' : isMountedRef.current;
+          if (stillOnPlanHub) {
+            navigate(`/plan/${encodeURIComponent(created.id)}`);
+          }
+        }}
       />
     </div>
   );

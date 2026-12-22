@@ -5,6 +5,7 @@ export const usePlacesStore = create((set, get) => ({
   places: [],
   favoritePlaces: [],
   globalCities: [],
+  supportedCountries: [],
   isSearchingCities: false,
   selectedPlaceIds: new Set(),
   searchQuery: '',
@@ -35,11 +36,15 @@ export const usePlacesStore = create((set, get) => ({
 
   setSearchQuery: (searchQuery) => set({ searchQuery }),
 
-  searchGlobalCities: async (query = '', limit = 12) => {
+  searchGlobalCities: async (query = '', limit = 20, { country = '' } = {}) => {
     set({ isSearchingCities: true });
     try {
       const response = await apiClient.get('/places/cities', {
-        params: { q: String(query || '').trim(), limit },
+        params: {
+          q: String(query || '').trim(),
+          limit,
+          ...(country && country !== 'ALL' ? { country } : {}),
+        },
       });
       const list = Array.isArray(response)
         ? response
@@ -51,6 +56,23 @@ export const usePlacesStore = create((set, get) => ({
     } catch {
       set({ isSearchingCities: false });
       return [];
+    }
+  },
+
+  fetchSupportedCountries: async () => {
+    try {
+      const response = await apiClient.get('/places/countries');
+      const list = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.data)
+        ? response.data
+        : [];
+      if (list.length > 0) {
+        set({ supportedCountries: list });
+      }
+      return list;
+    } catch {
+      return get().supportedCountries || [];
     }
   },
 

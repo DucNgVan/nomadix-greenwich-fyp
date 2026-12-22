@@ -76,11 +76,37 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
   return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
 }
 
-function hydrateDaysForMapAndDb(rawDays: TripDay[], cityName: string): TripDay[] {
+function hydrateDaysForMapAndDb(
+  rawDays: TripDay[],
+  cityName: string,
+  targetCityCoords?: { lat: number; lng: number } | null
+): TripDay[] {
   return rawDays.map((day, dIdx) => {
     const items = (day.items || []).map((item, idx) => {
-      const lat = Number(item.lat ?? item.coordinates?.lat ?? (item.location?.coordinates as { lat?: number } | undefined)?.lat);
-      const lng = Number(item.lng ?? item.coordinates?.lng ?? (item.location?.coordinates as { lng?: number } | undefined)?.lng);
+      const rawLat = Number(item.lat ?? item.coordinates?.lat ?? (item.location?.coordinates as { lat?: number } | undefined)?.lat);
+      const rawLng = Number(item.lng ?? item.coordinates?.lng ?? (item.location?.coordinates as { lng?: number } | undefined)?.lng);
+      const hasRawCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && !(rawLat === 0 && rawLng === 0);
+      const hasCenter =
+        Boolean(targetCityCoords) &&
+        Number.isFinite(Number(targetCityCoords?.lat)) &&
+        Number.isFinite(Number(targetCityCoords?.lng));
+      const outOfCityBounds =
+        hasCenter &&
+        hasRawCoords &&
+        haversineKm(Number(targetCityCoords!.lat), Number(targetCityCoords!.lng), rawLat, rawLng) > 80;
+      const angle = ((dIdx * 5 + idx) * 60 * Math.PI) / 180;
+      const lat =
+        hasRawCoords && !outOfCityBounds
+          ? rawLat
+          : hasCenter
+          ? Number((Number(targetCityCoords!.lat) + Math.sin(angle) * 0.005).toFixed(5))
+          : NaN;
+      const lng =
+        hasRawCoords && !outOfCityBounds
+          ? rawLng
+          : hasCenter
+          ? Number((Number(targetCityCoords!.lng) + Math.cos(angle) * 0.005).toFixed(5))
+          : NaN;
       const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
       const name = item.name || item.title || `Stop ${idx + 1}`;
       return {
@@ -148,9 +174,11 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const {
     spots,
     cities,
+    supportedCountries,
     favoritePlaces,
     isSearchingCities,
     searchGlobalCities,
+    fetchSupportedCountries,
     searchCitySpots,
     fetchFavoritePlaces,
     generateMultiAgentPlan,
@@ -161,10 +189,14 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     if (visible && typeof fetchFavoritePlaces === 'function') {
       fetchFavoritePlaces();
     }
-  }, [visible, fetchFavoritePlaces]);
+    if (visible && typeof fetchSupportedCountries === 'function') {
+      fetchSupportedCountries();
+    }
+  }, [visible, fetchFavoritePlaces, fetchSupportedCountries]);
   const createTrip = useItineraryStore((s) => s.createTrip);
 
   const [step, setStep] = useState(1);
+  const [selectedCountryFilter, setSelectedCountryFilter] = useState('');
   const [city, setCity] = useState('Da Nang');
   const [cityCountry, setCityCountry] = useState('Vietnam');
   const [cityCoords, setCityCoords] = useState<{ lat: number; lng: number } | null>({
@@ -192,11 +224,12 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [selectedSpots, setSelectedSpots] = useState<DiscoveredSpot[]>([]);
   const [wizardError, setWizardError] = useState<string | null>(null);
 
-  // Sync live global city suggestions whenever user types in Step 1
+  // Sync live global city suggestions whenever user types or filters country in Step 1
   useEffect(() => {
     if (!visible || step !== 1) return undefined;
     const q = city.trim();
-    if (!q) {
+    const countryParam = selectedCountryFilter || undefined;
+    if (!q && !countryParam) {
       Promise.resolve(searchGlobalCities('')).then((list) => {
         if (Array.isArray(list)) setCitySuggestions(list);
       });
@@ -204,7 +237,9 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     }
 
     const run = () => {
-      Promise.resolve(searchGlobalCities(q)).then((list) => {
+      Promise.resolve(
+        countryParam ? searchGlobalCities(q, 20, countryParam) : searchGlobalCities(q)
+      ).then((list) => {
         if (Array.isArray(list)) setCitySuggestions(list);
       });
     };
@@ -216,7 +251,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
     const timer = window.setTimeout(run, 240);
     return () => window.clearTimeout(timer);
-  }, [city, visible, step, searchGlobalCities]);
+  }, [city, selectedCountryFilter, visible, step, searchGlobalCities]);
 
   if (!visible) return null;
 
@@ -251,6 +286,39 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
   const handleGenerate = async () => {
     const cleanCity = city.trim() || 'Da Nang';
+    const matchedDisplayed = displayedCities.find(
+      (c) => c.name.toLowerCase() === cleanCity.toLowerCase()
+    );
+    const effectiveCityCoords =
+      cityCoords ||
+      (matchedDisplayed &&
+      Number.isFinite(Number(matchedDisplayed.lat)) &&
+      Number.isFinite(Number(matchedDisplayed.lng))
+        ? { lat: Number(matchedDisplayed.lat), lng: Number(matchedDisplayed.lng) }
+        : null);
+    const effectiveCountry = matchedDisplayed?.country || cityCountry;
+
+    const sanitizeSpot = (sp: DiscoveredSpot): DiscoveredSpot => {
+      if (!effectiveCityCoords) return sp;
+      const sLat = Number(sp.lat ?? sp.coordinates?.lat);
+      const sLng = Number(sp.lng ?? sp.coordinates?.lng);
+      if (
+        Number.isFinite(sLat) &&
+        Number.isFinite(sLng) &&
+        !(sLat === 0 && sLng === 0) &&
+        haversineKm(effectiveCityCoords.lat, effectiveCityCoords.lng, sLat, sLng) > 80
+      ) {
+        return {
+          ...sp,
+          lat: undefined,
+          lng: undefined,
+          coordinates: undefined,
+        };
+      }
+      return sp;
+    };
+
+    const sanitizedSelected = selectedSpots.map(sanitizeSpot);
     const parsedAnchors = parseAnchorPointsText(anchorText);
     const stayInfo =
       stayMode === 'hotel' && hotelName.trim() ? { name: hotelName.trim() } : null;
@@ -260,7 +328,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
     const aiRes = await generateMultiAgentPlan({
       city: cleanCity,
-      country: cityCountry,
+      country: effectiveCountry,
       daysCount,
       budgetPerPerson,
       travelMode,
@@ -269,9 +337,9 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
       vibes: vibes.length > 0 ? vibes : ['Sights', 'Food'],
       startDate,
       stayInfo,
-      selectedSpots,
+      selectedSpots: sanitizedSelected,
       anchorPoints: parsedAnchors,
-      cityCoords,
+      cityCoords: effectiveCityCoords,
       ...(preferencesNote.trim() ? { preferencesNote: preferencesNote.trim() } : {}),
     });
 
@@ -280,7 +348,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
     const seenKeys = new Set<string>();
     const fallbackStopsSource: DiscoveredSpot[] = [];
-    for (const sp of [...selectedSpots, ...spots]) {
+    for (const sp of [...sanitizedSelected, ...spots.map(sanitizeSpot)]) {
       if (!sp) continue;
       const key = String(sp.id || sp.name || '').toLowerCase().trim();
       if (!key || seenKeys.has(key)) continue;
@@ -308,7 +376,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
               })),
           }));
 
-    const hydratedDays = hydrateDaysForMapAndDb(rawDays, cleanCity);
+    const hydratedDays = hydrateDaysForMapAndDb(rawDays, cleanCity, effectiveCityCoords);
 
     const aiPackingList = Array.isArray(aiRes?.packingItems)
       ? aiRes.packingItems.map((item, idx) => ({
@@ -408,9 +476,29 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
         {step === 1 && (
           <div className="space-y-3.5">
             <div className="relative">
-              <label className="block text-xs font-bold mb-1 flex items-center gap-1">
-                <Globe className="w-3.5 h-3.5 text-[#0B7A75]" /> Destination City (Any place worldwide)
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-bold flex items-center gap-1">
+                  <Globe className="w-3.5 h-3.5 text-[#0B7A75]" /> Destination City (135,000+ cities worldwide)
+                </label>
+                {supportedCountries.length > 0 && (
+                  <select
+                    data-testid="web-country-filter-select"
+                    value={selectedCountryFilter}
+                    onChange={(e) => {
+                      setSelectedCountryFilter(e.target.value);
+                      setShowCityDropdown(true);
+                    }}
+                    className="h-7 px-2 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-[11px] font-bold"
+                  >
+                    <option value="">🌍 All Countries ({supportedCountries.length})</option>
+                    {supportedCountries.map((ct) => (
+                      <option key={ct.code} value={ct.code}>
+                        {ct.flag} {ct.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input

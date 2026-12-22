@@ -37,6 +37,7 @@ import { useGamificationStore } from './src/stores/gamification.store';
 import { useMemoryStore } from './src/stores/memory.store';
 import { useNotificationStore } from './src/stores/notification.store';
 import { useBookingStore } from './src/stores/booking.store';
+import { usePlacesStore } from './src/stores/places.store';
 import ServerStatusBanner from './src/components/common/ServerStatusBanner';
 import NotificationToastBanner from './src/components/common/NotificationToastBanner';
 import NotificationModal from './src/components/common/NotificationModal';
@@ -58,6 +59,16 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
   const prevAuthRef = useRef(Boolean(isAuthenticated));
   const [isPreloadingHome, setIsPreloadingHome] = useState(false);
   const [globalNotifVisible, setGlobalNotifVisible] = useState(false);
+  const isGeneratingMultiAgent = usePlacesStore((s) => Boolean(s?.isGeneratingMultiAgent));
+  const [planEverMounted, setPlanEverMounted] = useState(
+    initialTab === 'plan' || initialTab === 'group'
+  );
+
+  useEffect(() => {
+    if (activeTab === 'plan' || activeTab === 'group' || isGeneratingMultiAgent) {
+      setPlanEverMounted(true);
+    }
+  }, [activeTab, isGeneratingMultiAgent]);
 
   useEffect(() => {
     if (typeof process !== 'undefined' && process.env?.JEST_WORKER_ID) return;
@@ -366,7 +377,7 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
       case 'book':
         return <BookScreen initialSegment="flights" />;
       case 'plan':
-        return <PlanScreen />;
+        return null;
       case 'home':
       case 'explore':
         return (
@@ -425,8 +436,18 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
 
         <ServerStatusBanner compact autoCheck={false} />
 
-        {/* Main Screen Content */}
-        <View style={styles.screenContainer}>{renderActiveScreen()}</View>
+        {/* Main Screen Content (Plan stays mounted when generating in background so tab switching never aborts it) */}
+        <View style={styles.screenContainer}>
+          {renderActiveScreen()}
+          {(planEverMounted || isPlanActive || isGeneratingMultiAgent) && (
+            <View
+              style={isPlanActive ? styles.activePlanLayer : styles.hiddenPlanLayer}
+              pointerEvents={isPlanActive ? 'auto' : 'none'}
+            >
+              <PlanScreen isTabActive={isPlanActive} />
+            </View>
+          )}
+        </View>
 
         {/* Bottom Navigation Dock: 5 Symmetrical Travel Utility Tabs (Flights, Hotels, Explore, Plan, Profile) */}
         <View
@@ -555,11 +576,16 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
             activeOpacity={0.75}
             hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           >
-            <PlanIcon
-              testID="lucide-icon-map"
-              color={isPlanActive ? activeIconColor : inactiveIconColor}
-              size={20}
-            />
+            <View style={{ position: 'relative' }}>
+              <PlanIcon
+                testID="lucide-icon-map"
+                color={isPlanActive ? activeIconColor : inactiveIconColor}
+                size={20}
+              />
+              {isGeneratingMultiAgent && !isPlanActive && (
+                <View testID="plan-generating-dot" style={styles.planGeneratingDot} />
+              )}
+            </View>
             <Text
               testID="tab-label-plan"
               style={[
@@ -623,6 +649,24 @@ const styles = StyleSheet.create({
   },
   screenContainer: {
     flex: 1,
+    position: 'relative',
+  },
+  activePlanLayer: {
+    flex: 1,
+  },
+  hiddenPlanLayer: {
+    display: 'none',
+  },
+  planGeneratingDot: {
+    position: 'absolute',
+    top: -2,
+    right: -5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
   bottomBar: {
     flexDirection: 'row',

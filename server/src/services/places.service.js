@@ -22,23 +22,33 @@ class PlacesService {
   }
 
   /**
-   * Global city autocomplete backed by Open-Meteo + Mapbox Geocoding with Redis cache-aside.
+   * Global city autocomplete backed by 135k+ GeoNames Index + Open-Meteo + Mapbox Geocoding with Redis cache-aside.
    */
-  async searchGlobalCities({ q = '', limit = 12 } = {}) {
+  async searchGlobalCities({ q = '', limit = 12, country = '' } = {}) {
     const cleanQ = String(q || '').trim();
-    const maxItems = Math.min(25, Math.max(1, Number(limit) || 12));
-    const cacheKey = `nomadix:cities:q:${cleanQ.toLowerCase()}:${maxItems}`;
+    const cleanCountry = String(country || '').trim();
+    const maxItems = Math.min(50, Math.max(1, Number(limit) || 12));
+    const cacheKey = `nomadix:cities:q:${cleanQ.toLowerCase()}:${cleanCountry.toLowerCase()}:${maxItems}`;
 
     const cached = await this.cache.get(cacheKey);
     if (Array.isArray(cached) && cached.length > 0) {
       return cached;
     }
 
-    const cities = await this.provider.searchGlobalCities(cleanQ, maxItems);
+    const cities = await this.provider.searchGlobalCities(cleanQ, maxItems, {
+      countryHint: cleanCountry,
+    });
     if (Array.isArray(cities) && cities.length > 0) {
       await this.cache.set(cacheKey, cities, this.defaultTtl);
     }
     return cities;
+  }
+
+  getSupportedCountries() {
+    if (typeof this.provider.getSupportedCountries === 'function') {
+      return this.provider.getSupportedCountries();
+    }
+    return [];
   }
 
   async geocodeCity(cityName, countryHint = '') {

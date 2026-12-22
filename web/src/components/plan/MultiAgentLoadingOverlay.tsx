@@ -45,7 +45,7 @@ export default function MultiAgentLoadingOverlay({ visible, city }: Props) {
   return (
     <div
       data-testid="web-multi-agent-overlay"
-      className="fixed inset-0 z-[70] bg-[#0E1B2C]/95 backdrop-blur-md text-white flex items-center justify-center p-6"
+      className="fixed top-16 right-0 bottom-20 left-0 lg:left-64 lg:bottom-0 z-20 bg-[#0E1B2C]/95 backdrop-blur-md text-white flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
     >
       <div className="w-full max-w-lg rounded-3xl bg-[#16263C] border border-white/15 p-7 space-y-5 shadow-2xl">
         <div className="text-center space-y-1.5">
