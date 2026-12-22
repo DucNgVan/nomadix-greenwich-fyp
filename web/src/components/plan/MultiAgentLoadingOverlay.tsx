@@ -1,13 +1,46 @@
 import React, { useEffect, useState } from 'react';
-import { Compass, CloudSun, Wallet, Sparkles, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import {
+  Compass,
+  CloudSun,
+  Wallet,
+  Sparkles,
+  ShieldCheck,
+  Check,
+  Loader2,
+} from 'lucide-react';
 import { usePlacesStore } from '../../stores/places.store';
 
 const AGENT_STAGES = [
-  { id: 'scout', label: 'Scout & Discovery Agent', desc: 'Scanning up to 36 GPS-verified local & culinary spots', icon: Compass },
-  { id: 'weather', label: 'Weather & Climate Agent', desc: 'Checking forecasts, rain-risk & indoor backups', icon: CloudSun },
-  { id: 'budget', label: 'Budget Architect Agent', desc: 'Allocating food, ticket, transit & buffer ledger', icon: Wallet },
-  { id: 'synthesizer', label: 'Principal Synthesizer', desc: 'Sequencing opening hours, meals & 1-way corridors', icon: Sparkles },
-  { id: 'critic', label: '15-Rule Critic & Enricher', desc: 'Auditing rules (up to 4 passes) + survival kit', icon: ShieldCheck },
+  {
+    id: 'scout',
+    label: 'Scout & Discovery Agent',
+    desc: 'Scanning up to 36 GPS-verified local landmarks, cafes & cultural spots',
+    icon: Compass,
+  },
+  {
+    id: 'weather',
+    label: 'Weather & Climate Agent',
+    desc: 'Checking forecasts, rain-risk advisories & indoor fallback venues',
+    icon: CloudSun,
+  },
+  {
+    id: 'budget',
+    label: 'Budget Architect Agent',
+    desc: 'Allocating food, ticket, local transit & contingency reserve ledger',
+    icon: Wallet,
+  },
+  {
+    id: 'synthesizer',
+    label: 'Principal Synthesizer',
+    desc: 'Sequencing opening hours, meal cadence & 1-way scenic corridors',
+    icon: Sparkles,
+  },
+  {
+    id: 'critic',
+    label: '15-Rule Critic & Enricher',
+    desc: 'Auditing hard rules (up to 4 passes) & building travel survival kit',
+    icon: ShieldCheck,
+  },
 ];
 
 function mapStageToIdx(stageStr?: string): number {
@@ -40,66 +73,158 @@ export default function MultiAgentLoadingOverlay({ visible, city }: Props) {
   if (!visible) return null;
 
   const activeIdx = agentProgress?.stage ? mapStageToIdx(agentProgress.stage) : fallbackIdx;
-  const pct = agentProgress?.progressPct ?? Math.round(((activeIdx + 1) / AGENT_STAGES.length) * 100);
+  const pct = Math.min(
+    100,
+    Math.max(10, Math.round(agentProgress?.progressPct ?? ((activeIdx + 1) / AGENT_STAGES.length) * 100))
+  );
+  const ratio = Number((pct / 100).toFixed(4));
 
   return (
     <div
       data-testid="web-multi-agent-overlay"
-      className="fixed top-16 right-0 bottom-20 left-0 lg:left-64 lg:bottom-0 z-20 bg-[#0E1B2C]/95 backdrop-blur-md text-white flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      role="status"
+      aria-live="polite"
+      className="fixed top-16 right-0 bottom-20 left-0 lg:left-64 lg:bottom-0 z-20 bg-[#F5F6F2]/95 dark:bg-[#121316]/95 backdrop-blur-md text-[#0E1B2C] dark:text-white flex flex-col p-4 sm:p-6 overflow-y-auto"
     >
-      <div className="w-full max-w-lg rounded-3xl bg-[#16263C] border border-white/15 p-7 space-y-5 shadow-2xl">
-        <div className="text-center space-y-1.5">
-          <div className="w-12 h-12 rounded-2xl bg-[#0B7A75] text-white mx-auto flex items-center justify-center animate-pulse">
-            <Sparkles className="w-6 h-6" />
+      <div
+        data-testid="web-ma-card"
+        className="my-auto mx-auto w-full max-w-xl rounded-3xl bg-white dark:bg-[#1C1D21] border border-[#E3E6E0] dark:border-[#2A2D35] p-5 sm:p-7 space-y-5 shadow-xl"
+      >
+        {/* Header Zone: Editorial Brand Emblem + Live Destination Status */}
+        <div className="flex flex-col items-center text-center gap-2">
+          <div className="relative w-14 h-14 flex items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="absolute w-12 h-12 rounded-2xl border-[1.5px] border-[#0B7A75] nx-anim-breath motion-reduce:animate-none"
+            />
+            <div className="relative w-11 h-11 rounded-2xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] flex items-center justify-center font-black text-xl shadow-md">
+              N
+            </div>
           </div>
-          <p className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-300">
-            Nomadix Perfectionist Multi-Pass AI
-          </p>
-          <h2 className="text-xl font-extrabold">
-            Crafting Your {city || 'Custom'} Journey...
+
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4F3] dark:bg-emerald-950/60 text-[#0B7A75] dark:text-emerald-300 text-[10.5px] font-extrabold uppercase tracking-wider">
+            <Sparkles className="w-3 h-3" />
+            Nomadix Multi-Agent AI
+          </span>
+
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[#0E1B2C] dark:text-white">
+            Crafting Your {city || 'Custom'} Journey
           </h2>
-          {agentProgress?.label && (
-            <p className="text-xs font-semibold text-emerald-200">{agentProgress.label}</p>
-          )}
+          <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 max-w-md leading-relaxed">
+            {agentProgress?.label || 'Searching live destinations, optimizing routes & visiting hours'}
+          </p>
         </div>
 
-        <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-          <div
-            className="h-full bg-[#0B7A75] transition-all duration-500"
-            style={{ width: `${Math.min(100, Math.max(10, pct))}%` }}
-          />
+        {/* Pipeline Progress Bar with Live Percentage */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs font-extrabold">
+            <span className="uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Pipeline Progress
+            </span>
+            <span
+              data-testid="web-ma-progress-pct"
+              className="tabular-nums text-[#0B7A75] dark:text-emerald-300"
+            >
+              {pct}%
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#2A2D35] overflow-hidden">
+            <div
+              style={{
+                transform: `scaleX(${ratio})`,
+                transformOrigin: 'left center',
+              }}
+              className="w-full h-full rounded-full bg-[#0B7A75] dark:bg-emerald-500 transition-transform duration-500 ease-out"
+            />
+          </div>
         </div>
 
-        <div className="space-y-2.5">
+        {/* 5-Stage Connected Vertical Stepper */}
+        <div className="space-y-1.5">
           {AGENT_STAGES.map((stage, idx) => {
             const Icon = stage.icon;
             const active = idx === activeIdx;
             const done = idx < activeIdx;
+            const isLast = idx === AGENT_STAGES.length - 1;
+
             return (
               <div
                 key={stage.id}
-                className={`p-3 rounded-2xl border flex items-center gap-3 transition ${
+                className={`flex items-stretch gap-3.5 px-3 py-2.5 rounded-2xl border transition ${
                   active
-                    ? 'bg-[#0B7A75]/25 border-emerald-400/60'
-                    : done
-                    ? 'bg-white/5 border-white/10 opacity-90'
-                    : 'bg-white/[0.03] border-white/5 opacity-55'
+                    ? 'bg-[#F0FDF9] dark:bg-emerald-950/35 border-[#99F6E4] dark:border-emerald-500/40'
+                    : 'border-transparent'
                 }`}
               >
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    done ? 'bg-emerald-600 text-white' : active ? 'bg-[#0B7A75] text-white' : 'bg-white/10 text-emerald-300'
-                  }`}
-                >
-                  {done ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+                {/* Node + Vertical Connector Rail */}
+                <div className="flex flex-col items-center shrink-0">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center border ${
+                      done
+                        ? 'bg-[#0B7A75] border-[#0B7A75] text-white'
+                        : active
+                        ? 'bg-white dark:bg-[#1C1D21] border-2 border-[#0B7A75] text-[#0B7A75] dark:text-emerald-300'
+                        : 'bg-[#F5F6F2] dark:bg-[#121316] border-[#E3E6E0] dark:border-[#2E323D] text-slate-400'
+                    }`}
+                  >
+                    {done ? (
+                      <Check className="w-4 h-4 stroke-[2.75]" />
+                    ) : active ? (
+                      <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" />
+                    ) : (
+                      <Icon className="w-4 h-4" />
+                    )}
+                  </div>
+                  {!isLast && (
+                    <div
+                      className={`w-0.5 flex-1 min-h-[12px] mt-1 rounded-full ${
+                        done ? 'bg-[#0B7A75]' : 'bg-[#E3E6E0] dark:bg-[#2E323D]'
+                      }`}
+                    />
+                  )}
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold">{stage.label}</div>
-                  <div className="text-[11px] text-slate-300 truncate">{stage.desc}</div>
+
+                {/* Copy without truncation */}
+                <div className="flex-1 min-w-0 pt-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs sm:text-[13px] font-extrabold ${
+                        done || active
+                          ? 'text-[#0E1B2C] dark:text-white'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {stage.label}
+                    </span>
+                    {done && (
+                      <span className="text-[11px] font-extrabold text-[#0B7A75] dark:text-emerald-400 shrink-0">
+                        Done
+                      </span>
+                    )}
+                    {active && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#E6F4F3] dark:bg-emerald-950/70 text-[#0B7A75] dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
+                        Running
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11.5px] leading-snug text-slate-500 dark:text-slate-400">
+                    {stage.desc}
+                  </p>
                 </div>
               </div>
             );
           })}
+        </div>
+
+        {/* Non-blocking Background Tab Freedom Hint */}
+        <div
+          data-testid="web-ma-background-hint"
+          className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#E6F4F3]/75 dark:bg-[#162826] text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 text-center"
+        >
+          <Compass className="w-4 h-4 text-[#0B7A75] dark:text-emerald-300 shrink-0" />
+          <span>
+            You can browse Explore, Flights, or Hotels while AI finishes — your itinerary will save automatically.
+          </span>
         </div>
       </div>
     </div>

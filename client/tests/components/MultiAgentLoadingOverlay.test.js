@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet, ScrollView } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import apiClient from '../../src/api/client';
 import MultiAgentLoadingOverlay from '../../src/components/plan/MultiAgentLoadingOverlay';
@@ -131,5 +132,28 @@ describe('TD-99 TDD RED: Full-Screen Multi-Agent Loading Overlay & Rich Timing/T
       rankScore: 9.7,
       transitToNext: { mode: 'DRIVING', distanceKm: 7.4, durationMinutes: 16 },
     });
+  });
+
+  test('RED-TD175-MOB-01: UI/UX Pro Max MultiAgentLoadingOverlay renders SVG step icons (zero unicode checkmarks), live progress %, ScrollView safe centering, and tab-switching hint', () => {
+    usePlacesStore.setState({
+      agentProgress: {
+        stage: 'ROUTE_OPTIMIZE',
+        label: 'Optimizing 1-way corridors across Da Nang...',
+        progressPct: 72,
+        iteration: 1,
+      },
+    });
+
+    const view = render(<MultiAgentLoadingOverlay visible={true} city="Da Nang" />);
+
+    expect(view.getByTestId('multi-agent-progress-percent')).toBeTruthy();
+    expect(view.getByText('72%')).toBeTruthy();
+    expect(view.queryByText('✓')).toBeNull();
+    expect(view.getAllByTestId('lucide-icon-check').length).toBeGreaterThanOrEqual(3);
+    expect(view.getByTestId('ma-background-hint')).toBeTruthy();
+
+    const scroll = view.UNSAFE_getByType(ScrollView);
+    const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+    expect(contentStyle.flexGrow).toBe(1);
   });
 });

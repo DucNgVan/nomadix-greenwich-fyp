@@ -297,4 +297,32 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     fireEvent.click(planLinks[0]);
     expect(screen.getByTestId('web-multi-agent-overlay')).toBeInTheDocument();
   });
+
+  it('RED-TD175-WEB-01: Web MultiAgentLoadingOverlay prevents flex top-clipping overflow, removes text truncation, displays live % counter and background-navigation hint', () => {
+    usePlacesStore.setState({
+      isPlanningAi: true,
+      activePlanningCity: 'Da Nang',
+      agentProgress: {
+        stage: 'SYNTHESIS',
+        label: 'Sequencing opening hours & scenic routes...',
+        progressPct: 68,
+        iteration: 2,
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <PlanHubPage />
+      </MemoryRouter>
+    );
+
+    const overlay = screen.getByTestId('web-multi-agent-overlay');
+    expect(overlay.className).not.toContain('items-center');
+    expect(screen.getByTestId('web-ma-card').className).toContain('my-auto');
+    expect(screen.getByTestId('web-ma-progress-pct')).toHaveTextContent('68%');
+    expect(screen.getByTestId('web-ma-background-hint')).toBeInTheDocument();
+
+    const scoutDesc = screen.getByText(/Scanning up to 36 GPS-verified local/i);
+    expect(scoutDesc.className).not.toContain('truncate');
+  });
 });

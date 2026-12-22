@@ -4,37 +4,45 @@ import {
   Text,
   StyleSheet,
   Animated,
+  Easing,
   ActivityIndicator,
   ScrollView,
+  AccessibilityInfo,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore } from '../../stores/places.store';
+import LucideIcon from '../common/LucideIcon';
 
 const AGENT_STAGES = [
   {
     id: 'discovery',
+    icon: 'compass',
     title: 'Discovery & Ranking Agent',
-    subtitle: 'Scouting up to 36 GPS-verified local & culinary spots...',
+    subtitle: 'Scouting GPS-verified landmarks, dining & local gems',
   },
   {
     id: 'weather',
+    icon: 'wallet',
     title: 'Weather & Budget Agent',
-    subtitle: 'Checking forecasts, rain-safe backups & itemized budget ledger...',
+    subtitle: 'Checking forecasts, indoor backups & budget allocation',
   },
   {
     id: 'timing',
+    icon: 'sparkles',
     title: 'Principal Synthesizer Agent',
-    subtitle: 'Matching opening hours, meal cadence & realistic stay buffers...',
+    subtitle: 'Sequencing opening hours, meals & realistic pace buffers',
   },
   {
     id: 'geo',
+    icon: 'navigation',
     title: 'Geo-Route & Transit Optimizer',
-    subtitle: 'Building 1-way closed loops & estimating local Grab fares...',
+    subtitle: 'Building 1-way corridors & estimating ride fares',
   },
   {
     id: 'critic',
+    icon: 'shield-check',
     title: '15-Rule Critic & Enricher',
-    subtitle: 'Auditing hard rules (up to 4 passes) + building survival kit...',
+    subtitle: 'Auditing hard rules & assembling travel survival kit',
   },
 ];
 
@@ -51,7 +59,20 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
   const { mode } = useThemeStore();
   const agentProgress = usePlacesStore((s) => s.agentProgress);
   const [fallbackIdx, setFallbackIdx] = useState(0);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const breathAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo?.isReduceMotionEnabled?.()
+      .then((enabled) => {
+        if (mounted) setReduceMotion(Boolean(enabled));
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!visible) {
@@ -64,137 +85,225 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
       setFallbackIdx((prev) => (prev < AGENT_STAGES.length - 1 ? prev + 1 : prev));
     }, 2200);
 
-    const pulseLoop = Animated.loop(
+    if (reduceMotion) {
+      return () => clearInterval(stageTimer);
+    }
+
+    const breathLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.08, duration: 750, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 750, useNativeDriver: true }),
+        Animated.timing(breathAnim, {
+          toValue: 1,
+          duration: 1200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(breathAnim, {
+          toValue: 0,
+          duration: 1200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
       ])
     );
-    pulseLoop.start();
+    breathLoop.start();
 
     return () => {
       clearInterval(stageTimer);
-      pulseLoop.stop();
+      breathLoop.stop();
     };
-  }, [visible, pulseAnim]);
+  }, [visible, reduceMotion, breathAnim]);
 
   if (!visible) return null;
 
   const activeStageIdx = agentProgress?.stage ? mapStageToIndex(agentProgress.stage) : fallbackIdx;
   const isDark = mode === 'dark';
-  const backdropBg = isDark ? '#0B0D12' : '#F8FAFC';
-  const cardBg = isDark ? '#161922' : '#FFFFFF';
-  const borderColor = isDark ? '#262B38' : '#E2E8F0';
+
+  // Nomadix Signature Editorial Tokens (Pine Teal #0B7A75 + Midnight Navy #0E1B2C)
+  const canvasBg = isDark ? '#121316' : '#F5F6F2';
+  const cardBg = isDark ? '#1C1D21' : '#FFFFFF';
+  const activeRowBg = isDark ? 'rgba(20, 184, 166, 0.12)' : '#F0FDF9';
+  const borderColor = isDark ? '#2A2D35' : '#E3E6E0';
+  const activeBorderColor = isDark ? 'rgba(20, 184, 166, 0.4)' : '#99F6E4';
   const textColor = isDark ? '#FFFFFF' : '#0E1B2C';
+  const textSecondary = isDark ? '#CBD5E1' : '#475569';
   const textMuted = isDark ? '#94A3B8' : '#64748B';
-  const accentBg = isDark ? '#FFFFFF' : '#0E1B2C';
-  const accentText = isDark ? '#0E1B2C' : '#FFFFFF';
-  const progressPercent = `${Math.min(
+  const tealColor = isDark ? '#14B8A6' : '#0B7A75';
+  const brandBg = isDark ? '#FFFFFF' : '#0E1B2C';
+  const brandGlyphColor = isDark ? '#0E1B2C' : '#FFFFFF';
+  const trackBg = isDark ? '#2A2D35' : '#E2E8F0';
+  const railBg = isDark ? '#2E323D' : '#E2E8F0';
+  const hintBg = isDark ? '#1A2426' : '#E6F4F3';
+
+  const numericPct = Math.min(
     100,
-    Math.max(10, agentProgress?.progressPct ?? Math.round(((activeStageIdx + 1) / AGENT_STAGES.length) * 100))
-  )}%`;
+    Math.max(10, Math.round(agentProgress?.progressPct ?? ((activeStageIdx + 1) / AGENT_STAGES.length) * 100))
+  );
+  const progressPercent = `${numericPct}%`;
+
+  const haloScale = breathAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.24],
+  });
+  const haloOpacity = breathAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.42, 0.08],
+  });
 
   return (
     <View
       testID="multi-agent-loading-overlay"
-      style={[styles.overlay, { backgroundColor: backdropBg }]}
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Crafting itinerary for ${city}, ${progressPercent} complete`}
+      style={[styles.overlay, { backgroundColor: canvasBg }]}
     >
       <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={false}
-        style={{ width: '100%' }}
       >
-        <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-          <Animated.View
-            style={[
-              styles.logoBadge,
-              { backgroundColor: accentBg, transform: [{ scale: pulseAnim }] },
-            ]}
-          >
-            <Text style={[styles.logoGlyph, { color: accentText }]}>N</Text>
-          </Animated.View>
+        <View style={styles.innerContainer}>
+          {/* Zone 1: Editorial Header with Breathing Brand Emblem */}
+          <View style={styles.headerBlock}>
+            <View style={styles.emblemWrap}>
+              <Animated.View
+                style={[
+                  styles.emblemHalo,
+                  {
+                    borderColor: tealColor,
+                    opacity: haloOpacity,
+                    transform: [{ scale: haloScale }],
+                  },
+                ]}
+              />
+              <View style={[styles.logoBadge, { backgroundColor: brandBg }]}>
+                <Text style={[styles.logoGlyph, { color: brandGlyphColor }]}>N</Text>
+              </View>
+            </View>
 
-          <Text style={[styles.eyebrow, { color: textMuted }]}>AI MULTI-AGENT PLANNER</Text>
-          <Text style={[styles.headline, { color: textColor }]}>
-            Crafting your {city} itinerary
-          </Text>
-          <Text style={[styles.subheadline, { color: textMuted }]}>
-            {agentProgress?.label || 'Searching live destinations, optimizing routes & best visiting hours'}
-          </Text>
+            <View style={[styles.eyebrowPill, { backgroundColor: hintBg }]}>
+              <LucideIcon name="sparkles" size={12} color={tealColor} />
+              <Text style={[styles.eyebrow, { color: tealColor }]}>AI MULTI-AGENT PLANNER</Text>
+            </View>
 
-          {/* Progress Bar */}
-          <View style={[styles.progressTrack, { backgroundColor: isDark ? '#2A2D35' : '#E2E8F0' }]}>
-            <View
-              style={[
-                styles.progressFill,
-                { backgroundColor: accentBg, width: progressPercent },
-              ]}
-            />
+            <Text style={[styles.headline, { color: textColor }]}>
+              Crafting your {city} itinerary
+            </Text>
+            <Text style={[styles.subheadline, { color: textSecondary }]}>
+              {agentProgress?.label || 'Searching live destinations, optimizing routes & visiting hours'}
+            </Text>
           </View>
 
-          {/* 5 Live Agent Pipeline Steps */}
-          <View style={styles.stepsList}>
-            {AGENT_STAGES.map((stage, idx) => {
-              const isDone = idx < activeStageIdx;
-              const isActive = idx === activeStageIdx;
-              return (
-                <View
-                  key={stage.id}
-                  testID={`ma-loading-stage-${stage.id}`}
-                  style={[
-                    styles.stepRow,
-                    {
-                      backgroundColor: isActive
-                        ? isDark
-                          ? '#24262C'
-                          : '#F1F5F9'
-                        : 'transparent',
-                      borderColor: isActive ? borderColor : 'transparent',
-                    },
-                  ]}
-                >
+          {/* Zone 2: Elevated Timeline Stepper Card */}
+          <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
+            <View style={styles.progressHeaderRow}>
+              <Text style={[styles.progressLabel, { color: textMuted }]}>PIPELINE PROGRESS</Text>
+              <Text testID="multi-agent-progress-percent" style={[styles.progressValue, { color: tealColor }]}>
+                {progressPercent}
+              </Text>
+            </View>
+
+            <View style={[styles.progressTrack, { backgroundColor: trackBg }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { backgroundColor: tealColor, width: progressPercent },
+                ]}
+              />
+            </View>
+
+            <View style={styles.stepsList}>
+              {AGENT_STAGES.map((stage, idx) => {
+                const isDone = idx < activeStageIdx;
+                const isActive = idx === activeStageIdx;
+                const isLast = idx === AGENT_STAGES.length - 1;
+
+                return (
                   <View
+                    key={stage.id}
+                    testID={`ma-loading-stage-${stage.id}`}
                     style={[
-                      styles.statusCircle,
-                      {
-                        backgroundColor: isDone
-                          ? '#10B981'
-                          : isActive
-                          ? accentBg
-                          : isDark
-                          ? '#2A2D35'
-                          : '#E2E8F0',
+                      styles.stepRow,
+                      isActive && {
+                        backgroundColor: activeRowBg,
+                        borderColor: activeBorderColor,
+                      },
+                      !isActive && {
+                        borderColor: 'transparent',
                       },
                     ]}
                   >
-                    {isDone ? (
-                      <Text style={styles.checkText}>✓</Text>
-                    ) : isActive ? (
-                      <ActivityIndicator size="small" color={accentText} />
-                    ) : (
-                      <Text style={[styles.stepNum, { color: textMuted }]}>{idx + 1}</Text>
-                    )}
-                  </View>
+                    {/* Timeline Node + Connector Rail */}
+                    <View style={styles.railCol}>
+                      <View
+                        style={[
+                          styles.statusCircle,
+                          isDone
+                            ? { backgroundColor: tealColor, borderColor: tealColor }
+                            : isActive
+                            ? { backgroundColor: cardBg, borderColor: tealColor, borderWidth: 2 }
+                            : { backgroundColor: canvasBg, borderColor: railBg, borderWidth: 1.5 },
+                        ]}
+                      >
+                        {isDone ? (
+                          <LucideIcon name="check" size={13} color="#FFFFFF" strokeWidth={2.8} />
+                        ) : isActive ? (
+                          <ActivityIndicator size="small" color={tealColor} />
+                        ) : (
+                          <LucideIcon name={stage.icon} size={13} color={textMuted} strokeWidth={2} />
+                        )}
+                      </View>
+                      {!isLast && (
+                        <View
+                          style={[
+                            styles.connectorLine,
+                            { backgroundColor: isDone ? tealColor : railBg },
+                          ]}
+                        />
+                      )}
+                    </View>
 
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.stepTitle,
-                        {
-                          color: isDone || isActive ? textColor : textMuted,
-                        },
-                      ]}
-                    >
-                      {stage.title}
-                    </Text>
-                    <Text style={[styles.stepSub, { color: textMuted }]} numberOfLines={2}>
-                      {stage.subtitle}
-                    </Text>
+                    {/* Step Text + Dynamic Tag */}
+                    <View style={styles.stepContent}>
+                      <View style={styles.stepTitleRow}>
+                        <Text
+                          style={[
+                            styles.stepTitle,
+                            { color: isDone || isActive ? textColor : textMuted },
+                          ]}
+                        >
+                          {stage.title}
+                        </Text>
+                        {isDone && (
+                          <Text style={[styles.stepStatusTag, { color: tealColor }]}>Done</Text>
+                        )}
+                        {isActive && (
+                          <View style={[styles.liveBadge, { backgroundColor: hintBg }]}>
+                            <Text style={[styles.liveBadgeText, { color: tealColor }]}>Running</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        style={[
+                          styles.stepSub,
+                          { color: isActive ? textSecondary : textMuted },
+                        ]}
+                      >
+                        {stage.subtitle}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              );
-            })}
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Zone 3: Reassurance Hint (Tab Freedom) */}
+          <View testID="ma-background-hint" style={[styles.hintPill, { backgroundColor: hintBg }]}>
+            <LucideIcon name="compass" size={14} color={tealColor} />
+            <Text style={[styles.hintText, { color: textSecondary }]}>
+              You can browse Flights, Hotels, or Explore while AI finishes.
+            </Text>
           </View>
         </View>
       </ScrollView>
@@ -211,64 +320,121 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 40,
     elevation: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  scrollView: {
+    flex: 1,
+    width: '100%',
   },
   scrollContent: {
     flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
+  innerContainer: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  headerBlock: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  emblemWrap: {
+    width: 52,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 20,
+    marginBottom: 8,
   },
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 22,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    elevation: 10,
-  },
-  logoBadge: {
+  emblemHalo: {
+    position: 'absolute',
     width: 48,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 16,
+    borderWidth: 1.5,
+  },
+  logoBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    shadowColor: '#0E1B2C',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 5,
   },
   logoGlyph: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '900',
+    letterSpacing: -0.4,
+  },
+  eyebrowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 6,
   },
   eyebrow: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 1.2,
-    marginBottom: 4,
+    letterSpacing: 1,
   },
   headline: {
     fontSize: 19,
     fontWeight: '900',
     textAlign: 'center',
+    lineHeight: 24,
+    letterSpacing: -0.2,
   },
   subheadline: {
     fontSize: 12.5,
     textAlign: 'center',
     marginTop: 4,
-    marginBottom: 16,
+    lineHeight: 17,
+    paddingHorizontal: 8,
+  },
+  card: {
+    width: '100%',
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    shadowColor: '#0E1B2C',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  progressHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  progressLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+  },
+  progressValue: {
+    fontSize: 13,
+    fontWeight: '900',
   },
   progressTrack: {
     width: '100%',
-    height: 6,
+    height: 5,
     borderRadius: 999,
     overflow: 'hidden',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   progressFill: {
     height: '100%',
@@ -276,40 +442,84 @@ const styles = StyleSheet.create({
   },
   stepsList: {
     width: '100%',
-    gap: 8,
   },
   stepRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    alignItems: 'stretch',
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 6,
     borderRadius: 14,
     borderWidth: 1,
+    gap: 10,
+  },
+  railCol: {
+    width: 28,
+    alignItems: 'center',
   },
   statusCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
+  connectorLine: {
+    width: 2,
+    flex: 1,
+    minHeight: 10,
+    marginTop: 4,
+    borderRadius: 1,
   },
-  stepNum: {
-    fontSize: 12,
-    fontWeight: '800',
+  stepContent: {
+    flex: 1,
+    minWidth: 0,
+    paddingTop: 2,
+    paddingBottom: 4,
+  },
+  stepTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   stepTitle: {
-    fontSize: 13,
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  stepStatusTag: {
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  liveBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  liveBadgeText: {
+    fontSize: 10,
     fontWeight: '800',
   },
   stepSub: {
     fontSize: 11,
-    marginTop: 1,
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  hintPill: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  hintText: {
+    flexShrink: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
     lineHeight: 15,
   },
 });
