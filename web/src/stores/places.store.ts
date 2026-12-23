@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
 import { registerSessionReset } from './auth.store';
-import { TripDay } from './itinerary.store';
+import { StopItem, TripDay, TripItinerary, useItineraryStore } from './itinerary.store';
 
 export interface GlobalCity {
   id: string;
@@ -64,6 +64,145 @@ export interface AnchorPointInput {
   lng?: number;
 }
 
+export interface CompletedPlanNotice {
+  id: string;
+  title: string;
+  destinationCity: string;
+}
+
+export interface LaunchAiPlanInput {
+  city: string;
+  country?: string;
+  daysCount: number;
+  startDate: string;
+  tripName?: string;
+  budgetPerPerson: number;
+  travelMode: 'solo' | 'group';
+  travelersCount: number;
+  tripPace: 'RELAXED' | 'BALANCED' | 'PACKED';
+  vibes: string[];
+  stayInfo: { name: string; address?: string; lat?: number; lng?: number } | null;
+  selectedSpots: DiscoveredSpot[];
+  anchorPoints: AnchorPointInput[];
+  cityCoords: { lat: number; lng: number } | null;
+  preferencesNote?: string;
+  fallbackCatalogSpots?: DiscoveredSpot[];
+}
+
+export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+}
+
+export function hydrateDaysForMapAndDb(
+  rawDays: TripDay[],
+  cityName: string,
+  targetCityCoords?: { lat: number; lng: number } | null
+): TripDay[] {
+  return rawDays.map((day, dIdx) => {
+    const items = (day.items || []).map((item, idx) => {
+      const locCoords = item.location?.coordinates as { lat?: number; lng?: number } | undefined;
+      const rawLat = Number(item.lat ?? item.coordinates?.lat ?? locCoords?.lat);
+      const rawLng = Number(item.lng ?? item.coordinates?.lng ?? locCoords?.lng);
+      const hasRawCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && !(rawLat === 0 && rawLng === 0);
+      const hasCenter =
+        Boolean(targetCityCoords) &&
+        Number.isFinite(Number(targetCityCoords?.lat)) &&
+        Number.isFinite(Number(targetCityCoords?.lng));
+      const outOfCityBounds =
+        hasCenter &&
+        hasRawCoords &&
+        haversineKm(Number(targetCityCoords!.lat), Number(targetCityCoords!.lng), rawLat, rawLng) > 80;
+      const angle = ((dIdx * 5 + idx) * 60 * Math.PI) / 180;
+      const lat =
+        hasRawCoords && !outOfCityBounds
+          ? rawLat
+          : hasCenter
+          ? Number((Number(targetCityCoords!.lat) + Math.sin(angle) * 0.005).toFixed(5))
+          : NaN;
+      const lng =
+        hasRawCoords && !outOfCityBounds
+          ? rawLng
+          : hasCenter
+          ? Number((Number(targetCityCoords!.lng) + Math.cos(angle) * 0.005).toFixed(5))
+          : NaN;
+      const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+      const name = item.name || item.title || `Stop ${idx + 1}`;
+      return {
+        ...item,
+        id: item.id || `stop-${dIdx + 1}-${idx + 1}`,
+        name,
+        title: item.title || name,
+        category: item.category || 'Attraction',
+        startTime: item.startTime || `${String(9 + idx * 2).padStart(2, '0')}:00`,
+        ...(hasCoords
+          ? {
+              lat,
+              lng,
+              coordinates: { lat, lng },
+              location: {
+                name,
+                address: item.address || cityName,
+                coordinates: { lat, lng },
+              },
+            }
+          : {}),
+      } as StopItem;
+    });
+
+    let totalKm = 0;
+    const enrichedItems = items.map((item, idx) => {
+      if (item.transitToNext && Number(item.transitToNext.distanceKm) > 0) {
+        totalKm += Number(item.transitToNext.distanceKm);
+        return item;
+      }
+      const next = items[idx + 1];
+      if (
+        next &&
+        Number.isFinite(Number(item.lat)) &&
+        Number.isFinite(Number(item.lng)) &&
+        Number.isFinite(Number(next.lat)) &&
+        Number.isFinite(Number(next.lng))
+      ) {
+        const dist = Math.max(0.2, haversineKm(Number(item.lat), Number(item.lng), Number(next.lat), Number(next.lng)));
+        const mins = Math.max(5, Math.round((dist / 28) * 60));
+        totalKm += dist;
+        return {
+          ...item,
+          transitToNext: {
+            mode: dist <= 1.2 ? 'WALKING' : 'DRIVING',
+            distanceKm: dist,
+            durationMinutes: mins,
+          },
+        };
+      }
+      return item;
+    });
+
+    return {
+      ...day,
+      dayNumber: day.dayNumber || dIdx + 1,
+      title: day.title || `Day ${day.dayNumber || dIdx + 1} · ${cityName}`,
+      distanceKm: Number(day.distanceKm || totalKm.toFixed(1)),
+      items: enrichedItems,
+    };
+  });
+}
+
+function normalizeItineraryTitle(rawTitle: string, cleanCity: string, daysCount: number): string {
+  const defaultTitle = `${cleanCity} ${daysCount}-Day AI Trip`.trim();
+  const base = String(rawTitle || '').trim();
+  const chosen = base.length >= 2 ? base : defaultTitle.length >= 2 ? defaultTitle : 'Nomadix AI Trip';
+  return chosen.length > 100 ? chosen.slice(0, 100).trim() : chosen;
+}
+
 function normalizeSpot(raw: Record<string, unknown>, idx: number): DiscoveredSpot {
   const lat = Number(raw.lat ?? (raw.coordinates as { lat?: number } | undefined)?.lat);
   const lng = Number(raw.lng ?? (raw.coordinates as { lng?: number } | undefined)?.lng);
@@ -87,11 +226,17 @@ interface PlacesState {
   isSearchingCities: boolean;
   isLoadingSpots: boolean;
   isPlanningAi: boolean;
+  _savingPlanInStore: boolean;
   activePlanningCity: string;
   currentAppRoute: string;
   setCurrentAppRoute: (route: string) => void;
   agentProgress: { stage: string; label: string; progressPct: number; iteration: number } | null;
   error: string | null;
+  completedPlanNotice: CompletedPlanNotice | null;
+  planGenerationError: string | null;
+  clearCompletedPlanNotice: () => void;
+  clearPlanGenerationError: () => void;
+  launchAndSaveAiPlan: (input: LaunchAiPlanInput) => Promise<TripItinerary | null>;
   searchGlobalCities: (query: string, limit?: number, country?: string) => Promise<GlobalCity[]>;
   fetchSupportedCountries: () => Promise<Array<{ code: string; name: string; flag: string; citiesCount?: number }>>;
   searchCitySpots: (city: string, query?: string, category?: string) => Promise<DiscoveredSpot[]>;
@@ -139,11 +284,16 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
   isSearchingCities: false,
   isLoadingSpots: false,
   isPlanningAi: false,
+  _savingPlanInStore: false,
   activePlanningCity: '',
   currentAppRoute: '',
   setCurrentAppRoute: (route) => set({ currentAppRoute: String(route || '') }),
   agentProgress: null,
   error: null,
+  completedPlanNotice: null,
+  planGenerationError: null,
+  clearCompletedPlanNotice: () => set({ completedPlanNotice: null }),
+  clearPlanGenerationError: () => set({ planGenerationError: null }),
 
   resetPlaces: () =>
     set({
@@ -153,9 +303,12 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       isSearchingCities: false,
       isLoadingSpots: false,
       isPlanningAi: false,
+      _savingPlanInStore: false,
       activePlanningCity: '',
       agentProgress: null,
       error: null,
+      completedPlanNotice: null,
+      planGenerationError: null,
     }),
 
   searchGlobalCities: async (query, limit = 20, country = '') => {
@@ -414,7 +567,10 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
           }
         }
       } catch (jobErr) {
-        if ((jobErr as { status?: number })?.status === 400) {
+        const errInfo = jobErr as { status?: number; statusCode?: number };
+        const statusNum = Number(errInfo?.statusCode ?? errInfo?.status ?? 0);
+        // Fast-fail client validation / auth errors without retrying sync endpoint (keep 404/408/429 fallback intact)
+        if (statusNum >= 400 && statusNum < 500 && statusNum !== 404 && statusNum !== 408 && statusNum !== 429) {
           throw jobErr;
         }
         // Fallback smoothly to synchronous high-timeout endpoint if /jobs route is unavailable
@@ -427,7 +583,9 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         unwrapped = res?.days ? res : res?.data || res;
       }
 
-      set({ isPlanningAi: false, activePlanningCity: '', agentProgress: null });
+      if (!get()._savingPlanInStore) {
+        set({ isPlanningAi: false, activePlanningCity: '', agentProgress: null });
+      }
       return {
         days: Array.isArray(unwrapped?.days) ? (unwrapped.days as TripDay[]) : [],
         source: String(unwrapped?.source || 'MULTI_AGENT_AI'),
@@ -444,10 +602,187 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       };
     } catch (err: unknown) {
       set({
+        ...(get()._savingPlanInStore
+          ? {}
+          : { isPlanningAi: false, activePlanningCity: '', agentProgress: null }),
+        error: (err as Error)?.message || 'AI planner timed out',
+      });
+      return null;
+    }
+  },
+
+  launchAndSaveAiPlan: async (input) => {
+    const cleanCity = String(input.city || '').trim() || 'Da Nang';
+    const effectiveCountry = String(input.country || '').trim() || 'Worldwide';
+    const daysCount = Math.max(1, Number(input.daysCount || 3));
+
+    set({
+      _savingPlanInStore: true,
+      isPlanningAi: true,
+      activePlanningCity: cleanCity,
+      planGenerationError: null,
+      completedPlanNotice: null,
+      error: null,
+      agentProgress: {
+        stage: 'SCOUT_RESEARCH',
+        label: `Launching deep AI research for ${cleanCity}...`,
+        progressPct: 10,
+        iteration: 0,
+      },
+    });
+
+    try {
+      const aiRes = await get().generateMultiAgentPlan({
+        city: cleanCity,
+        country: effectiveCountry,
+        daysCount,
+        budgetPerPerson: input.budgetPerPerson,
+        travelMode: input.travelMode,
+        travelersCount: input.travelersCount,
+        tripPace: input.tripPace,
+        vibes: input.vibes,
+        startDate: input.startDate,
+        stayInfo: input.stayInfo,
+        selectedSpots: input.selectedSpots,
+        anchorPoints: input.anchorPoints,
+        cityCoords: input.cityCoords,
+        ...(input.preferencesNote ? { preferencesNote: input.preferencesNote } : {}),
+      });
+
+      const storeAiError = get().error;
+      const hasValidAiDays = Boolean(aiRes?.days && aiRes.days.length > 0);
+
+      const seenKeys = new Set<string>();
+      const fallbackStopsSource: DiscoveredSpot[] = [];
+      for (const sp of [...(input.selectedSpots || []), ...(input.fallbackCatalogSpots || get().spots || [])]) {
+        if (!sp) continue;
+        const key = String(sp.id || sp.name || '').toLowerCase().trim();
+        if (!key || seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        fallbackStopsSource.push(sp);
+      }
+
+      if (!hasValidAiDays && fallbackStopsSource.length === 0) {
+        set({
+          _savingPlanInStore: false,
+          isPlanningAi: false,
+          activePlanningCity: '',
+          agentProgress: null,
+          planGenerationError:
+            storeAiError ||
+            `Could not generate an AI itinerary for ${cleanCity}. Please check your connection or select spots and retry.`,
+        });
+        return null;
+      }
+
+      set({
+        isPlanningAi: true,
+        activePlanningCity: cleanCity,
+        agentProgress: {
+          stage: 'CONCIERGE_ENRICHMENT',
+          label: `Saving your ${cleanCity} itinerary & map coordinates...`,
+          progressPct: 97,
+          iteration: 1,
+        },
+      });
+
+      const endObj = new Date(input.startDate);
+      endObj.setDate(endObj.getDate() + Math.max(0, daysCount - 1));
+
+      const rawDays: TripDay[] = hasValidAiDays
+        ? (aiRes!.days as TripDay[])
+        : Array.from({ length: daysCount }, (_, dIdx) => ({
+            dayNumber: dIdx + 1,
+            title: `Day ${dIdx + 1} · ${cleanCity} Highlights`,
+            items: fallbackStopsSource
+              .filter((_, sIdx) => sIdx % daysCount === dIdx)
+              .map((s) => ({
+                id: s.id,
+                name: s.name,
+                category: s.category || 'Attraction',
+                lat: s.lat ?? s.coordinates?.lat,
+                lng: s.lng ?? s.coordinates?.lng,
+                coordinates:
+                  s.coordinates ||
+                  (s.lat !== undefined && s.lng !== undefined ? { lat: s.lat, lng: s.lng } : undefined),
+                address: s.address || cleanCity,
+              })),
+          }));
+
+      const hydratedDays = hydrateDaysForMapAndDb(rawDays, cleanCity, input.cityCoords);
+
+      const aiPackingList = Array.isArray(aiRes?.packingItems)
+        ? aiRes.packingItems.map((item, idx) => ({
+            id: `pk-ai-${Date.now()}-${idx}`,
+            name: item.title,
+            title: item.title,
+            category: item.category || 'Essentials',
+            packed: false,
+            checked: false,
+          }))
+        : [];
+
+      const created = await useItineraryStore.getState().createTrip({
+        title: normalizeItineraryTitle(input.tripName || aiRes?.tripTitle || '', cleanCity, daysCount),
+        destinationCity: cleanCity,
+        country: effectiveCountry,
+        startDate: input.startDate,
+        endDate: endObj.toISOString().slice(0, 10),
+        daysCount,
+        tripPace: input.tripPace,
+        travelMode: input.travelMode,
+        travelersCount: input.travelersCount,
+        budgetPerPerson: input.budgetPerPerson,
+        budget: {
+          total: input.budgetPerPerson * Math.max(1, input.travelersCount),
+          currency: 'VND',
+        },
+        days: hydratedDays,
+        ...(aiPackingList.length > 0 ? { packingList: aiPackingList } : {}),
+        aiAgentMeta: hasValidAiDays
+          ? aiRes?.aiAgentMeta || { source: aiRes?.source || 'MULTI_AGENT_AI' }
+          : {
+              source: 'CLIENT_FALLBACK',
+              ...(storeAiError ? { fallbackReason: storeAiError } : {}),
+            },
+      });
+
+      if (!created) {
+        const saveErr = useItineraryStore.getState().error;
+        set({
+          _savingPlanInStore: false,
+          isPlanningAi: false,
+          activePlanningCity: '',
+          agentProgress: null,
+          planGenerationError:
+            saveErr || 'Could not save itinerary. Please check your session and try again.',
+        });
+        return null;
+      }
+
+      const routeAtCompletion = get().currentAppRoute;
+      set({
+        _savingPlanInStore: false,
         isPlanningAi: false,
         activePlanningCity: '',
         agentProgress: null,
-        error: (err as Error)?.message || 'AI planner timed out',
+        completedPlanNotice:
+          routeAtCompletion && routeAtCompletion !== '/plan'
+            ? {
+                id: created.id,
+                title: created.title,
+                destinationCity: created.destinationCity || cleanCity,
+              }
+            : null,
+      });
+      return created;
+    } catch (err: unknown) {
+      set({
+        _savingPlanInStore: false,
+        isPlanningAi: false,
+        activePlanningCity: '',
+        agentProgress: null,
+        planGenerationError: (err as Error)?.message || 'Failed to generate AI itinerary.',
       });
       return null;
     }

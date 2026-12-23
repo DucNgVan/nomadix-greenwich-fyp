@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -12,16 +12,21 @@ import {
   Trash2,
   Pencil,
   Lock,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import { TripItinerary, useItineraryStore } from '../../stores/itinerary.store';
 import { usePlacesStore } from '../../stores/places.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { InsideAppShellContext } from '../../components/layout/AppShell';
 import TripWizardModal from '../../components/plan/TripWizardModal';
 import MultiAgentLoadingOverlay from '../../components/plan/MultiAgentLoadingOverlay';
 
 export default function PlanHubPage() {
   const navigate = useNavigate();
+  const insideAppShell = useContext(InsideAppShellContext);
   const authUser = useAuthStore((s) => s.user);
+  const isGuest = useAuthStore((s) => Boolean(s.isGuest));
   const {
     trips,
     pendingInvites,
@@ -34,12 +39,20 @@ export default function PlanHubPage() {
     deleteTrip,
     removeCollaborator,
   } = useItineraryStore();
-  const { isPlanningAi, activePlanningCity } = usePlacesStore();
+  const {
+    isPlanningAi,
+    activePlanningCity,
+    completedPlanNotice,
+    planGenerationError,
+    clearCompletedPlanNotice,
+    clearPlanGenerationError,
+  } = usePlacesStore();
 
   const [tab, setTab] = useState<'ACTIVE' | 'HISTORY'>('ACTIVE');
   const [joinCode, setJoinCode] = useState('');
   const [joinMsg, setJoinMsg] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [guestLoginNotice, setGuestLoginNotice] = useState(false);
   const [renamingTrip, setRenamingTrip] = useState<TripItinerary | null>(null);
   const [renameText, setRenameText] = useState('');
   const [deletingTrip, setDeletingTrip] = useState<TripItinerary | null>(null);
@@ -115,6 +128,62 @@ export default function PlanHubPage() {
         </div>
       )}
 
+      {guestLoginNotice && (
+        <div
+          data-testid="web-guest-login-notice"
+          className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-amber-900 dark:text-amber-200"
+        >
+          <span>Please sign in with an account to generate and save Multi-Agent AI itineraries.</span>
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="px-3 py-1 rounded-lg bg-[#0E1B2C] text-white font-extrabold shrink-0"
+          >
+            Sign In
+          </button>
+        </div>
+      )}
+
+      {!insideAppShell && completedPlanNotice && (
+        <div
+          data-testid="web-plan-ready-toast"
+          className="rounded-2xl bg-[#E6F4F3] dark:bg-emerald-950/60 border border-[#99F6E4] dark:border-emerald-700 px-4 py-3 flex items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-[#0B7A75] shrink-0" />
+            <span className="font-bold truncate">
+              AI itinerary ready: <strong>{completedPlanNotice.title}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const targetId = completedPlanNotice.id;
+              clearCompletedPlanNotice();
+              navigate(`/plan/${encodeURIComponent(targetId)}`);
+            }}
+            className="px-3 py-1 rounded-lg bg-[#0B7A75] text-white font-extrabold shrink-0"
+          >
+            View Plan
+          </button>
+        </div>
+      )}
+
+      {!insideAppShell && planGenerationError && (
+        <div
+          data-testid="web-plan-error-banner"
+          className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-rose-700 dark:text-rose-200"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{planGenerationError}</span>
+          </div>
+          <button type="button" onClick={clearPlanGenerationError} className="p-1 shrink-0">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Clean Mobile-Style Header + Compact Actions */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -150,7 +219,15 @@ export default function PlanHubPage() {
           <button
             type="button"
             data-testid="web-new-plan-btn"
-            onClick={() => setWizardOpen(true)}
+            onClick={() => {
+              if (isGuest) {
+                setGuestLoginNotice(true);
+                return;
+              }
+              setGuestLoginNotice(false);
+              clearPlanGenerationError();
+              setWizardOpen(true);
+            }}
             className="h-9 px-4 rounded-full bg-[#0E1B2C] hover:bg-[#16273E] dark:bg-white dark:text-[#0E1B2C] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />

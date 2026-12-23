@@ -53,6 +53,9 @@ export interface TripDay {
   title?: string;
   date?: string;
   distanceKm?: number;
+  weatherAdvisory?: string;
+  neighborhoodFocus?: string;
+  energyCurve?: string;
   startPoint?: { name: string; lat?: number; lng?: number };
   endPoint?: { name: string; lat?: number; lng?: number };
   items: StopItem[];

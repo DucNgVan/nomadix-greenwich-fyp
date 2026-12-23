@@ -5,10 +5,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AppShell from '../../src/components/layout/AppShell';
 import PlanHubPage from '../../src/pages/plan/PlanHubPage';
 import PlanDetailPage from '../../src/pages/plan/PlanDetailPage';
+import TripWizardModal from '../../src/components/plan/TripWizardModal';
+import apiClient from '../../src/api/client';
 import { useItineraryStore } from '../../src/stores/itinerary.store';
 import { usePlacesStore } from '../../src/stores/places.store';
 import { useMemoryStore } from '../../src/stores/memory.store';
 import { useAuthStore } from '../../src/stores/auth.store';
+
+const REAL_GENERATE_MULTI_AGENT_PLAN = usePlacesStore.getState().generateMultiAgentPlan;
 
 describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swap + Undo, Stop Details & Privacy Consent', () => {
   const activeTrip = {
@@ -339,5 +343,213 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     expect(overlay.className).toContain('bottom-0');
     expect(overlay.className).toContain('pb-24');
     expect(overlay.className).not.toContain('bottom-20');
+  });
+
+  it('RED-TD177-WEB-01: Store-owned AI generation completes & surfaces toast across tab switches, fast-fails HTTP 400 statusCode, and surfaces errors instead of empty silent drops', async () => {
+    // Part A: HTTP 400 (normalized error.statusCode) fast-fails without hitting sync /places/multi-agent-plan
+    const err400 = Object.assign(new Error('Invalid city input'), {
+      code: 'VALIDATION_ERROR',
+      statusCode: 400,
+    });
+    const postSpy = vi.spyOn(apiClient, 'post').mockRejectedValue(err400);
+    await act(async () => {
+      const res400 = await REAL_GENERATE_MULTI_AGENT_PLAN.call(usePlacesStore.getState(), {
+        city: 'Hanoi',
+        daysCount: 3,
+      });
+      expect(res400).toBeNull();
+    });
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][0]).toBe('/places/multi-agent-plan/jobs');
+    expect(usePlacesStore.getState().error).toContain('Invalid city input');
+    postSpy.mockRestore();
+
+    // Part B: Full cross-tab background pipeline in AppShell + PlanHubPage
+    let resolveAi!: (val: unknown) => void;
+    const deferredAi = new Promise((res) => {
+      resolveAi = res;
+    });
+    let resolveCreate!: (val: unknown) => void;
+    const deferredCreate = new Promise((res) => {
+      resolveCreate = res;
+    });
+    const mockCreateTrip = vi.fn().mockImplementation(() => deferredCreate);
+    useItineraryStore.setState({ createTrip: mockCreateTrip });
+    usePlacesStore.setState({
+      generateMultiAgentPlan: vi.fn().mockImplementation(() => {
+        usePlacesStore.setState({ isPlanningAi: true, activePlanningCity: 'Da Nang' });
+        return deferredAi;
+      }),
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/plan']}>
+        <AppShell>
+          <Routes>
+            <Route path="/plan" element={<PlanHubPage />} />
+            <Route path="/explore" element={<div data-testid="web-explore-stub">Explore Stub</div>} />
+          </Routes>
+        </AppShell>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByTestId('web-new-plan-btn'));
+    fireEvent.click(screen.getByText('5. Launch'));
+    fireEvent.click(screen.getByText(/Generate with 5-Agent AI/i));
+
+    // Switch to Explore while generation runs
+    fireEvent.click(screen.getAllByRole('link', { name: /Explore/i })[0]);
+    expect(screen.getByTestId('web-explore-stub')).toBeInTheDocument();
+
+    // Finish AI generation -> overlay/loading MUST stay active until createTrip resolves!
+    await act(async () => {
+      resolveAi({
+        days: activeTrip.days,
+        source: 'MULTI_AGENT_AI',
+        tripTitle: 'D'.repeat(120),
+      });
+    });
+
+    await waitFor(() => {
+      expect(mockCreateTrip).toHaveBeenCalledTimes(1);
+    });
+    // Still saving in DB -> generating indicator stays ON until createTrip resolves
+    expect(usePlacesStore.getState().isPlanningAi).toBe(true);
+
+    // Title passed to createTrip must be safely truncated <= 100 chars per Joi schema
+    expect(mockCreateTrip.mock.calls[0][0].title.length).toBeLessThanOrEqual(100);
+
+    await act(async () => {
+      resolveCreate({ ...activeTrip, id: 'trip-bg-saved', title: 'Da Nang BG Plan' });
+    });
+
+    await waitFor(() => {
+      expect(usePlacesStore.getState().isPlanningAi).toBe(false);
+      expect(screen.getByTestId('web-plan-ready-toast')).toBeInTheDocument();
+    });
+
+    // Part C: If AI fails AND 0 candidate spots exist, DO NOT save an empty 0-stop itinerary silently; show error banner
+    const emptyCreateSpy = vi.fn().mockResolvedValue(activeTrip);
+    useItineraryStore.setState({ createTrip: emptyCreateSpy });
+    usePlacesStore.setState({
+      spots: [],
+      error: 'AI provider unreachable',
+      generateMultiAgentPlan: vi.fn().mockResolvedValue(null),
+    });
+    fireEvent.click(screen.getAllByRole('link', { name: /Plan/i })[0]);
+    fireEvent.click(screen.getByTestId('web-new-plan-btn'));
+    fireEvent.click(screen.getByText('5. Launch'));
+    fireEvent.click(screen.getByText(/Generate with 5-Agent AI/i));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('web-plan-error-banner')).toBeInTheDocument();
+    });
+    expect(emptyCreateSpy).not.toHaveBeenCalled();
+  });
+
+  it('RED-TD177-WEB-02: Guards Guest Mode before generation, syncs typed country, resets wizard step on reopen, and displays budget allocation + openingHours/weatherAdvisory in PlanDetailPage', async () => {
+    // 1. Guest mode notice
+    useAuthStore.setState({
+      user: { id: 'guest', fullName: 'Guest Traveler', email: 'guest@nomadix.app', role: 'Viewer' },
+      isAuthenticated: true,
+      isGuest: true,
+      accessToken: null,
+    });
+    render(
+      <MemoryRouter>
+        <PlanHubPage />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByTestId('web-new-plan-btn'));
+    expect(screen.getByTestId('web-guest-login-notice')).toBeInTheDocument();
+
+    // 2. Typed city clears stale "Vietnam" country and reopening resets Wizard back to Step 1
+    useAuthStore.setState({
+      user: { id: 'u-owner-1', fullName: 'Duc Nguyen', email: 'duc@nomadix.app' },
+      isAuthenticated: true,
+      isGuest: false,
+      accessToken: 'tok-w3',
+    });
+    const spyCreate = vi.fn().mockResolvedValue({ ...activeTrip, id: 'trip-tokyo-1' });
+    useItineraryStore.setState({ createTrip: spyCreate });
+    usePlacesStore.setState({
+      cities: [],
+      spots: [{ id: 'tk-1', name: 'Senso-ji Temple', category: 'Culture', lat: 35.7148, lng: 139.7967 }],
+      searchGlobalCities: vi.fn().mockResolvedValue([]),
+      generateMultiAgentPlan: vi.fn().mockResolvedValue({
+        days: [{ dayNumber: 1, title: 'Tokyo Day 1', items: [{ id: 'tk-1', name: 'Senso-ji', lat: 35.7148, lng: 139.7967 }] }],
+        source: 'MULTI_AGENT_AI',
+      }),
+    });
+
+    const wizard = render(
+      <MemoryRouter>
+        <TripWizardModal visible={true} onClose={vi.fn()} onCreated={vi.fn()} />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByTestId('web-city-search-input'), { target: { value: 'Tokyo' } });
+    fireEvent.click(screen.getByText('5. Launch'));
+    fireEvent.click(screen.getByText(/Generate with 5-Agent AI/i));
+
+    await waitFor(() => {
+      expect(spyCreate).toHaveBeenCalledTimes(1);
+    });
+    expect(spyCreate.mock.calls[0][0].country).not.toBe('Vietnam');
+
+    // Close & reopen modal -> must reset back to Step 1 (search input visible, not stuck at Step 5)
+    wizard.rerender(
+      <MemoryRouter>
+        <TripWizardModal visible={false} onClose={vi.fn()} onCreated={vi.fn()} />
+      </MemoryRouter>
+    );
+    wizard.rerender(
+      <MemoryRouter>
+        <TripWizardModal visible={true} onClose={vi.fn()} onCreated={vi.fn()} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('web-city-search-input')).toBeInTheDocument();
+
+    // 3. PlanDetailPage shows AI budget allocation, weatherAdvisory, bestTimeToVisit & openingHours
+    const enrichedTrip = {
+      ...activeTrip,
+      id: 'trip-enriched-web',
+      aiAgentMeta: {
+        source: 'MULTI_AGENT_AI',
+        iterations: 2,
+        budgetPlan: {
+          allocation: {
+            diningAndCoffee: 1400000,
+            sightseeingAndTickets: 1200000,
+            localTransit: 400000,
+          },
+        },
+        survivalKit: { transportGuide: 'Use GrabCar' },
+      },
+      days: [
+        {
+          dayNumber: 1,
+          title: 'Day 1',
+          weatherAdvisory: 'Light afternoon showers — carry compact umbrella.',
+          items: [
+            {
+              ...activeTrip.days[0].items[0],
+              bestTimeToVisit: 'MORNING',
+              openingHours: '06:00-20:00',
+            },
+          ],
+        },
+      ],
+    };
+    useItineraryStore.setState({ selectedTrip: enrichedTrip, trips: [enrichedTrip] });
+    render(
+      <MemoryRouter initialEntries={['/plan/trip-enriched-web']}>
+        <Routes>
+          <Route path="/plan/:tripId" element={<PlanDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('web-concierge-budget-breakdown')).toBeInTheDocument();
+    expect(screen.getByTestId('web-day-weather-advisory')).toHaveTextContent(/compact umbrella/i);
+    expect(screen.getByText(/06:00-20:00/)).toBeInTheDocument();
   });
 });

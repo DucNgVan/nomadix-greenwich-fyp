@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Compass,
@@ -10,6 +10,9 @@ import {
   Sun,
   Moon,
   LogOut,
+  CheckCircle2,
+  AlertCircle,
+  X,
 } from 'lucide-react';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
@@ -28,6 +31,8 @@ const NAV_ITEMS = [
   { to: '/profile', label: 'Profile', Icon: User },
 ];
 
+export const InsideAppShellContext = createContext(false);
+
 interface Props {
   children: React.ReactNode;
   onSelectNotification?: (notif: NotificationItem) => void;
@@ -39,6 +44,10 @@ export default function AppShell({ children, onSelectNotification }: Props) {
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const isPlanningAi = usePlacesStore((s) => Boolean(s.isPlanningAi));
   const setCurrentAppRoute = usePlacesStore((s) => s.setCurrentAppRoute);
+  const completedPlanNotice = usePlacesStore((s) => s.completedPlanNotice);
+  const planGenerationError = usePlacesStore((s) => s.planGenerationError);
+  const clearCompletedPlanNotice = usePlacesStore((s) => s.clearCompletedPlanNotice);
+  const clearPlanGenerationError = usePlacesStore((s) => s.clearPlanGenerationError);
   const [notifOpen, setNotifOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -186,7 +195,63 @@ export default function AppShell({ children, onSelectNotification }: Props) {
         </header>
 
         <main className="flex-1 px-4 lg:px-8 py-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
-          {children}
+          <InsideAppShellContext.Provider value={true}>
+            {completedPlanNotice && (
+              <div
+                data-testid="web-plan-ready-toast"
+                className="mb-4 rounded-2xl bg-[#E6F4F3] dark:bg-emerald-950/60 border border-[#99F6E4] dark:border-emerald-700 px-4 py-3 flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 text-[#0B7A75] dark:text-emerald-300 shrink-0" />
+                  <span className="font-bold text-[#0E1B2C] dark:text-white truncate">
+                    AI itinerary ready: <strong>{completedPlanNotice.title}</strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="web-plan-ready-view-btn"
+                    onClick={() => {
+                      const targetId = completedPlanNotice.id;
+                      clearCompletedPlanNotice();
+                      navigate(`/plan/${encodeURIComponent(targetId)}`);
+                    }}
+                    className="px-3 py-1 rounded-lg bg-[#0B7A75] text-white font-extrabold hover:bg-[#096460]"
+                  >
+                    View Plan
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Dismiss notification"
+                    onClick={clearCompletedPlanNotice}
+                    className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+            {planGenerationError && (
+              <div
+                data-testid="web-plan-error-banner"
+                className="mb-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-rose-700 dark:text-rose-200"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{planGenerationError}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss plan error"
+                  onClick={clearPlanGenerationError}
+                  className="p-1 hover:opacity-75 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            {children}
+          </InsideAppShellContext.Provider>
         </main>
       </div>
 

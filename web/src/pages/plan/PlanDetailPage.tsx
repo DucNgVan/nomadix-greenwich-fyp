@@ -350,9 +350,54 @@ export default function PlanDetailPage() {
                             <span>{meta.survivalKit.scamAndSafetyAlerts[0]}</span>
                           </div>
                         )}
+                      {meta.budgetPlan?.allocation && Object.keys(meta.budgetPlan.allocation).length > 0 && (
+                        <div
+                          data-testid="web-concierge-budget-breakdown"
+                          className="pt-2 border-t border-[#E3E6E0] dark:border-[#2A2D35] space-y-1.5"
+                        >
+                          <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
+                            Budget Allocation
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {Object.entries(meta.budgetPlan.allocation)
+                              .filter(([, v]) => Number(v) > 0)
+                              .map(([key, val]) => {
+                                const labelMap: Record<string, string> = {
+                                  diningAndCoffee: 'Dining & Coffee',
+                                  sightseeingAndTickets: 'Sights & Tickets',
+                                  localTransit: 'Local Transit',
+                                  accommodationReserve: 'Stay Reserve',
+                                  contingencyBuffer: 'Buffer',
+                                };
+                                return (
+                                  <div
+                                    key={key}
+                                    className="flex items-center justify-between px-2 py-1 rounded-lg bg-white dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px]"
+                                  >
+                                    <span className="text-slate-500 truncate mr-1">
+                                      {labelMap[key] || key}
+                                    </span>
+                                    <span className="font-mono font-extrabold text-[#0E1B2C] dark:text-white shrink-0">
+                                      {Math.round(Number(val) / 1000).toLocaleString()}k ₫
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
+                {activeDay?.weatherAdvisory && (
+                  <div
+                    data-testid="web-day-weather-advisory"
+                    className="rounded-xl bg-sky-50 dark:bg-sky-950/35 border border-sky-200 dark:border-sky-800 px-3.5 py-2.5 text-[11px] font-semibold text-sky-900 dark:text-sky-200 flex items-center gap-2"
+                  >
+                    <Umbrella className="w-3.5 h-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
+                    <span>{activeDay.weatherAdvisory}</span>
+                  </div>
+                )}
                 {/* Undo Direct Edit Bar */}
                 {lastUndoSnapshot && !isViewerReadOnly && (
                   <div className="rounded-xl bg-[#0E1B2C] text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
@@ -416,6 +461,16 @@ export default function PlanDetailPage() {
                                   <span className="inline-flex items-center gap-1 font-mono">
                                     <Clock className="w-3 h-3 text-[#0B7A75]" /> {stop.startTime}
                                     {stop.endTime ? `–${stop.endTime}` : ''}
+                                  </span>
+                                )}
+                                {stop.bestTimeToVisit && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-[#0B7A75] dark:text-emerald-300 text-[10px] font-bold">
+                                    Best: {stop.bestTimeToVisit}
+                                  </span>
+                                )}
+                                {stop.openingHours && (
+                                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                    Open {stop.openingHours}
                                   </span>
                                 )}
                               </div>

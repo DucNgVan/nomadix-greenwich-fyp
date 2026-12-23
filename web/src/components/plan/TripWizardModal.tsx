@@ -16,9 +16,11 @@ import {
   AnchorPointInput,
   DiscoveredSpot,
   GlobalCity,
+  haversineKm,
   usePlacesStore,
 } from '../../stores/places.store';
-import { StopItem, TripDay, TripItinerary, useItineraryStore } from '../../stores/itinerary.store';
+import { TripItinerary } from '../../stores/itinerary.store';
+import { useAuthStore } from '../../stores/auth.store';
 
 interface Props {
   visible: boolean;
@@ -64,113 +66,14 @@ function parseAnchorPointsText(rawText: string): AnchorPointInput[] {
     .filter((x): x is AnchorPointInput => Boolean(x));
 }
 
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
-  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
-}
-
-function hydrateDaysForMapAndDb(
-  rawDays: TripDay[],
-  cityName: string,
-  targetCityCoords?: { lat: number; lng: number } | null
-): TripDay[] {
-  return rawDays.map((day, dIdx) => {
-    const items = (day.items || []).map((item, idx) => {
-      const rawLat = Number(item.lat ?? item.coordinates?.lat ?? (item.location?.coordinates as { lat?: number } | undefined)?.lat);
-      const rawLng = Number(item.lng ?? item.coordinates?.lng ?? (item.location?.coordinates as { lng?: number } | undefined)?.lng);
-      const hasRawCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng) && !(rawLat === 0 && rawLng === 0);
-      const hasCenter =
-        Boolean(targetCityCoords) &&
-        Number.isFinite(Number(targetCityCoords?.lat)) &&
-        Number.isFinite(Number(targetCityCoords?.lng));
-      const outOfCityBounds =
-        hasCenter &&
-        hasRawCoords &&
-        haversineKm(Number(targetCityCoords!.lat), Number(targetCityCoords!.lng), rawLat, rawLng) > 80;
-      const angle = ((dIdx * 5 + idx) * 60 * Math.PI) / 180;
-      const lat =
-        hasRawCoords && !outOfCityBounds
-          ? rawLat
-          : hasCenter
-          ? Number((Number(targetCityCoords!.lat) + Math.sin(angle) * 0.005).toFixed(5))
-          : NaN;
-      const lng =
-        hasRawCoords && !outOfCityBounds
-          ? rawLng
-          : hasCenter
-          ? Number((Number(targetCityCoords!.lng) + Math.cos(angle) * 0.005).toFixed(5))
-          : NaN;
-      const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
-      const name = item.name || item.title || `Stop ${idx + 1}`;
-      return {
-        ...item,
-        id: item.id || `stop-${dIdx + 1}-${idx + 1}`,
-        name,
-        title: item.title || name,
-        category: item.category || 'Attraction',
-        startTime: item.startTime || `${String(9 + idx * 2).padStart(2, '0')}:00`,
-        ...(hasCoords
-          ? {
-              lat,
-              lng,
-              coordinates: { lat, lng },
-              location: {
-                name,
-                address: item.address || cityName,
-                coordinates: { lat, lng },
-              },
-            }
-          : {}),
-      } as StopItem;
-    });
-
-    let totalKm = 0;
-    const enrichedItems = items.map((item, idx) => {
-      if (item.transitToNext && Number(item.transitToNext.distanceKm) > 0) {
-        totalKm += Number(item.transitToNext.distanceKm);
-        return item;
-      }
-      const next = items[idx + 1];
-      if (
-        next &&
-        Number.isFinite(Number(item.lat)) &&
-        Number.isFinite(Number(item.lng)) &&
-        Number.isFinite(Number(next.lat)) &&
-        Number.isFinite(Number(next.lng))
-      ) {
-        const dist = Math.max(0.2, haversineKm(Number(item.lat), Number(item.lng), Number(next.lat), Number(next.lng)));
-        const mins = Math.max(5, Math.round((dist / 28) * 60));
-        totalKm += dist;
-        return {
-          ...item,
-          transitToNext: {
-            mode: dist <= 1.2 ? 'WALKING' : 'DRIVING',
-            distanceKm: dist,
-            durationMinutes: mins,
-          },
-        };
-      }
-      return item;
-    });
-
-    return {
-      ...day,
-      dayNumber: day.dayNumber || dIdx + 1,
-      title: day.title || `Day ${day.dayNumber || dIdx + 1} · ${cityName}`,
-      distanceKm: Number(day.distanceKm || totalKm.toFixed(1)),
-      items: enrichedItems,
-    };
-  });
+function getDefaultStartDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 10);
+  return d.toISOString().slice(0, 10);
 }
 
 export default function TripWizardModal({ visible, onClose, onCreated }: Props) {
+  const isGuest = useAuthStore((s) => Boolean(s.isGuest));
   const {
     spots,
     cities,
@@ -181,19 +84,9 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     fetchSupportedCountries,
     searchCitySpots,
     fetchFavoritePlaces,
-    generateMultiAgentPlan,
+    launchAndSaveAiPlan,
     isLoadingSpots,
   } = usePlacesStore();
-
-  useEffect(() => {
-    if (visible && typeof fetchFavoritePlaces === 'function') {
-      fetchFavoritePlaces();
-    }
-    if (visible && typeof fetchSupportedCountries === 'function') {
-      fetchSupportedCountries();
-    }
-  }, [visible, fetchFavoritePlaces, fetchSupportedCountries]);
-  const createTrip = useItineraryStore((s) => s.createTrip);
 
   const [step, setStep] = useState(1);
   const [selectedCountryFilter, setSelectedCountryFilter] = useState('');
@@ -207,11 +100,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [showCityDropdown, setShowCityDropdown] = useState(false);
   const [tripName, setTripName] = useState('');
   const [daysCount, setDaysCount] = useState(3);
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 10);
-    return d.toISOString().slice(0, 10);
-  });
+  const [startDate, setStartDate] = useState(getDefaultStartDate);
   const [stayMode, setStayMode] = useState<'skip' | 'hotel'>('skip');
   const [hotelName, setHotelName] = useState('');
   const [pace, setPace] = useState<'RELAXED' | 'BALANCED' | 'PACKED'>('BALANCED');
@@ -223,6 +112,38 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [preferencesNote, setPreferencesNote] = useState('');
   const [selectedSpots, setSelectedSpots] = useState<DiscoveredSpot[]>([]);
   const [wizardError, setWizardError] = useState<string | null>(null);
+
+  // Reset wizard cleanly whenever reopened & refresh user favorites/country index
+  useEffect(() => {
+    if (!visible) return;
+    setStep(1);
+    setSelectedCountryFilter('');
+    setCity('Da Nang');
+    setCityCountry('Vietnam');
+    setCityCoords({ lat: 16.0544, lng: 108.2022 });
+    setShowCityDropdown(false);
+    setTripName('');
+    setDaysCount(3);
+    setStartDate(getDefaultStartDate());
+    setStayMode('skip');
+    setHotelName('');
+    setPace('BALANCED');
+    setTravelMode('group');
+    setTravelers(2);
+    setBudgetPerPerson(3000000);
+    setVibes(['Culture', 'Food']);
+    setAnchorText('');
+    setPreferencesNote('');
+    setSelectedSpots([]);
+    setWizardError(null);
+
+    if (typeof fetchFavoritePlaces === 'function') {
+      fetchFavoritePlaces();
+    }
+    if (typeof fetchSupportedCountries === 'function') {
+      fetchSupportedCountries();
+    }
+  }, [visible, fetchFavoritePlaces, fetchSupportedCountries]);
 
   // Sync live global city suggestions whenever user types or filters country in Step 1
   useEffect(() => {
@@ -284,19 +205,26 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     if (city.trim()) searchCitySpots(city.trim());
   };
 
-  const handleGenerate = async () => {
+  const matchedCityEntry = displayedCities.find(
+    (c) => c.name.toLowerCase() === city.trim().toLowerCase()
+  );
+  const effectiveCityCountry = matchedCityEntry?.country || cityCountry || 'Worldwide';
+
+  const handleGenerate = () => {
+    if (isGuest) {
+      setWizardError('Please sign in with an account to generate and save a Multi-Agent AI plan.');
+      return;
+    }
+
     const cleanCity = city.trim() || 'Da Nang';
-    const matchedDisplayed = displayedCities.find(
-      (c) => c.name.toLowerCase() === cleanCity.toLowerCase()
-    );
     const effectiveCityCoords =
       cityCoords ||
-      (matchedDisplayed &&
-      Number.isFinite(Number(matchedDisplayed.lat)) &&
-      Number.isFinite(Number(matchedDisplayed.lng))
-        ? { lat: Number(matchedDisplayed.lat), lng: Number(matchedDisplayed.lng) }
+      (matchedCityEntry &&
+      Number.isFinite(Number(matchedCityEntry.lat)) &&
+      Number.isFinite(Number(matchedCityEntry.lng))
+        ? { lat: Number(matchedCityEntry.lat), lng: Number(matchedCityEntry.lng) }
         : null);
-    const effectiveCountry = matchedDisplayed?.country || cityCountry;
+    const effectiveCountry = matchedCityEntry?.country || cityCountry || 'Worldwide';
 
     const sanitizeSpot = (sp: DiscoveredSpot): DiscoveredSpot => {
       if (!effectiveCityCoords) return sp;
@@ -326,94 +254,28 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     setWizardError(null);
     onClose();
 
-    const aiRes = await generateMultiAgentPlan({
+    void launchAndSaveAiPlan({
       city: cleanCity,
       country: effectiveCountry,
       daysCount,
+      startDate,
+      tripName,
       budgetPerPerson,
       travelMode,
       travelersCount: travelMode === 'solo' ? 1 : Math.max(1, travelers),
       tripPace: pace,
       vibes: vibes.length > 0 ? vibes : ['Sights', 'Food'],
-      startDate,
       stayInfo,
       selectedSpots: sanitizedSelected,
       anchorPoints: parsedAnchors,
       cityCoords: effectiveCityCoords,
       ...(preferencesNote.trim() ? { preferencesNote: preferencesNote.trim() } : {}),
+      fallbackCatalogSpots: spots.map(sanitizeSpot),
+    }).then((created) => {
+      if (created) {
+        onCreated?.(created);
+      }
     });
-
-    const endObj = new Date(startDate);
-    endObj.setDate(endObj.getDate() + Math.max(0, daysCount - 1));
-
-    const seenKeys = new Set<string>();
-    const fallbackStopsSource: DiscoveredSpot[] = [];
-    for (const sp of [...sanitizedSelected, ...spots.map(sanitizeSpot)]) {
-      if (!sp) continue;
-      const key = String(sp.id || sp.name || '').toLowerCase().trim();
-      if (!key || seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      fallbackStopsSource.push(sp);
-    }
-    const rawDays: TripDay[] =
-      aiRes?.days && aiRes.days.length > 0
-        ? aiRes.days
-        : Array.from({ length: daysCount }, (_, dIdx) => ({
-            dayNumber: dIdx + 1,
-            title: `Day ${dIdx + 1} · ${cleanCity} Highlights`,
-            items: fallbackStopsSource
-              .filter((_, sIdx) => sIdx % daysCount === dIdx)
-              .map((s) => ({
-                id: s.id,
-                name: s.name,
-                category: s.category || 'Attraction',
-                lat: s.lat ?? s.coordinates?.lat,
-                lng: s.lng ?? s.coordinates?.lng,
-                coordinates:
-                  s.coordinates ||
-                  (s.lat !== undefined && s.lng !== undefined ? { lat: s.lat, lng: s.lng } : undefined),
-                address: s.address || cleanCity,
-              })),
-          }));
-
-    const hydratedDays = hydrateDaysForMapAndDb(rawDays, cleanCity, effectiveCityCoords);
-
-    const aiPackingList = Array.isArray(aiRes?.packingItems)
-      ? aiRes.packingItems.map((item, idx) => ({
-          id: `pk-ai-${Date.now()}-${idx}`,
-          name: item.title,
-          title: item.title,
-          category: item.category || 'Essentials',
-          packed: false,
-          checked: false,
-        }))
-      : [];
-
-    const created = await createTrip({
-      title: tripName.trim() || aiRes?.tripTitle || `${cleanCity} ${daysCount}-Day AI Trip`,
-      destinationCity: cleanCity,
-      country: cityCountry,
-      startDate,
-      endDate: endObj.toISOString().slice(0, 10),
-      daysCount,
-      tripPace: pace,
-      travelMode,
-      travelersCount: travelMode === 'solo' ? 1 : Math.max(1, travelers),
-      budgetPerPerson,
-      budget: {
-        total: budgetPerPerson * (travelMode === 'solo' ? 1 : Math.max(1, travelers)),
-        currency: 'VND',
-      },
-      days: hydratedDays,
-      ...(aiPackingList.length > 0 ? { packingList: aiPackingList } : {}),
-      aiAgentMeta: aiRes?.aiAgentMeta || { source: aiRes?.source || 'MULTI_AGENT_AI' },
-    });
-
-    if (created) {
-      onCreated?.(created);
-    } else {
-      setWizardError('Could not save itinerary. Please try again.');
-    }
   };
 
   return (
@@ -441,6 +303,15 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {isGuest && (
+          <div
+            data-testid="web-guest-login-notice"
+            className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs font-bold text-amber-900 dark:text-amber-200"
+          >
+            Guest mode is read-only for itineraries. Sign in with an account to generate and save AI plans.
+          </div>
+        )}
 
         {wizardError && (
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">
@@ -508,6 +379,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
                   onFocus={() => setShowCityDropdown(true)}
                   onChange={(e) => {
                     setCity(e.target.value);
+                    setCityCountry('');
                     setCityCoords(null);
                     setShowCityDropdown(true);
                   }}
@@ -876,7 +748,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
               {tripName || `${city} ${daysCount}-Day AI Trip`}
             </div>
             <div>
-              Destination: <strong>{city}</strong> ({cityCountry}) · {daysCount} days starting{' '}
+              Destination: <strong>{city}</strong> ({effectiveCityCountry}) · {daysCount} days starting{' '}
               {startDate}
             </div>
             <div>
