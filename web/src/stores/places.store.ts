@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import apiClient from '../api/client';
 import { registerSessionReset } from './auth.store';
 import { StopItem, TripDay, TripItinerary, useItineraryStore } from './itinerary.store';
+import type { LinkedBookingsPayload } from '../utils/tripBookings';
 
 export interface GlobalCity {
   id: string;
@@ -83,6 +84,7 @@ export interface LaunchAiPlanInput {
   vibes: string[];
   stayInfo: { name: string; address?: string; lat?: number; lng?: number; breakfastIncluded?: boolean } | null;
   hotelBreakfastIncluded?: boolean | null;
+  linkedBookings?: LinkedBookingsPayload | null;
   selectedSpots: DiscoveredSpot[];
   anchorPoints: AnchorPointInput[];
   cityCoords: { lat: number; lng: number } | null;
@@ -263,6 +265,7 @@ interface PlacesState {
     startDate?: string;
     stayInfo?: { name: string; address?: string; lat?: number; lng?: number; breakfastIncluded?: boolean } | null;
     hotelBreakfastIncluded?: boolean | null;
+    linkedBookings?: LinkedBookingsPayload | null;
     selectedSpots?: DiscoveredSpot[];
     anchorPoints?: AnchorPointInput[];
     cityCoords?: { lat: number; lng: number } | null;
@@ -513,6 +516,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         ...(typeof payload.hotelBreakfastIncluded === 'boolean'
           ? { hotelBreakfastIncluded: payload.hotelBreakfastIncluded }
           : {}),
+        ...(payload.linkedBookings ? { linkedBookings: payload.linkedBookings } : {}),
         selectedSpots: (payload.selectedSpots || []).map((s) => ({
           id: s.id,
           name: s.name,
@@ -651,6 +655,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         ...(typeof input.hotelBreakfastIncluded === 'boolean'
           ? { hotelBreakfastIncluded: input.hotelBreakfastIncluded }
           : {}),
+        ...(input.linkedBookings ? { linkedBookings: input.linkedBookings } : {}),
         selectedSpots: input.selectedSpots,
         anchorPoints: input.anchorPoints,
         cityCoords: input.cityCoords,
@@ -746,6 +751,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
           currency: 'VND',
         },
         days: hydratedDays,
+        ...(input.linkedBookings ? { linkedBookings: input.linkedBookings } : {}),
         ...(aiPackingList.length > 0 ? { packingList: aiPackingList } : {}),
         aiAgentMeta: hasValidAiDays
           ? aiRes?.aiAgentMeta || { source: aiRes?.source || 'MULTI_AGENT_AI' }

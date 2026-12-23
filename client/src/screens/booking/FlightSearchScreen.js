@@ -111,7 +111,33 @@ export default function FlightSearchScreen({ navigation }) {
     popularDirectRoutes = [],
     isLoadingDiscovery = false,
     fetchFlightDiscovery,
+    planBookingFlow,
+    requestReturnToPlan,
   } = useBookingStore();
+
+  useEffect(() => {
+    if (!planBookingFlow || planBookingFlow.type !== 'FLIGHT') return;
+    const orig = planBookingFlow.originIata || 'SGN';
+    const dest = planBookingFlow.destinationIata || 'DAD';
+    const dateVal =
+      planBookingFlow.startDate ||
+      new Date(Date.now() + 14 * 86400 * 1000).toISOString().split('T')[0];
+    setOrigin(orig);
+    setDestination(dest);
+    setDepartureDate(dateVal);
+    if (planBookingFlow.endDate) setReturnDate(planBookingFlow.endDate);
+    if (planBookingFlow.passengers) setTravellersCount(planBookingFlow.passengers);
+    setIsCollapsed(true);
+    try {
+      const p = searchFlights?.({
+        origin: orig,
+        destination: dest,
+        departureDate: dateVal,
+        passengers: planBookingFlow.passengers || 1,
+      });
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {}
+  }, [planBookingFlow?.destinationCity, planBookingFlow?.destinationIata, planBookingFlow?.startDate]);
 
   useEffect(() => {
     if (typeof fetchFlightDiscovery === 'function') {
@@ -370,6 +396,44 @@ export default function FlightSearchScreen({ navigation }) {
   return (
     <View style={[styles.safeArea, { backgroundColor: themeColors.background }]}>
       <View testID="flight-search-container" style={[styles.container, { backgroundColor: themeColors.background }]}>
+        {planBookingFlow?.type === 'FLIGHT' && (
+          <View
+            testID="flight-return-plan-banner"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: isDark ? '#122924' : '#ECFDF5',
+              borderColor: '#0B7A75',
+              borderWidth: 1,
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              marginBottom: 10,
+              gap: 8,
+            }}
+          >
+            <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: themeColors.text }}>
+              {planBookingFlow.completedKind === 'FLIGHT'
+                ? `Ticket booked for ${planBookingFlow.destinationCity}!`
+                : `Booking flight for your ${planBookingFlow.destinationCity} trip`}
+            </Text>
+            <TouchableOpacity
+              testID="flight-return-plan-btn"
+              onPress={() => requestReturnToPlan?.()}
+              style={{
+                backgroundColor: '#0B7A75',
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 8,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
+                {planBookingFlow.completedKind === 'FLIGHT' ? 'Attach to Plan' : '← Plan'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {/* Header Subtitle */}
         <View style={styles.header}>
           <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>Explore Vietnam</Text>

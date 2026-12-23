@@ -259,6 +259,9 @@ function serializeHotelBooking(bookingRow, hotelRow, paymentRef = null) {
     address,
     starRating: Number(meta.starRating || 4),
     reviewScore: Number(meta.reviewScore || 9.0),
+    lat: hotelRow?.latitude !== null && hotelRow?.latitude !== undefined ? Number(hotelRow.latitude) : (typeof meta.lat === 'number' ? meta.lat : undefined),
+    lng: hotelRow?.longitude !== null && hotelRow?.longitude !== undefined ? Number(hotelRow.longitude) : (typeof meta.lng === 'number' ? meta.lng : undefined),
+    breakfastIncluded: typeof meta.breakfastIncluded === 'boolean' ? meta.breakfastIncluded : undefined,
     thumbnailUrl: meta.thumbnailUrl || meta.heroPhoto || null,
     heroPhoto: meta.heroPhoto || meta.thumbnailUrl || null,
     checkIn,
@@ -282,6 +285,19 @@ function serializeHotelBooking(bookingRow, hotelRow, paymentRef = null) {
       reviewScore: Number(meta.reviewScore || 9.0),
       pricePerNight,
       currency,
+      ...(hotelRow?.latitude !== null && hotelRow?.latitude !== undefined
+        ? { lat: Number(hotelRow.latitude) }
+        : typeof meta.lat === 'number'
+        ? { lat: meta.lat }
+        : {}),
+      ...(hotelRow?.longitude !== null && hotelRow?.longitude !== undefined
+        ? { lng: Number(hotelRow.longitude) }
+        : typeof meta.lng === 'number'
+        ? { lng: meta.lng }
+        : {}),
+      ...(typeof meta.breakfastIncluded === 'boolean'
+        ? { breakfastIncluded: meta.breakfastIncluded }
+        : {}),
       heroPhoto: meta.heroPhoto || meta.thumbnailUrl || undefined,
       thumbnailUrl: meta.thumbnailUrl || meta.heroPhoto || undefined,
     },
@@ -814,6 +830,28 @@ class BookingRepository {
       nights,
       rooms,
       guests,
+      lat:
+        typeof htl?.latitude === 'number'
+          ? htl.latitude
+          : typeof htl?.lat === 'number'
+          ? htl.lat
+          : typeof payload.lat === 'number'
+          ? payload.lat
+          : null,
+      lng:
+        typeof htl?.longitude === 'number'
+          ? htl.longitude
+          : typeof htl?.lng === 'number'
+          ? htl.lng
+          : typeof payload.lng === 'number'
+          ? payload.lng
+          : null,
+      breakfastIncluded:
+        typeof htl?.breakfastIncluded === 'boolean'
+          ? htl.breakfastIncluded
+          : typeof payload.breakfastIncluded === 'boolean'
+          ? payload.breakfastIncluded
+          : undefined,
     };
 
     if (this.pool && isValidUuid(userId)) {

@@ -94,6 +94,53 @@ export const useBookingStore = create((set, get) => ({
   hotelError: null,
   bookedTickets: [],
   bookedHotels: [],
+  planBookingFlow: null,
+
+  startBookingFromPlan: (flow) => {
+    const pendingTab = flow?.type === 'HOTEL' ? 'hotels' : 'flights';
+    set({
+      planBookingFlow: {
+        ...flow,
+        pendingTab,
+        resumeWizard: false,
+        completedKind: undefined,
+        completedBookingId: undefined,
+      },
+    });
+  },
+
+  consumePendingPlanTab: () => {
+    const cur = get().planBookingFlow;
+    if (!cur?.pendingTab) return;
+    set({ planBookingFlow: { ...cur, pendingTab: null } });
+  },
+
+  markPlanBookingCompleted: ({ kind, bookingId } = {}) => {
+    const cur = get().planBookingFlow;
+    if (!cur) return;
+    set({
+      planBookingFlow: {
+        ...cur,
+        completedKind: kind || cur.type,
+        completedBookingId: bookingId,
+        resumeWizard: cur.mode === 'WIZARD',
+      },
+    });
+  },
+
+  requestReturnToPlan: () => {
+    const cur = get().planBookingFlow;
+    if (!cur) return;
+    set({
+      planBookingFlow: {
+        ...cur,
+        pendingTab: 'plan',
+        resumeWizard: cur.mode === 'WIZARD',
+      },
+    });
+  },
+
+  clearPlanBookingFlow: () => set({ planBookingFlow: null }),
 
   fetchBookings: async () => {
     if (!getAuthToken()) {
@@ -182,6 +229,16 @@ export const useBookingStore = create((set, get) => ({
 
     set((state) => ({
       bookedTickets: [newTicket, ...(state.bookedTickets || [])],
+      ...(state.planBookingFlow?.type === 'FLIGHT'
+        ? {
+            planBookingFlow: {
+              ...state.planBookingFlow,
+              completedKind: 'FLIGHT',
+              completedBookingId: newTicket.id,
+              resumeWizard: state.planBookingFlow.mode === 'WIZARD',
+            },
+          }
+        : {}),
     }));
 
     try {
@@ -289,6 +346,16 @@ export const useBookingStore = create((set, get) => ({
 
     set((state) => ({
       bookedHotels: [newStay, ...(state.bookedHotels || [])],
+      ...(state.planBookingFlow?.type === 'HOTEL'
+        ? {
+            planBookingFlow: {
+              ...state.planBookingFlow,
+              completedKind: 'HOTEL',
+              completedBookingId: newStay.id,
+              resumeWizard: state.planBookingFlow.mode === 'WIZARD',
+            },
+          }
+        : {}),
     }));
 
     try {

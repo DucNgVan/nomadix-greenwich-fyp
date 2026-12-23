@@ -250,6 +250,7 @@ export const usePlacesStore = create((set, get) => ({
     anchorPoints = [],
     stayInfo = null,
     hotelBreakfastIncluded = null,
+    linkedBookings = null,
     cityCoords = null,
     preferencesNote = '',
   } = {}) => {
@@ -278,6 +279,7 @@ export const usePlacesStore = create((set, get) => ({
       anchorPoints,
       stayInfo,
       ...(typeof hotelBreakfastIncluded === 'boolean' ? { hotelBreakfastIncluded } : {}),
+      ...(linkedBookings && typeof linkedBookings === 'object' ? { linkedBookings } : {}),
       ...(cityCoords ? { cityCoords } : {}),
       preferencesNote,
     };

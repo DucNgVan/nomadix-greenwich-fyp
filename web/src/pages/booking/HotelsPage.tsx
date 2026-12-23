@@ -13,6 +13,7 @@ import {
   Calendar,
   Users,
   SlidersHorizontal,
+  ArrowLeft,
 } from 'lucide-react';
 import { UnifiedHotel, useBookingStore } from '../../stores/booking.store';
 import { usePaymentStore, PENDING_VNPAY_BOOKING_KEY } from '../../stores/payment.store';
@@ -108,12 +109,14 @@ export default function HotelsPage() {
   const authUser = useAuthStore((s) => s.user);
   const {
     hotels,
+    planBookingFlow,
     isLoadingHotels,
     error: bookingError,
     searchHotels,
     fetchHotelDetails,
     fetchHotelReviews,
     recordBookedHotel,
+    markPlanBookingCompleted,
   } = useBookingStore();
   const { cards, fetchCards, processCheckoutPayment, isProcessing } = usePaymentStore();
 
@@ -135,6 +138,22 @@ export default function HotelsPage() {
   const [guests, setGuests] = useState(2);
   const [rooms, setRooms] = useState(1);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!planBookingFlow || planBookingFlow.type !== 'HOTEL') return;
+    const targetCity = planBookingFlow.destinationCity || 'Da Nang';
+    setCityQuery(targetCity);
+    if (planBookingFlow.startDate) setCheckIn(planBookingFlow.startDate);
+    if (planBookingFlow.endDate) setCheckOut(planBookingFlow.endDate);
+    if (planBookingFlow.guests) setGuests(planBookingFlow.guests);
+    searchHotels({
+      city: targetCity,
+      checkIn: planBookingFlow.startDate || checkIn,
+      checkOut: planBookingFlow.endDate || checkOut,
+      guests: planBookingFlow.guests || guests,
+      rooms,
+    });
+  }, [planBookingFlow?.destinationCity, planBookingFlow?.startDate, planBookingFlow?.endDate]);
 
   // Selected Hotel Modal State
   const [selectedHotel, setSelectedHotel] = useState<UnifiedHotel | null>(null);
@@ -248,6 +267,9 @@ export default function HotelsPage() {
       }
 
       recordBookedHotel(hotelDraft);
+      if (planBookingFlow?.type === 'HOTEL') {
+        markPlanBookingCompleted({ kind: 'HOTEL', bookingId: hotelDraft.id });
+      }
       setConfirmedVoucher(voucherCode);
     } catch (err: unknown) {
       setHotelPayError((err as Error)?.message || 'Payment failed. Please try again.');
@@ -256,6 +278,32 @@ export default function HotelsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
+      {planBookingFlow?.type === 'HOTEL' && (
+        <div
+          data-testid="web-hotels-return-to-plan-banner"
+          className="rounded-2xl border border-[#0B7A75]/40 bg-emerald-50/60 dark:bg-emerald-950/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
+            Finding stay in <span className="text-[#0B7A75]">{planBookingFlow.destinationCity}</span> ({planBookingFlow.startDate} → {planBookingFlow.endDate})
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              useBookingStore.setState((s) => ({
+                planBookingFlow: s.planBookingFlow ? { ...s.planBookingFlow, resumeWizard: s.planBookingFlow.mode === 'WIZARD' } : null,
+              }));
+              navigate(
+                planBookingFlow.mode === 'TRIP_DETAIL' && planBookingFlow.tripId
+                  ? `/plan/${encodeURIComponent(planBookingFlow.tripId)}`
+                  : '/plan'
+              );
+            }}
+            className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0B7A75] hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Return to Plan
+          </button>
+        </div>
+      )}
       {/* 1:1 Mobile Header */}
       <div className="space-y-0.5">
         <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -683,7 +731,25 @@ export default function HotelsPage() {
                     </span>
                   </div>
                 </div>
-                <div className="flex justify-center gap-2">
+                <div className="flex flex-wrap justify-center gap-2">
+                  {planBookingFlow && (
+                    <button
+                      type="button"
+                      data-testid="web-hotel-return-plan-btn"
+                      onClick={() => {
+                        markPlanBookingCompleted({ kind: 'HOTEL' });
+                        setSelectedHotel(null);
+                        navigate(
+                          planBookingFlow.mode === 'TRIP_DETAIL' && planBookingFlow.tripId
+                            ? `/plan/${encodeURIComponent(planBookingFlow.tripId)}`
+                            : '/plan'
+                        );
+                      }}
+                      className="px-5 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
+                    >
+                      Attach &amp; Return to Plan
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

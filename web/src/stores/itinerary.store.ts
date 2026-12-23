@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
 import { hasValidPrivateSession, registerSessionReset, useAuthStore } from './auth.store';
+import type { LinkedBookingsPayload } from '../utils/tripBookings';
 import { useGamificationStore } from './gamification.store';
 import { loadOfflineTripsSnapshot, saveOfflineTripsSnapshot } from '../utils/offlineCache';
 
@@ -8,6 +9,7 @@ export interface StopItem {
   id: string;
   name: string;
   title?: string;
+  activityType?: string;
   category?: string;
   timeSlot?: string;
   isMeal?: boolean;
@@ -103,6 +105,7 @@ export interface TripItinerary {
   inviteCode?: string;
   collaborators?: Collaborator[];
   packingList?: PackingItem[];
+  linkedBookings?: LinkedBookingsPayload | null;
   aiAgentMeta?: Record<string, unknown>;
   days: TripDay[];
 }
@@ -214,6 +217,7 @@ interface ItineraryState {
   selectTrip: (tripId: string) => Promise<TripItinerary | null>;
   createTrip: (payload: Record<string, unknown>) => Promise<TripItinerary | null>;
   updateTripMeta: (tripId: string, patch: Partial<TripItinerary>) => Promise<TripItinerary | null>;
+  linkBookingToTrip: (tripId: string, linkedBookings: LinkedBookingsPayload) => Promise<TripItinerary | null>;
   deleteTrip: (tripId: string) => Promise<boolean>;
   joinByInviteCode: (
     inviteCode: string
@@ -428,6 +432,16 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
       }));
       return get().selectedTrip;
     }
+  },
+
+  linkBookingToTrip: async (tripId, linkedBookings) => {
+    const existing = get().trips.find((t) => t.id === tripId)?.linkedBookings || get().selectedTrip?.linkedBookings || {};
+    return get().updateTripMeta(tripId, {
+      linkedBookings: {
+        ...existing,
+        ...linkedBookings,
+      },
+    });
   },
 
   deleteTrip: async (tripId) => {

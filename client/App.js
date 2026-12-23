@@ -60,9 +60,17 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
   const [isPreloadingHome, setIsPreloadingHome] = useState(false);
   const [globalNotifVisible, setGlobalNotifVisible] = useState(false);
   const isGeneratingMultiAgent = usePlacesStore((s) => Boolean(s?.isGeneratingMultiAgent));
+  const pendingPlanBookingTab = useBookingStore((s) => s?.planBookingFlow?.pendingTab || null);
   const [planEverMounted, setPlanEverMounted] = useState(
     initialTab === 'plan' || initialTab === 'group'
   );
+
+  useEffect(() => {
+    if (pendingPlanBookingTab) {
+      setActiveTab(pendingPlanBookingTab);
+      useBookingStore.getState?.()?.consumePendingPlanTab?.();
+    }
+  }, [pendingPlanBookingTab]);
 
   useEffect(() => {
     if (activeTab === 'plan' || activeTab === 'group' || isGeneratingMultiAgent) {

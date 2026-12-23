@@ -21,6 +21,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { InsideAppShellContext } from '../../components/layout/AppShell';
 import TripWizardModal from '../../components/plan/TripWizardModal';
 import MultiAgentLoadingOverlay from '../../components/plan/MultiAgentLoadingOverlay';
+import { useBookingStore } from '../../stores/booking.store';
 
 export default function PlanHubPage() {
   const navigate = useNavigate();
@@ -52,6 +53,13 @@ export default function PlanHubPage() {
   const [joinCode, setJoinCode] = useState('');
   const [joinMsg, setJoinMsg] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const planBookingFlow = useBookingStore((s) => s.planBookingFlow);
+
+  useEffect(() => {
+    if (planBookingFlow?.resumeWizard && planBookingFlow?.mode === 'WIZARD') {
+      setWizardOpen(true);
+    }
+  }, [planBookingFlow]);
   const [guestLoginNotice, setGuestLoginNotice] = useState(false);
   const [renamingTrip, setRenamingTrip] = useState<TripItinerary | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -661,6 +669,7 @@ export default function PlanHubPage() {
       <TripWizardModal
         visible={wizardOpen}
         onClose={() => setWizardOpen(false)}
+        onNavigateBooking={(path) => navigate(path)}
         onCreated={(created) => {
           const currentRoute = usePlacesStore.getState().currentAppRoute;
           const stillOnPlanHub = currentRoute ? currentRoute === '/plan' : isMountedRef.current;

@@ -155,6 +155,7 @@ const itinerarySchema = new mongoose.Schema(
     collaborators: [collaboratorSchema],
     days: [itineraryDaySchema],
     packingList: [packingItemSchema],
+    linkedBookings: { type: mongoose.Schema.Types.Mixed, default: null },
     aiAgentMeta: { type: mongoose.Schema.Types.Mixed, default: null },
   },
   { timestamps: true }

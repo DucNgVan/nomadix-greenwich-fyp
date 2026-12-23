@@ -116,7 +116,37 @@ export default function HotelSearchScreen({ navigation }) {
   const [isCheckInPickerVisible, setIsCheckInPickerVisible] = useState(false);
   const [isCheckOutPickerVisible, setIsCheckOutPickerVisible] = useState(false);
 
-  const { hotels, isLoadingHotels, hotelError, searchHotels, selectHotel } = useBookingStore();
+  const {
+    hotels,
+    isLoadingHotels,
+    hotelError,
+    searchHotels,
+    selectHotel,
+    planBookingFlow,
+    requestReturnToPlan,
+  } = useBookingStore();
+
+  React.useEffect(() => {
+    if (!planBookingFlow || planBookingFlow.type !== 'HOTEL') return;
+    const targetCity = planBookingFlow.destinationCity || 'Da Nang';
+    const inDate = planBookingFlow.startDate || '2026-11-14';
+    const outDate = planBookingFlow.endDate || '2026-11-17';
+    setDestination(targetCity);
+    setCheckIn(inDate);
+    setCheckOut(outDate);
+    if (planBookingFlow.guests) setAdults(planBookingFlow.guests);
+    setIsCollapsed(true);
+    try {
+      const p = searchHotels?.({
+        city: targetCity,
+        checkIn: inDate,
+        checkOut: outDate,
+        guests: planBookingFlow.guests || 2,
+        rooms: rooms || 1,
+      });
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {}
+  }, [planBookingFlow?.destinationCity, planBookingFlow?.startDate, planBookingFlow?.endDate]);
 
   const handleSelectCity = (city) => {
     setDestination(city);
@@ -433,6 +463,44 @@ export default function HotelSearchScreen({ navigation }) {
   return (
     <View style={[styles.safeArea, { backgroundColor: themeColors.background }]}>
       <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+        {planBookingFlow?.type === 'HOTEL' && (
+          <View
+            testID="hotel-return-plan-banner"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: mode === 'dark' ? '#122924' : '#ECFDF5',
+              borderColor: '#0B7A75',
+              borderWidth: 1,
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              marginBottom: 10,
+              gap: 8,
+            }}
+          >
+            <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: themeColors.text }}>
+              {planBookingFlow.completedKind === 'HOTEL'
+                ? `Stay reserved in ${planBookingFlow.destinationCity}!`
+                : `Finding stay in ${planBookingFlow.destinationCity}`}
+            </Text>
+            <TouchableOpacity
+              testID="hotel-return-plan-btn"
+              onPress={() => requestReturnToPlan?.()}
+              style={{
+                backgroundColor: '#0B7A75',
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 8,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
+                {planBookingFlow.completedKind === 'HOTEL' ? 'Attach to Plan' : '← Plan'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {/* Header Eyebrow & Title matching HTML reference */}
         <View style={styles.header}>
           <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>Where to stay</Text>

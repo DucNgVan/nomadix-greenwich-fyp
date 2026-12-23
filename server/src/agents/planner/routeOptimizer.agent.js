@@ -99,6 +99,53 @@ function parseClockMinutes(clockStr) {
   return h * 60 + min;
 }
 
+function extractIsoClockMinutes(rawTimestamp) {
+  if (!rawTimestamp) return null;
+  const str = String(rawTimestamp).trim();
+  const clock = parseClockMinutes(str);
+  if (clock !== null) return clock;
+  const isoWall = str.match(/T(\d{2}):(\d{2})/);
+  if (isoWall) {
+    const hh = Number(isoWall[1]);
+    const mm = Number(isoWall[2]);
+    if (Number.isFinite(hh) && Number.isFinite(mm) && hh < 24 && mm < 60) {
+      return hh * 60 + mm;
+    }
+  }
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.getHours() * 60 + parsed.getMinutes();
+  }
+  return null;
+}
+
+function computeFlightWindowBounds(linkedBookings, dayNum, daysTotal) {
+  const arrivalFlight = linkedBookings?.arrivalFlight || null;
+  const returnFlight = linkedBookings?.returnFlight || null;
+  const rawArrivalMins =
+    dayNum === 1 && arrivalFlight?.arrivalTime
+      ? extractIsoClockMinutes(arrivalFlight.arrivalTime)
+      : null;
+  const arrivalFloorMins =
+    rawArrivalMins !== null ? Math.min(20 * 60 + 30, rawArrivalMins + 60) : null;
+
+  const rawDepartureMins =
+    dayNum === daysTotal && returnFlight?.departureTime
+      ? extractIsoClockMinutes(returnFlight.departureTime)
+      : null;
+  const departureCutoffMins =
+    rawDepartureMins !== null ? Math.max(8 * 60 + 30, rawDepartureMins - 120) : null;
+
+  return {
+    arrivalFlight,
+    returnFlight,
+    arrivalMins: rawArrivalMins,
+    arrivalFloorMins,
+    departureMins: rawDepartureMins,
+    departureCutoffMins,
+  };
+}
+
 function inferSlotFromMinutes(mins) {
   if (mins < 8 * 60 + 15) return 'BREAKFAST';
   if (mins < 11 * 60 + 30) return 'MORNING';
@@ -438,7 +485,7 @@ function buildTransitLeg(fromPoint, toPoint, departMinutes) {
  * Safety-net balancer: ensures no day has a massive pileup (e.g. 7 vs 1)
  * while respecting geographic proximity.
  */
-function rebalanceDaysIfSkewed(days = [], tripPace = 'BALANCED') {
+function rebalanceDaysIfSkewed(days = [], tripPace = 'BALANCED', constrainedDayIndices = new Set()) {
   if (!Array.isArray(days) || days.length <= 1) return days;
   const pace = getPaceConfig(tripPace);
   const cloned = days.map((d) => ({
@@ -446,17 +493,22 @@ function rebalanceDaysIfSkewed(days = [], tripPace = 'BALANCED') {
     items: Array.isArray(d.items) ? [...d.items] : [],
   }));
 
-  const totalItems = cloned.reduce((sum, d) => sum + d.items.length, 0);
-  if (totalItems < cloned.length * 2) return cloned;
+  const eligibleIndices = cloned
+    .map((_, i) => i)
+    .filter((i) => !constrainedDayIndices.has(i));
+  if (eligibleIndices.length <= 1) return cloned;
 
-  const hardMaxPerDay = Math.max(pace.maxStops, Math.ceil(totalItems / cloned.length) + 1);
+  const totalEligibleItems = eligibleIndices.reduce((sum, i) => sum + cloned[i].items.length, 0);
+  if (totalEligibleItems < eligibleIndices.length * 2) return cloned;
+
+  const hardMaxPerDay = Math.max(pace.maxStops, Math.ceil(totalEligibleItems / eligibleIndices.length) + 1);
   let guard = 0;
 
   while (guard < 20) {
     guard += 1;
-    let maxIdx = 0;
-    let minIdx = 0;
-    for (let i = 1; i < cloned.length; i += 1) {
+    let maxIdx = eligibleIndices[0];
+    let minIdx = eligibleIndices[0];
+    for (const i of eligibleIndices) {
       if (cloned[i].items.length > cloned[maxIdx].items.length) maxIdx = i;
       if (cloned[i].items.length < cloned[minIdx].items.length) minIdx = i;
     }
@@ -502,17 +554,81 @@ function rebalanceDaysIfSkewed(days = [], tripPace = 'BALANCED') {
 
 function optimizeDaysRouteAndSchedule(days = [], options = {}) {
   const pace = getPaceConfig(options.tripPace || 'BALANCED');
-  const balancedInputDays = rebalanceDaysIfSkewed(days, options.tripPace || 'BALANCED');
-  const baseHub = resolveBaseHub(options.stayInfo, options.city, balancedInputDays, options.cityCenter);
+  const linkedBookings = options.linkedBookings || null;
+  const constrainedDayIndices = new Set();
+  if (Array.isArray(days) && days.length > 0) {
+    const d1Bounds = computeFlightWindowBounds(linkedBookings, 1, days.length);
+    if (d1Bounds.arrivalFloorMins !== null) constrainedDayIndices.add(0);
+    const lastBounds = computeFlightWindowBounds(linkedBookings, days.length, days.length);
+    if (lastBounds.departureCutoffMins !== null) constrainedDayIndices.add(days.length - 1);
+  }
+  const balancedInputDays = rebalanceDaysIfSkewed(
+    days,
+    options.tripPace || 'BALANCED',
+    constrainedDayIndices
+  );
+  const bookedHotel = linkedBookings?.hotelBooking || null;
+  const effectiveStayInfo =
+    options.stayInfo && (options.stayInfo.name || hasValidCoords(options.stayInfo))
+      ? options.stayInfo
+      : bookedHotel
+      ? {
+          name: bookedHotel.hotelName,
+          address: bookedHotel.address || bookedHotel.city,
+          lat: bookedHotel.lat,
+          lng: bookedHotel.lng,
+          breakfastIncluded: bookedHotel.breakfastIncluded,
+          isBookedHotel: true,
+        }
+      : options.stayInfo;
+  const baseHub = resolveBaseHub(effectiveStayInfo, options.city, balancedInputDays, options.cityCenter);
   const allAnchors = Array.isArray(options.anchorPoints) ? options.anchorPoints : [];
 
   return balancedInputDays.map((day, dIdx) => {
     const dayNum = day.dayNumber || day.dayIndex || dIdx + 1;
     const rawItems = Array.isArray(day.items) ? [...day.items] : [];
+    const {
+      arrivalFlight,
+      returnFlight,
+      arrivalMins,
+      arrivalFloorMins,
+      departureMins,
+      departureCutoffMins,
+    } = computeFlightWindowBounds(linkedBookings, dayNum, balancedInputDays.length);
+
+    if (arrivalFloorMins !== null) {
+      for (let i = rawItems.length - 1; i >= 0; i -= 1) {
+        if (rawItems[i].isAnchor || rawItems[i].activityType === 'FLIGHT_ARRIVAL') continue;
+        const slot = String(rawItems[i].timeSlot || 'MORNING').toUpperCase();
+        if (slot === 'BREAKFAST' && arrivalFloorMins >= 10 * 60) rawItems.splice(i, 1);
+        else if (slot === 'MORNING' && arrivalFloorMins >= 12 * 60) rawItems.splice(i, 1);
+        else if (slot === 'LUNCH' && arrivalFloorMins >= 14 * 60 + 15) rawItems.splice(i, 1);
+      }
+    }
+
+    if (departureCutoffMins !== null) {
+      for (let i = rawItems.length - 1; i >= 0; i -= 1) {
+        if (rawItems[i].isAnchor || rawItems[i].activityType === 'FLIGHT_DEPARTURE') continue;
+        const slot = String(rawItems[i].timeSlot || 'MORNING').toUpperCase();
+        if ((slot === 'DINNER' || slot === 'EVENING') && departureCutoffMins <= 17 * 60 + 30) {
+          rawItems.splice(i, 1);
+        } else if (slot === 'SUNSET' && departureCutoffMins <= 15 * 60 + 30) {
+          rawItems.splice(i, 1);
+        } else if (slot === 'AFTERNOON' && departureCutoffMins <= 13 * 60 + 30) {
+          rawItems.splice(i, 1);
+        } else if (slot === 'LUNCH' && departureCutoffMins <= 11 * 60 + 30) {
+          rawItems.splice(i, 1);
+        }
+      }
+    }
+
     const hotelBreakfastIncluded = Boolean(
-      options.hotelBreakfastIncluded === true || options.stayInfo?.breakfastIncluded === true
+      options.hotelBreakfastIncluded === true ||
+        effectiveStayInfo?.breakfastIncluded === true ||
+        bookedHotel?.breakfastIncluded === true
     );
-    if (hotelBreakfastIncluded) {
+    const arrivalSkipsHotelBreakfast = arrivalFloorMins !== null && arrivalFloorMins >= 9 * 60 + 30;
+    if (hotelBreakfastIncluded && !arrivalSkipsHotelBreakfast) {
       // Remove outside non-hotel BREAKFAST dining entries to avoid double breakfast
       for (let i = rawItems.length - 1; i >= 0; i -= 1) {
         if (
@@ -573,7 +689,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       }
     }
 
-    if (rawItems.length === 0) {
+    if (rawItems.length === 0 && arrivalMins === null && departureMins === null) {
       return {
         ...day,
         startPoint: baseHub,
@@ -629,21 +745,27 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
 
     // 2. Compute sequential clock schedule with mandatory 15-30m rest buffers, rush-hour transit,
     //    and closed-loop Base Hub departure + return legs!
-    const firstSlotFloor = SLOT_FLOOR_MINUTES[finalItems[0].timeSlot] ?? (8 * 60 + 30);
-    let cursorMins =
-      typeof finalItems[0].fixedStartMinutes === 'number'
+    const firstSlotFloor = finalItems[0]
+      ? SLOT_FLOOR_MINUTES[finalItems[0].timeSlot] ?? (8 * 60 + 30)
+      : 8 * 60 + 30;
+    const baseStartCursor =
+      finalItems[0] && typeof finalItems[0].fixedStartMinutes === 'number'
         ? finalItems[0].fixedStartMinutes
         : firstSlotFloor;
+    let cursorMins =
+      arrivalFloorMins !== null ? Math.max(baseStartCursor, arrivalFloorMins) : baseStartCursor;
     let totalTourDistanceKm = 0;
     let totalLoopDistanceKm = 0;
 
     // First leg: Base Hub -> Stop 1
-    const baseDepartureLeg = buildTransitLeg(baseHub, finalItems[0], Math.max(0, cursorMins - 20));
+    const baseDepartureLeg = finalItems[0]
+      ? buildTransitLeg(baseHub, finalItems[0], Math.max(0, cursorMins - 20))
+      : null;
     if (baseDepartureLeg) {
       totalLoopDistanceKm += baseDepartureLeg.distanceKm;
     }
 
-    const scheduledItems = finalItems.map((item, idx) => {
+    let scheduledItems = finalItems.map((item, idx) => {
       const floor =
         item.timeSlot === 'AFTERNOON'
           ? pace.middayRestFloorMinutes
@@ -653,6 +775,9 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
         cursorMins = item.fixedStartMinutes;
       } else if (idx > 0 && typeof floor === 'number' && cursorMins < floor) {
         cursorMins = floor;
+      }
+      if (arrivalFloorMins !== null && !item.isAnchor && cursorMins < arrivalFloorMins) {
+        cursorMins = arrivalFloorMins;
       }
 
       const rawDurMins = parseDurationMinutes(item);
@@ -736,6 +861,87 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       };
     });
 
+    if (departureCutoffMins !== null) {
+      scheduledItems = scheduledItems.filter((st) => {
+        if (st.isAnchor) return true;
+        const endM = parseClockMinutes(st.endTime);
+        return endM === null || endM <= departureCutoffMins;
+      });
+    }
+
+    if (arrivalMins !== null && arrivalFlight) {
+      const hasArrival = scheduledItems.some((s) => s.activityType === 'FLIGHT_ARRIVAL');
+      if (!hasArrival) {
+        const destLabel = arrivalFlight.destination || options.city || 'Destination';
+        scheduledItems.unshift({
+          id: `flight-arrival-d${dayNum}`,
+          activityType: 'FLIGHT_ARRIVAL',
+          title: `Arrival · ${arrivalFlight.airlineName || 'Flight'} ${arrivalFlight.flightNumber || ''} (${arrivalFlight.origin || ''} → ${destLabel})`.trim(),
+          name: `Arrival · ${arrivalFlight.airlineName || 'Flight'} ${arrivalFlight.flightNumber || ''}`.trim(),
+          category: 'Flight',
+          pnr: arrivalFlight.pnr || '',
+          flightNumber: arrivalFlight.flightNumber || '',
+          airlineName: arrivalFlight.airlineName || '',
+          origin: arrivalFlight.origin || '',
+          destination: destLabel,
+          lat: baseHub.lat,
+          lng: baseHub.lng,
+          coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+          location: {
+            name: arrivalFlight.airportName || `${destLabel} Airport Arrival`,
+            address: options.city || destLabel,
+            coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+          },
+          timeSlot: inferSlotFromMinutes(arrivalMins),
+          startTime: formatClock(arrivalMins),
+          endTime: formatClock(Math.min(1439, arrivalMins + 45)),
+          time: formatClock(arrivalMins),
+          durationMinutes: 45,
+          duration: '0.8h',
+          estimatedCost: 0,
+          isAnchor: true,
+          notes: `Flight PNR ${arrivalFlight.pnr || ''} lands at ${formatClock(arrivalMins)} — transfer & check-in at ${baseHub.name}.`.trim(),
+        });
+      }
+    }
+
+    if (departureMins !== null && returnFlight) {
+      const hasDeparture = scheduledItems.some((s) => s.activityType === 'FLIGHT_DEPARTURE');
+      if (!hasDeparture) {
+        const origLabel = returnFlight.origin || options.city || 'Origin';
+        const transferStart = Math.max(0, departureMins - 120);
+        scheduledItems.push({
+          id: `flight-departure-d${dayNum}`,
+          activityType: 'FLIGHT_DEPARTURE',
+          title: `Departure · ${returnFlight.airlineName || 'Flight'} ${returnFlight.flightNumber || ''} (${origLabel} → ${returnFlight.destination || ''})`.trim(),
+          name: `Departure · ${returnFlight.airlineName || 'Flight'} ${returnFlight.flightNumber || ''}`.trim(),
+          category: 'Flight',
+          pnr: returnFlight.pnr || '',
+          flightNumber: returnFlight.flightNumber || '',
+          airlineName: returnFlight.airlineName || '',
+          origin: origLabel,
+          destination: returnFlight.destination || '',
+          lat: baseHub.lat,
+          lng: baseHub.lng,
+          coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+          location: {
+            name: returnFlight.airportName || `${origLabel} Airport Departure`,
+            address: options.city || origLabel,
+            coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+          },
+          timeSlot: inferSlotFromMinutes(transferStart),
+          startTime: formatClock(transferStart),
+          endTime: formatClock(departureMins),
+          time: formatClock(transferStart),
+          durationMinutes: 120,
+          duration: '2.0h',
+          estimatedCost: 0,
+          isAnchor: true,
+          notes: `Depart for airport by ${formatClock(transferStart)} for ${returnFlight.flightNumber || 'flight'} (PNR ${returnFlight.pnr || ''}).`.trim(),
+        });
+      }
+    }
+
     return {
       ...day,
       startPoint: baseHub,
@@ -758,5 +964,7 @@ module.exports = {
   parseDurationMinutes,
   formatClock,
   isRushHourMinutes,
+  extractIsoClockMinutes,
+  computeFlightWindowBounds,
   PACE_CONFIG,
 };

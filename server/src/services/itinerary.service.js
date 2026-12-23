@@ -140,6 +140,7 @@ class ItineraryService {
       status = 'Ready',
       days: incomingDays,
       packingList: incomingPackingList,
+      linkedBookings = null,
       aiAgentMeta = null,
     } = data;
     const dest = destinationCity || destination || 'Da Nang';
@@ -219,6 +220,7 @@ class ItineraryService {
       collaborators,
       days,
       packingList: Array.isArray(incomingPackingList) ? incomingPackingList : [],
+      ...(linkedBookings && typeof linkedBookings === 'object' ? { linkedBookings } : {}),
       ...(aiAgentMeta ? { aiAgentMeta } : {}),
     });
 
@@ -788,7 +790,11 @@ class ItineraryService {
     return updated;
   }
 
-  async updateItineraryMeta(itineraryId, callerUserId, { title, status, progressPercentage } = {}) {
+  async updateItineraryMeta(
+    itineraryId,
+    callerUserId,
+    { title, status, progressPercentage, linkedBookings } = {}
+  ) {
     const trip = await itineraryRepository.findById(itineraryId);
     if (!trip) {
       const err = new Error('Itinerary not found');
@@ -837,6 +843,18 @@ class ItineraryService {
     if (progressPercentage !== undefined) {
       const pct = Math.max(0, Math.min(100, Math.round(Number(progressPercentage) || 0)));
       patch.progressPercentage = pct;
+    }
+
+    if (linkedBookings !== undefined) {
+      patch.linkedBookings =
+        linkedBookings && typeof linkedBookings === 'object'
+          ? {
+              ...(trip.linkedBookings && typeof trip.linkedBookings === 'object'
+                ? trip.linkedBookings
+                : {}),
+              ...linkedBookings,
+            }
+          : null;
     }
 
     if (Object.keys(patch).length === 0) {

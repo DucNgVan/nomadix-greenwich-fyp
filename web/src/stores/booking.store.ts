@@ -4,6 +4,63 @@ import { registerSessionReset, useAuthStore } from './auth.store';
 import { useNotificationStore } from './notification.store';
 
 const BOOKINGS_STORAGE_PREFIX = 'nomadix_web_bookings_v1:';
+const PLAN_BOOKING_FLOW_KEY = 'nomadix_web_plan_booking_flow_v1';
+
+export interface PlanBookingWizardDraft {
+  city: string;
+  cityCountry?: string;
+  cityCoords?: { lat: number; lng: number } | null;
+  tripName?: string;
+  startDate: string;
+  daysCount: number;
+  stayMode?: 'skip' | 'hotel' | 'airbnb' | 'friends';
+  hotelName?: string;
+  hotelBreakfastIncluded?: boolean | null;
+  pace?: 'RELAXED' | 'BALANCED' | 'PACKED';
+  travelMode?: 'solo' | 'group';
+  travelers?: number;
+  budgetPerPerson?: number;
+  vibes?: string[];
+  originAirport?: string;
+}
+
+export interface PlanBookingFlow {
+  mode: 'WIZARD' | 'TRIP_DETAIL';
+  type: 'FLIGHT' | 'HOTEL';
+  tripId?: string;
+  destinationCity: string;
+  destinationIata?: string;
+  originIata?: string;
+  startDate: string;
+  endDate: string;
+  passengers?: number;
+  guests?: number;
+  resumeWizard?: boolean;
+  completedBookingId?: string;
+  completedKind?: 'FLIGHT' | 'HOTEL';
+  wizardDraft?: PlanBookingWizardDraft;
+}
+
+function readPersistedPlanBookingFlow(): PlanBookingFlow | null {
+  try {
+    const raw = localStorage.getItem(PLAN_BOOKING_FLOW_KEY);
+    return raw ? (JSON.parse(raw) as PlanBookingFlow) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePersistedPlanBookingFlow(flow: PlanBookingFlow | null) {
+  try {
+    if (!flow) {
+      localStorage.removeItem(PLAN_BOOKING_FLOW_KEY);
+    } else {
+      localStorage.setItem(PLAN_BOOKING_FLOW_KEY, JSON.stringify(flow));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function readPersistedBookings(userId?: string): {
   bookedTickets: BookedTicket[];
@@ -108,6 +165,9 @@ export interface UnifiedHotel {
   name: string;
   city?: string;
   address?: string;
+  lat?: number;
+  lng?: number;
+  breakfastIncluded?: boolean;
   starRating?: number;
   reviewScore?: number;
   pricePerNight: number;
@@ -230,6 +290,7 @@ interface BookingState {
   popularDirectRoutes: PopularDirectRoute[];
   bookedTickets: BookedTicket[];
   bookedHotels: BookedHotel[];
+  planBookingFlow: PlanBookingFlow | null;
   isLoadingFlights: boolean;
   isLoadingDiscovery: boolean;
   isLoadingHotels: boolean;
@@ -246,6 +307,9 @@ interface BookingState {
   fetchHotelReviews: (hotelId: string) => Promise<{ reviews?: unknown[]; sentiment?: unknown } | null>;
   recordBookedTicket: (ticket: BookedTicket) => void;
   recordBookedHotel: (stay: BookedHotel) => void;
+  startBookingFromPlan: (flow: PlanBookingFlow) => void;
+  markPlanBookingCompleted: (payload: { kind: 'FLIGHT' | 'HOTEL'; bookingId?: string }) => void;
+  clearPlanBookingFlow: () => void;
   fetchBookingLiveState: (bookingId: string) => Promise<BookingLiveState>;
   requestCancellationQuote: (bookingId: string) => Promise<CancellationQuote>;
   confirmCancellationQuote: (
@@ -352,6 +416,21 @@ function normalizeServerHotel(raw: Record<string, unknown>): BookedHotel {
       reviewScore: Number(htl.reviewScore || raw.reviewScore || 9.0),
       pricePerNight: Number(htl.pricePerNight || Math.round(amount / Math.max(1, nights * rooms))),
       currency: String(htl.currency || raw.currency || 'VND'),
+      ...(typeof htl.lat === 'number'
+        ? { lat: htl.lat }
+        : typeof raw.lat === 'number'
+        ? { lat: raw.lat }
+        : {}),
+      ...(typeof htl.lng === 'number'
+        ? { lng: htl.lng }
+        : typeof raw.lng === 'number'
+        ? { lng: raw.lng }
+        : {}),
+      ...(typeof htl.breakfastIncluded === 'boolean'
+        ? { breakfastIncluded: htl.breakfastIncluded }
+        : typeof raw.breakfastIncluded === 'boolean'
+        ? { breakfastIncluded: raw.breakfastIncluded }
+        : {}),
       heroPhoto: (htl.heroPhoto || raw.heroPhoto || htl.thumbnailUrl || raw.thumbnailUrl) as string | undefined,
       thumbnailUrl: (htl.thumbnailUrl || raw.thumbnailUrl || htl.heroPhoto || raw.heroPhoto) as string | undefined,
     },
@@ -376,6 +455,7 @@ export const useBookingStore = create<BookingState>((set, get) => ({
   popularDirectRoutes: [],
   bookedTickets: initialSavedBookings.bookedTickets,
   bookedHotels: initialSavedBookings.bookedHotels,
+  planBookingFlow: readPersistedPlanBookingFlow(),
   isLoadingFlights: false,
   isLoadingDiscovery: false,
   isLoadingHotels: false,
@@ -755,20 +835,52 @@ export const useBookingStore = create<BookingState>((set, get) => ({
     return res;
   },
 
-  resetBookings: () =>
-    set({
+  resetBookings: () => {
+    savePersistedPlanBookingFlow(null);
+    return set({
       flights: [],
       hotels: [],
       trendingDeals: [],
       popularDirectRoutes: [],
       bookedTickets: [],
       bookedHotels: [],
+      planBookingFlow: null,
       isLoadingFlights: false,
       isLoadingDiscovery: false,
       isLoadingHotels: false,
       isLoadingBookings: false,
       error: null,
-    }),
+    });
+  },
+
+  startBookingFromPlan: (flow) => {
+    const cleanFlow: PlanBookingFlow = {
+      ...flow,
+      resumeWizard: false,
+      completedBookingId: undefined,
+      completedKind: undefined,
+    };
+    savePersistedPlanBookingFlow(cleanFlow);
+    set({ planBookingFlow: cleanFlow });
+  },
+
+  markPlanBookingCompleted: ({ kind, bookingId }) => {
+    const cur = get().planBookingFlow || readPersistedPlanBookingFlow();
+    if (!cur) return;
+    const next: PlanBookingFlow = {
+      ...cur,
+      completedKind: kind,
+      completedBookingId: bookingId,
+      resumeWizard: cur.mode === 'WIZARD',
+    };
+    savePersistedPlanBookingFlow(next);
+    set({ planBookingFlow: next });
+  },
+
+  clearPlanBookingFlow: () => {
+    savePersistedPlanBookingFlow(null);
+    set({ planBookingFlow: null });
+  },
 }));
 
 registerSessionReset(() => useBookingStore.getState().resetBookings());

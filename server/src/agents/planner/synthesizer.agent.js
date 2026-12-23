@@ -28,6 +28,20 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
     weekday: getWeekdayForTripDay(input.startDate, idx + 1) || `Day ${idx + 1}`,
   }));
 
+  const linkedBookings = input.linkedBookings || null;
+  const arrivalFlight = linkedBookings?.arrivalFlight || null;
+  const returnFlight = linkedBookings?.returnFlight || null;
+  const flightWindowNote = [
+    arrivalFlight?.arrivalTime
+      ? `Day 1 lands around ${arrivalFlight.arrivalTime} (${arrivalFlight.origin || ''} -> ${arrivalFlight.destination || ''}); start Day 1 activities ONLY AFTER landing + 60-90m check-in (omit pre-landing morning/breakfast/lunch slots on Day 1).`
+      : '',
+    returnFlight?.departureTime
+      ? `Final Day ${input.daysCount} flight departs around ${returnFlight.departureTime}; finish Final Day stops at least 120 minutes before departure (omit post-departure dinner/evening stops).`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   const systemPrompt = [
     'You are Nomadix Principal Travel Architect (Synthesizer Agent). Think carefully step-by-step before outputting JSON.',
     'You MUST obey ALL 15 hard engineering constraints:',
@@ -49,6 +63,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
       : '',
     '8. WEATHER SAFETY: On rainy days (isRainy=true), strictly choose indoor places (isIndoor=true).',
     '9. ANCHOR POINTS FIRST: Lock fixed-time ANCHOR_POINTS on their specified day/time and route nearby places around them.',
+    flightWindowNote ? `   FLIGHT TIMING CONSTRAINTS: ${flightWindowNote}` : '',
     '10. BUDGET DISCIPLINE: Keep total estimatedCost within budgetPlan.totalBudget.',
     '11. WRITE RICH ACTIONABLE OUTPUT: Give each day a vivid neighborhoodFocus & energyCurve, and give each stop a concrete insiderTip, recommendedOrderOrHighlight, and why-this-slot reason.',
     '12. CRITIC REPAIR PASS: If CRITIC_FEEDBACK_TO_FIX is non-empty, inspect PREVIOUS_DRAFT_SUMMARY and fix EVERY single listed issue cleanly.',
@@ -87,6 +102,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
       vibes: input.vibes,
       stayInfo: input.stayInfo || null,
       hotelBreakfastIncluded,
+      linkedBookings,
       startDate: input.startDate || null,
       preferencesNote: input.preferencesNote || '',
       parsedPreferences: state.parsedPreferences || null,

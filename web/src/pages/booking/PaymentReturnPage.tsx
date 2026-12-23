@@ -94,15 +94,25 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
             const pending = JSON.parse(rawPending) as PendingBookingPayload;
             if (pending?.kind === 'FLIGHT' && pending.payload) {
               setBookingKind('FLIGHT');
-              useBookingStore.getState().recordBookedTicket({
+              const ticketPayload = {
                 ...(pending.payload as BookedTicket),
                 paymentRef: verified.transactionReference,
+              };
+              useBookingStore.getState().recordBookedTicket(ticketPayload);
+              useBookingStore.getState().markPlanBookingCompleted({
+                kind: 'FLIGHT',
+                bookingId: ticketPayload.id,
               });
             } else if (pending?.kind === 'HOTEL' && pending.payload) {
               setBookingKind('HOTEL');
-              useBookingStore.getState().recordBookedHotel({
+              const hotelPayload = {
                 ...(pending.payload as BookedHotel),
                 paymentRef: verified.transactionReference,
+              };
+              useBookingStore.getState().recordBookedHotel(hotelPayload);
+              useBookingStore.getState().markPlanBookingCompleted({
+                kind: 'HOTEL',
+                bookingId: hotelPayload.id,
               });
             }
           }
@@ -199,6 +209,22 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
             )}
 
             <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
+              {useBookingStore.getState().planBookingFlow && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const flow = useBookingStore.getState().planBookingFlow;
+                    navigate(
+                      flow?.mode === 'TRIP_DETAIL' && flow.tripId
+                        ? `/plan/${encodeURIComponent(flow.tripId)}`
+                        : '/plan'
+                    );
+                  }}
+                  className="px-5 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
+                >
+                  Return to Trip Plan
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() =>

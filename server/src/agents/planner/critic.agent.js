@@ -4,6 +4,7 @@ const {
   getPaceConfig,
   isMealOrRestaurant,
   computeOptimalPathKm,
+  computeFlightWindowBounds,
 } = require('./routeOptimizer.agent');
 const { parsePreferencesConstraints } = require('./scout.agent');
 const { MAX_CITY_RADIUS_KM } = require('./discovery.agent');
@@ -147,6 +148,12 @@ function runCriticAgent(state, draft) {
   for (const day of draft.days) {
     const weather = weatherByDay.get(day.dayNumber);
     const weekday = getWeekdayForTripDay(state.input?.startDate, day.dayNumber);
+    const { arrivalFloorMins, departureCutoffMins } = computeFlightWindowBounds(
+      state.input?.linkedBookings,
+      day.dayNumber,
+      daysTotal
+    );
+    const isFlightConstrainedDay = arrivalFloorMins !== null || departureCutoffMins !== null;
     const stops = Array.isArray(day.stops) ? day.stops : [];
     dayStopCounts.push({ dayNumber: day.dayNumber, count: stops.length });
 
@@ -168,7 +175,7 @@ function runCriticAgent(state, draft) {
     }
 
     // Rule 8b: Prevent lonely 1-stop days when a real multi-option candidate pool exists
-    const effectiveMinStops = tripPace === 'PACKED' ? 3 : 2;
+    const effectiveMinStops = isFlightConstrainedDay ? 1 : tripPace === 'PACKED' ? 3 : 2;
     const hasEnoughForMin = candidates.length >= (state.input.daysCount || 1) * effectiveMinStops + 2;
     if (hasEnoughForMin && stops.length < effectiveMinStops) {
       issues.push(
@@ -317,22 +324,34 @@ function runCriticAgent(state, draft) {
       }
     }
 
+    const dayNeedsBreakfast =
+      enforceBreakfastSlot &&
+      !(arrivalFloorMins !== null && arrivalFloorMins >= 10 * 60);
+    const dayNeedsLunch =
+      enforceLunchSlot &&
+      !(arrivalFloorMins !== null && arrivalFloorMins >= 14 * 60 + 15) &&
+      !(departureCutoffMins !== null && departureCutoffMins <= 11 * 60 + 30);
+    const dayNeedsDinner =
+      enforceDinnerSlot &&
+      !(arrivalFloorMins !== null && arrivalFloorMins >= 20 * 60 + 30) &&
+      !(departureCutoffMins !== null && departureCutoffMins <= 17 * 60 + 30);
+
     if (dayMealCount > 3) {
       issues.push(
         `Day ${day.dayNumber}: Too many dining stops (${dayMealCount} > max 3: 1 BREAKFAST + 1 LUNCH + 1 DINNER). Replace extra dining stops with attractions.`
       );
     }
-    if (enforceBreakfastSlot && !hasBreakfast) {
+    if (dayNeedsBreakfast && !hasBreakfast) {
       issues.push(
         `Day ${day.dayNumber}: Missing BREAKFAST dining stop (hotel breakfast not included). Add a local BREAKFAST place before MORNING.`
       );
     }
-    if (enforceLunchSlot && !hasLunch) {
+    if (dayNeedsLunch && !hasLunch) {
       issues.push(
         `Day ${day.dayNumber}: Missing LUNCH dining stop. Add a midday LUNCH restaurant.`
       );
     }
-    if (enforceDinnerSlot && !hasDinner) {
+    if (dayNeedsDinner && !hasDinner) {
       issues.push(
         `Day ${day.dayNumber}: Missing DINNER dining stop. Add an evening DINNER restaurant.`
       );

@@ -843,6 +843,9 @@ export const useItineraryStore = create((set, get) => ({
     if (typeof patch.progressPercentage === 'number') {
       cleanPatch.progressPercentage = Math.max(0, Math.min(100, Math.round(patch.progressPercentage)));
     }
+    if (patch.linkedBookings !== undefined) {
+      cleanPatch.linkedBookings = patch.linkedBookings;
+    }
     if (Object.keys(cleanPatch).length === 0) return null;
 
     // Optimistic local state update
@@ -879,6 +882,19 @@ export const useItineraryStore = create((set, get) => ({
     } catch (_) {
       return cleanPatch;
     }
+  },
+
+  linkBookingToTrip: async (tripId, linkedBookings) => {
+    const existing =
+      get().trips?.find((t) => String(t.id || t._id) === String(tripId))?.linkedBookings ||
+      get().currentTrip?.linkedBookings ||
+      {};
+    return get().updateTripMeta(tripId, {
+      linkedBookings: {
+        ...existing,
+        ...linkedBookings,
+      },
+    });
   },
 
   deleteTrip: async (tripId) => {

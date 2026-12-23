@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Flame,
   ArrowRight,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   AIRPORT_REGIONS,
@@ -170,12 +171,14 @@ export default function FlightsPage() {
     flights,
     trendingDeals,
     popularDirectRoutes,
+    planBookingFlow,
     isLoadingFlights,
     isLoadingDiscovery,
     error: bookingError,
     searchFlights,
     fetchFlightDiscovery,
     recordBookedTicket,
+    markPlanBookingCompleted,
   } = useBookingStore();
   const {
     cards,
@@ -211,6 +214,26 @@ export default function FlightsPage() {
   });
   const [passengers, setPassengers] = useState(1);
   const [cabinClass, setCabinClass] = useState('ECONOMY');
+
+  useEffect(() => {
+    if (!planBookingFlow || planBookingFlow.type !== 'FLIGHT') return;
+    const orig = planBookingFlow.originIata || 'SGN';
+    const dest = planBookingFlow.destinationIata || 'DAD';
+    setOriginCode(orig);
+    setDestCode(dest);
+    setOriginQuery(resolveCityLabel(orig));
+    setDestQuery(resolveCityLabel(dest, planBookingFlow.destinationCity));
+    if (planBookingFlow.startDate) setDepartDate(planBookingFlow.startDate);
+    if (planBookingFlow.endDate) setReturnDate(planBookingFlow.endDate);
+    if (planBookingFlow.passengers) setPassengers(planBookingFlow.passengers);
+    searchFlights({
+      origin: orig,
+      destination: dest,
+      departureDate: planBookingFlow.startDate || departDate,
+      passengers: planBookingFlow.passengers || 1,
+      cabinClass: 'ECONOMY',
+    });
+  }, [planBookingFlow?.destinationCity, planBookingFlow?.destinationIata, planBookingFlow?.startDate]);
 
   // Filters: maxPrice MUST default to null (never hide 25M-43M VND long-haul flights!)
   const [stopsFilter, setStopsFilter] = useState<'ALL' | 'DIRECT' | 'ONE_STOP'>('ALL');
@@ -367,6 +390,9 @@ export default function FlightsPage() {
       }
 
       recordBookedTicket(ticketDraft);
+      if (planBookingFlow?.type === 'FLIGHT') {
+        markPlanBookingCompleted({ kind: 'FLIGHT', bookingId: ticketDraft.id });
+      }
       setConfirmedPnr(pnr);
     } catch (err: unknown) {
       setCheckoutPayError((err as Error)?.message || 'Payment failed. Please try again.');
@@ -441,6 +467,33 @@ export default function FlightsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
+      {planBookingFlow?.type === 'FLIGHT' && (
+        <div
+          data-testid="web-flights-return-to-plan-banner"
+          className="rounded-2xl border border-[#0B7A75]/40 bg-emerald-50/60 dark:bg-emerald-950/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
+            Booking flight for your <span className="text-[#0B7A75]">{planBookingFlow.destinationCity}</span> trip ({planBookingFlow.startDate})
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              useBookingStore.setState((s) => ({
+                planBookingFlow: s.planBookingFlow ? { ...s.planBookingFlow, resumeWizard: s.planBookingFlow.mode === 'WIZARD' } : null,
+              }));
+              navigate(
+                planBookingFlow.mode === 'TRIP_DETAIL' && planBookingFlow.tripId
+                  ? `/plan/${encodeURIComponent(planBookingFlow.tripId)}`
+                  : '/plan'
+              );
+            }}
+            className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0B7A75] hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Return to Plan
+          </button>
+        </div>
+      )}
+      {/* 1:1 Mobile Compact Header */}
       {/* 1:1 Mobile FlightSearchScreen Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -1025,7 +1078,25 @@ export default function FlightsPage() {
                     <span>Seat {selectedSeat} · {formatVND(computedTotal)}</span>
                   </div>
                 </div>
-                <div className="flex justify-center gap-2">
+                <div className="flex flex-wrap justify-center gap-2">
+                  {planBookingFlow && (
+                    <button
+                      type="button"
+                      data-testid="web-flight-return-plan-btn"
+                      onClick={() => {
+                        markPlanBookingCompleted({ kind: 'FLIGHT' });
+                        setSelectedFlight(null);
+                        navigate(
+                          planBookingFlow.mode === 'TRIP_DETAIL' && planBookingFlow.tripId
+                            ? `/plan/${encodeURIComponent(planBookingFlow.tripId)}`
+                            : '/plan'
+                        );
+                      }}
+                      className="px-5 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
+                    >
+                      Attach &amp; Return to Plan
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

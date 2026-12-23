@@ -25,6 +25,13 @@ import { useSocialStore } from '../../stores/social.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
 import { useMemoryStore } from '../../stores/memory.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { useBookingStore } from '../../stores/booking.store';
+import {
+  buildLinkedBookingsPayload,
+  computeTripEndDate,
+  matchBookingsForTrip,
+  resolveCityIataCode,
+} from '../../utils/tripBookings.util';
 import PlanMapDiscovery from '../../components/plan/PlanMapDiscovery';
 import InteractiveMapboxRouteMap from '../../components/map/InteractiveMapboxRouteMap';
 import TripMemoriesTab from '../../components/plan/TripMemoriesTab';
@@ -83,6 +90,19 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const [selectedDayIndex, setSelectedDayIndex] = useState(1);
   const [showWizard, setShowWizard] = useState(false);
   const [showAccordionWizard, setShowAccordionWizard] = useState(false);
+  const rawBookedTickets = useBookingStore((s) => s?.bookedTickets);
+  const rawBookedHotels = useBookingStore((s) => s?.bookedHotels);
+  const bookedTickets = Array.isArray(rawBookedTickets) ? rawBookedTickets : [];
+  const bookedHotels = Array.isArray(rawBookedHotels) ? rawBookedHotels : [];
+  const planBookingFlow = useBookingStore((s) => s?.planBookingFlow || null);
+  const startBookingFromPlan = useBookingStore((s) => s?.startBookingFromPlan);
+  const linkBookingToTrip = useItineraryStore((s) => s?.linkBookingToTrip);
+
+  useEffect(() => {
+    if (planBookingFlow?.resumeWizard && planBookingFlow?.mode === 'WIZARD') {
+      setShowAccordionWizard(true);
+    }
+  }, [planBookingFlow]);
 
   // Invite Companion Modal State
   const [inviteModalVisible, setInviteModalVisible] = useState(false);
@@ -1251,6 +1271,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       stayInfo,
       hotelBreakfastIncluded,
       assignedHotel,
+      linkedBookings,
     } = wizardResult;
     const cleanDest = destination || 'Đà Nẵng';
     const resolvedTitle =
@@ -1367,6 +1388,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       travelersCount: travelersCountVal,
       budgetPerPerson: budgetPerPersonVal,
       budget: wizardResult.budget || (travelModeVal === 'solo' ? 1 : travelersCountVal) * budgetPerPersonVal,
+      ...(linkedBookings ? { linkedBookings } : {}),
     };
 
     // Persist immediately in Zustand store so empty state disappears right away
@@ -1417,6 +1439,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           ...(preferencesNote ? { preferencesNote } : {}),
           stayInfo: stayType === 'skip' ? null : (assignedHotel || stayInfo || null),
           ...(typeof hotelBreakfastIncluded === 'boolean' ? { hotelBreakfastIncluded } : {}),
+          ...(linkedBookings ? { linkedBookings } : {}),
           cityCoords: cityCoords || null,
         });
       } catch {
@@ -3152,6 +3175,156 @@ export default function PlanScreen({ isTabActive = true } = {}) {
             </Text>
           </View>
         ) : null}
+
+        {/* Trip Bookings Checklist (Flight & Stay Linked Cards or Quick Book CTA) */}
+        {(() => {
+          const tripCity = trip?.destinationCity || trip?.destination || '';
+          const tripDaysLen = Array.isArray(trip?.days) ? trip.days.length : 3;
+          const tripStart = trip?.startDate || new Date().toISOString().slice(0, 10);
+          const tripEnd = trip?.endDate || computeTripEndDate(tripStart, tripDaysLen);
+          const matchedLive = matchBookingsForTrip({
+            city: tripCity,
+            startDate: trip?.startDate,
+            daysCount: tripDaysLen,
+            bookedTickets,
+            bookedHotels,
+          });
+          const linkedArrival = trip?.linkedBookings?.arrivalFlight;
+          const linkedHotel = trip?.linkedBookings?.hotelBooking;
+          const hasUnlinkedLiveMatch =
+            (!linkedArrival && Boolean(matchedLive.arrivalFlight)) ||
+            (!linkedHotel && Boolean(matchedLive.hotelBooking));
+
+          return (
+            <View
+              testID="plan-booking-checklist"
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 8,
+                marginBottom: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                borderRadius: 12,
+                backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: isDark ? '#2A2D35' : '#E2E8F0',
+              }}
+            >
+              {linkedArrival ? (
+                <View
+                  style={{
+                    backgroundColor: isDark ? '#122924' : '#ECFDF5',
+                    borderColor: '#0B7A75',
+                    borderWidth: 1,
+                    borderRadius: 9,
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0B7A75' }}>
+                    ✈ {linkedArrival.flightNumber || 'Flight'} · PNR {linkedArrival.pnr}
+                  </Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  testID="checklist-book-flight-btn"
+                  onPress={() =>
+                    startBookingFromPlan?.({
+                      mode: 'TRIP_DETAIL',
+                      type: 'FLIGHT',
+                      tripId: trip?.id || trip?._id,
+                      destinationCity: tripCity || 'Da Nang',
+                      destinationIata: resolveCityIataCode(tripCity),
+                      originIata: 'SGN',
+                      startDate: tripStart,
+                      endDate: tripEnd,
+                    })
+                  }
+                  style={{
+                    backgroundColor: '#0E1B2C',
+                    borderRadius: 9,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
+                    ✈ Book Flight
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {linkedHotel ? (
+                <View
+                  style={{
+                    backgroundColor: isDark ? '#122924' : '#ECFDF5',
+                    borderColor: '#0B7A75',
+                    borderWidth: 1,
+                    borderRadius: 9,
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0B7A75' }}>
+                    🏨 {linkedHotel.hotelName} · {linkedHotel.voucherCode}
+                  </Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  testID="checklist-book-hotel-btn"
+                  onPress={() =>
+                    startBookingFromPlan?.({
+                      mode: 'TRIP_DETAIL',
+                      type: 'HOTEL',
+                      tripId: trip?.id || trip?._id,
+                      destinationCity: tripCity || 'Da Nang',
+                      startDate: tripStart,
+                      endDate: tripEnd,
+                    })
+                  }
+                  style={{
+                    borderColor: '#0B7A75',
+                    borderWidth: 1,
+                    borderRadius: 9,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0B7A75' }}>
+                    🏨 Book Hotel
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {hasUnlinkedLiveMatch && canEditTrip && (
+                <TouchableOpacity
+                  testID="checklist-link-matched-btn"
+                  onPress={() => {
+                    const payload = buildLinkedBookingsPayload({
+                      arrivalFlight: matchedLive.arrivalFlight,
+                      returnFlight: matchedLive.returnFlight,
+                      hotelBooking: matchedLive.hotelBooking,
+                    });
+                    if (payload && (trip?.id || trip?._id)) {
+                      linkBookingToTrip?.(trip.id || trip._id, payload);
+                    }
+                  }}
+                  style={{
+                    backgroundColor: '#0B7A75',
+                    borderRadius: 9,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
+                    Link Booking
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          );
+        })()}
 
         {/* Intuitive 4-Tab Switcher: Itinerary | Expenses | Memories | Manage */}
         <View testID="plan-subtab-capsule">

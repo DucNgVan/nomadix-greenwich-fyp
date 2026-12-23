@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import {
   X,
   Sparkles,
@@ -16,6 +17,9 @@ import {
   Compass,
   Ticket,
   Images,
+  Plane,
+  CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 import {
   AnchorPointInput,
@@ -26,6 +30,13 @@ import {
 } from '../../stores/places.store';
 import { TripItinerary } from '../../stores/itinerary.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { useBookingStore } from '../../stores/booking.store';
+import {
+  buildLinkedBookingsPayload,
+  computeTripEndDate,
+  matchBookingsForTrip,
+  resolveCityIataCode,
+} from '../../utils/tripBookings';
 import {
   TRENDING_DESTINATIONS,
   getCityHotelsCatalog,
@@ -33,10 +44,19 @@ import {
   WebCuratedSpot,
 } from '../../data/curatedPlaces';
 
+function RouterNavBridge({ onRegister }: { onRegister: (fn: (path: string) => void) => void }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    onRegister((path) => navigate(path));
+  }, [navigate, onRegister]);
+  return null;
+}
+
 interface Props {
   visible: boolean;
   onClose: () => void;
   onCreated?: (trip: TripItinerary) => void;
+  onNavigateBooking?: (path: string) => void;
 }
 
 const VIBE_OPTIONS = [
@@ -83,8 +103,17 @@ function getDefaultStartDate(): string {
   return d.toISOString().slice(0, 10);
 }
 
-export default function TripWizardModal({ visible, onClose, onCreated }: Props) {
+export default function TripWizardModal({ visible, onClose, onCreated, onNavigateBooking }: Props) {
+  const inRouter = useInRouterContext();
+  const routerNavigateRef = useRef<((path: string) => void) | null>(null);
   const isGuest = useAuthStore((s) => Boolean(s.isGuest));
+  const {
+    bookedTickets = [],
+    bookedHotels = [],
+    fetchBookings,
+    startBookingFromPlan,
+    clearPlanBookingFlow,
+  } = useBookingStore();
   const {
     spots,
     cities,
@@ -129,37 +158,77 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [companionEmail, setCompanionEmail] = useState('');
   const [companionRole, setCompanionRole] = useState<'EDITOR' | 'VIEWER'>('EDITOR');
   const [wizardError, setWizardError] = useState<string | null>(null);
+  const [originAirport, setOriginAirport] = useState('SGN');
+  const [includeMatchedArrivalFlight, setIncludeMatchedArrivalFlight] = useState(true);
+  const [includeMatchedReturnFlight, setIncludeMatchedReturnFlight] = useState(true);
+  const [includeMatchedHotel, setIncludeMatchedHotel] = useState(true);
 
-  // Reset wizard cleanly whenever reopened & refresh user favorites/country index
+  // Reset or resume wizard draft cleanly whenever opened & refresh bookings/favorites/countries
   useEffect(() => {
     if (!visible) return;
-    setStep(1);
-    setSelectedCountryFilter('');
-    setCity('Da Nang');
-    setCityCountry('Vietnam');
-    setCityCoords({ lat: 16.0544, lng: 108.2022 });
-    setShowCityDropdown(false);
-    setTripName('');
-    setDaysCount(3);
-    setStartDate(getDefaultStartDate());
-    setStayMode('skip');
-    setHotelName('');
-    setHotelBreakfastIncluded(null);
-    setBreakfastGateOpen(false);
-    setPace('BALANCED');
-    setTravelMode('group');
-    setTravelers(2);
-    setBudgetPerPerson(3000000);
-    setVibes(['Culture', 'Food']);
-    setAnchorText('');
-    setPreferencesNote('');
-    setSelectedSpots([]);
-    setSpotCategoryFilter('All');
-    setGallerySpot(null);
-    setCompanionEmail('');
-    setCompanionRole('EDITOR');
-    setWizardError(null);
+    const savedFlow = useBookingStore.getState().planBookingFlow;
+    if (savedFlow?.resumeWizard && savedFlow?.mode === 'WIZARD' && savedFlow.wizardDraft) {
+      const dr = savedFlow.wizardDraft;
+      setStep(1);
+      setSelectedCountryFilter('');
+      setCity(dr.city || 'Da Nang');
+      setCityCountry(dr.cityCountry || 'Vietnam');
+      setCityCoords(dr.cityCoords || null);
+      setShowCityDropdown(false);
+      setTripName(dr.tripName || '');
+      setDaysCount(dr.daysCount || 3);
+      setStartDate(dr.startDate || getDefaultStartDate());
+      setStayMode(dr.stayMode || 'skip');
+      setHotelName(dr.hotelName || '');
+      setHotelBreakfastIncluded(dr.hotelBreakfastIncluded ?? null);
+      setPace(dr.pace || 'BALANCED');
+      setTravelMode(dr.travelMode || 'group');
+      setTravelers(dr.travelers || 2);
+      setBudgetPerPerson(dr.budgetPerPerson || 3000000);
+      setVibes(Array.isArray(dr.vibes) && dr.vibes.length > 0 ? dr.vibes : ['Culture', 'Food']);
+      setOriginAirport(dr.originAirport || 'SGN');
+      setIncludeMatchedArrivalFlight(true);
+      setIncludeMatchedReturnFlight(true);
+      setIncludeMatchedHotel(true);
+      setBreakfastGateOpen(false);
+      setWizardError(null);
+      clearPlanBookingFlow();
+    } else {
+      setStep(1);
+      setSelectedCountryFilter('');
+      setCity('Da Nang');
+      setCityCountry('Vietnam');
+      setCityCoords({ lat: 16.0544, lng: 108.2022 });
+      setShowCityDropdown(false);
+      setTripName('');
+      setDaysCount(3);
+      setStartDate(getDefaultStartDate());
+      setStayMode('skip');
+      setHotelName('');
+      setHotelBreakfastIncluded(null);
+      setBreakfastGateOpen(false);
+      setPace('BALANCED');
+      setTravelMode('group');
+      setTravelers(2);
+      setBudgetPerPerson(3000000);
+      setVibes(['Culture', 'Food']);
+      setAnchorText('');
+      setPreferencesNote('');
+      setSelectedSpots([]);
+      setSpotCategoryFilter('All');
+      setGallerySpot(null);
+      setCompanionEmail('');
+      setCompanionRole('EDITOR');
+      setWizardError(null);
+      setOriginAirport('SGN');
+      setIncludeMatchedArrivalFlight(true);
+      setIncludeMatchedReturnFlight(true);
+      setIncludeMatchedHotel(true);
+    }
 
+    if (typeof fetchBookings === 'function' && bookedTickets.length === 0 && bookedHotels.length === 0) {
+      fetchBookings();
+    }
     if (typeof fetchFavoritePlaces === 'function') {
       fetchFavoritePlaces();
     }
@@ -230,6 +299,73 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     (c) => c.name.toLowerCase() === city.trim().toLowerCase()
   );
   const effectiveCityCountry = matchedCityEntry?.country || cityCountry || 'Worldwide';
+
+  const bookingMatch = React.useMemo(
+    () =>
+      matchBookingsForTrip({
+        city,
+        startDate,
+        daysCount,
+        bookedTickets,
+        bookedHotels,
+      }),
+    [city, startDate, daysCount, bookedTickets, bookedHotels]
+  );
+
+  // When a confirmed hotel booking matches the destination & dates, pre-fill Step 2 Stay
+  useEffect(() => {
+    if (!visible) return;
+    if (bookingMatch.hotelBooking && includeMatchedHotel) {
+      const matchedName = bookingMatch.hotelBooking.hotel?.name || '';
+      if (matchedName) {
+        setStayMode('hotel');
+        setHotelName(matchedName);
+        if (typeof bookingMatch.hotelBooking.hotel?.breakfastIncluded === 'boolean') {
+          setHotelBreakfastIncluded(bookingMatch.hotelBooking.hotel.breakfastIncluded);
+        }
+      }
+    }
+  }, [visible, bookingMatch.hotelBooking?.id, includeMatchedHotel]);
+
+  const handleBookFromWizard = (kind: 'FLIGHT' | 'HOTEL') => {
+    const cleanCity = city.trim() || 'Da Nang';
+    const endDate = computeTripEndDate(startDate, daysCount);
+    startBookingFromPlan({
+      mode: 'WIZARD',
+      type: kind,
+      destinationCity: cleanCity,
+      destinationIata: resolveCityIataCode(cleanCity),
+      originIata: originAirport || 'SGN',
+      startDate,
+      endDate,
+      passengers: travelMode === 'solo' ? 1 : Math.max(1, travelers),
+      guests: travelMode === 'solo' ? 1 : Math.max(1, travelers),
+      wizardDraft: {
+        city: cleanCity,
+        cityCountry: effectiveCityCountry,
+        cityCoords,
+        tripName,
+        startDate,
+        daysCount,
+        stayMode,
+        hotelName,
+        hotelBreakfastIncluded,
+        pace,
+        travelMode,
+        travelers,
+        budgetPerPerson,
+        vibes,
+        originAirport,
+      },
+    });
+    onClose();
+    const targetRoute = kind === 'FLIGHT' ? '/flights' : '/hotels';
+    if (onNavigateBooking) {
+      onNavigateBooking(targetRoute);
+    } else if (routerNavigateRef.current) {
+      routerNavigateRef.current(targetRoute);
+    }
+  };
   const resolvedStepCoords =
     cityCoords ||
     (matchedCityEntry &&
@@ -333,9 +469,23 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
     const sanitizedSelected = selectedSpots.map(sanitizeSpot);
     const parsedAnchors = parseAnchorPointsText(anchorText);
+    const linkedBookingsPayload = buildLinkedBookingsPayload({
+      arrivalFlight: includeMatchedArrivalFlight ? bookingMatch.arrivalFlight : null,
+      returnFlight: includeMatchedReturnFlight ? bookingMatch.returnFlight : null,
+      hotelBooking: includeMatchedHotel ? bookingMatch.hotelBooking : null,
+      hotelBreakfastIncluded: breakfastBool,
+    });
+    const matchedHotelLat = bookingMatch.hotelBooking?.hotel?.lat;
+    const matchedHotelLng = bookingMatch.hotelBooking?.hotel?.lng;
     const stayInfo =
       (stayMode === 'hotel' || stayMode === 'airbnb') && hotelName.trim()
-        ? { name: hotelName.trim(), type: stayMode, breakfastIncluded: breakfastBool }
+        ? {
+            name: hotelName.trim(),
+            type: stayMode,
+            breakfastIncluded: breakfastBool,
+            ...(typeof matchedHotelLat === 'number' ? { lat: matchedHotelLat } : {}),
+            ...(typeof matchedHotelLng === 'number' ? { lng: matchedHotelLng } : {}),
+          }
         : stayMode === 'hotel'
         ? { name: `${cleanCity} Hotel`, type: 'hotel', breakfastIncluded: breakfastBool }
         : stayMode === 'airbnb'
@@ -346,6 +496,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
 
     setWizardError(null);
     setBreakfastGateOpen(false);
+    clearPlanBookingFlow();
     onClose();
 
     void launchAndSaveAiPlan({
@@ -361,6 +512,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
       vibes: vibes.length > 0 ? vibes : ['Sights', 'Food'],
       stayInfo,
       hotelBreakfastIncluded: breakfastBool,
+      ...(linkedBookingsPayload ? { linkedBookings: linkedBookingsPayload } : {}),
       selectedSpots: sanitizedSelected,
       anchorPoints: parsedAnchors,
       cityCoords: effectiveCityCoords,
@@ -381,6 +533,13 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
       onClick={onClose}
     >
+      {inRouter && (
+        <RouterNavBridge
+          onRegister={(fn) => {
+            routerNavigateRef.current = fn;
+          }}
+        />
+      )}
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-2xl max-h-[90vh] overflow-y-auto nx-card p-6 space-y-5"
@@ -635,6 +794,141 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
                   })}
                 </div>
               </div>
+
+              {(bookingMatch.arrivalFlight || bookingMatch.returnFlight || bookingMatch.hotelBooking) && (
+                <div
+                  data-testid="web-wizard-matched-bookings"
+                  className="rounded-2xl border border-[#0B7A75]/40 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B7A75] inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Bookings Detected on Nomadix for {city || 'Trip'}
+                    </span>
+                  </div>
+                  {bookingMatch.arrivalFlight && (
+                    <label className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#16181D] px-3 py-2 border border-[#E3E6E0] dark:border-[#2A2D35] text-xs cursor-pointer">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={includeMatchedArrivalFlight}
+                          onChange={(e) => setIncludeMatchedArrivalFlight(e.target.checked)}
+                          className="accent-[#0B7A75]"
+                        />
+                        <Plane className="w-3.5 h-3.5 text-[#0B7A75] shrink-0" />
+                        <div className="truncate">
+                          <span className="font-extrabold">
+                            {bookingMatch.arrivalFlight.flight?.airlineName} {bookingMatch.arrivalFlight.flight?.flightNumber}
+                          </span>{' '}
+                          <span className="text-slate-500">
+                            ({bookingMatch.arrivalFlight.flight?.origin} → {bookingMatch.arrivalFlight.flight?.destination}) · PNR{' '}
+                            <strong className="font-mono">{bookingMatch.arrivalFlight.pnr}</strong>
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold text-[#0B7A75] shrink-0">Adjusts Day 1</span>
+                    </label>
+                  )}
+                  {bookingMatch.returnFlight && (
+                    <label className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#16181D] px-3 py-2 border border-[#E3E6E0] dark:border-[#2A2D35] text-xs cursor-pointer">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={includeMatchedReturnFlight}
+                          onChange={(e) => setIncludeMatchedReturnFlight(e.target.checked)}
+                          className="accent-[#0B7A75]"
+                        />
+                        <Plane className="w-3.5 h-3.5 text-[#0E1B2C] dark:text-slate-300 shrink-0" />
+                        <div className="truncate">
+                          <span className="font-extrabold">
+                            Return {bookingMatch.returnFlight.flight?.flightNumber}
+                          </span>{' '}
+                          <span className="text-slate-500">
+                            ({bookingMatch.returnFlight.flight?.origin} → {bookingMatch.returnFlight.flight?.destination}) · PNR{' '}
+                            <strong className="font-mono">{bookingMatch.returnFlight.pnr}</strong>
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold text-slate-500 shrink-0">Adjusts Final Day</span>
+                    </label>
+                  )}
+                  {bookingMatch.hotelBooking && (
+                    <label className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#16181D] px-3 py-2 border border-[#E3E6E0] dark:border-[#2A2D35] text-xs cursor-pointer">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={includeMatchedHotel}
+                          onChange={(e) => setIncludeMatchedHotel(e.target.checked)}
+                          className="accent-[#0B7A75]"
+                        />
+                        <Building2 className="w-3.5 h-3.5 text-[#0B7A75] shrink-0" />
+                        <div className="truncate">
+                          <span className="font-extrabold">{bookingMatch.hotelBooking.hotel?.name}</span>{' '}
+                          <span className="text-slate-500">
+                            · Voucher <strong className="font-mono">{bookingMatch.hotelBooking.voucherCode}</strong>
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold text-[#0B7A75] shrink-0">Base Hub</span>
+                    </label>
+                  )}
+                </div>
+              )}
+
+              {(!bookingMatch.arrivalFlight || !bookingMatch.hotelBooking) && (
+                <div
+                  data-testid="web-wizard-booking-gaps"
+                  className="rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] font-extrabold text-[#0E1B2C] dark:text-white">
+                      Haven&rsquo;t booked {(!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking) ? 'flights or stay' : !bookingMatch.arrivalFlight ? 'your flight' : 'your hotel'} yet?
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-500">
+                      Optional · You can still plan first &amp; book later
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!bookingMatch.arrivalFlight && (
+                      <>
+                        <select
+                          aria-label="Origin airport"
+                          data-testid="web-wizard-origin-select"
+                          value={originAirport}
+                          onChange={(e) => setOriginAirport(e.target.value)}
+                          className="h-9 px-2.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-[11px] font-bold"
+                        >
+                          <option value="SGN">From SGN (Ho Chi Minh)</option>
+                          <option value="HAN">From HAN (Hanoi)</option>
+                          <option value="DAD">From DAD (Da Nang)</option>
+                          <option value="SIN">From SIN (Singapore)</option>
+                          <option value="BKK">From BKK (Bangkok)</option>
+                        </select>
+                        <button
+                          type="button"
+                          data-testid="web-wizard-book-flight-btn"
+                          onClick={() => handleBookFromWizard('FLIGHT')}
+                          className="h-9 px-3.5 rounded-xl bg-[#0E1B2C] hover:bg-[#192D46] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                        >
+                          <Plane className="w-3.5 h-3.5" />
+                          <span>Book Flight ({originAirport} → {resolveCityIataCode(city)})</span>
+                          <ExternalLink className="w-3 h-3 opacity-80" />
+                        </button>
+                      </>
+                    )}
+                    {!bookingMatch.hotelBooking && (
+                      <button
+                        type="button"
+                        data-testid="web-wizard-book-hotel-btn"
+                        onClick={() => handleBookFromWizard('HOTEL')}
+                        className="h-9 px-3.5 rounded-xl border border-[#0B7A75] text-[#0B7A75] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25 text-xs font-extrabold inline-flex items-center gap-1.5"
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Find Hotel in {city || 'City'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
           </div>
         )}
 
@@ -1178,6 +1472,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
           {step < 5 ? (
             <button
               type="button"
+              data-testid="web-wizard-next-btn"
               onClick={() => (step === 3 ? handleGoStep4() : setStep((s) => s + 1))}
               className="px-5 h-10 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
             >
@@ -1186,6 +1481,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
           ) : (
             <button
               type="button"
+              data-testid="web-wizard-generate-btn"
               onClick={() => handleGenerate()}
               className="px-5 h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
             >

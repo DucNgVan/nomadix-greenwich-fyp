@@ -17,10 +17,19 @@ import {
   Plus,
   Zap,
   Navigation,
+  Plane,
+  Building2,
 } from 'lucide-react';
 import { StopItem, useItineraryStore } from '../../stores/itinerary.store';
 import { useMemoryStore } from '../../stores/memory.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { useBookingStore } from '../../stores/booking.store';
+import {
+  buildLinkedBookingsPayload,
+  computeTripEndDate,
+  matchBookingsForTrip,
+  resolveCityIataCode,
+} from '../../utils/tripBookings';
 import { joinTripRoom, leaveTripRoom, subscribeSocketEvent } from '../../realtime/socket';
 import MapboxRouteMap from '../../components/map/MapboxRouteMap';
 import SwapStopModal from '../../components/plan/SwapStopModal';
@@ -48,8 +57,23 @@ export default function PlanDetailPage() {
     toggleStopCompleted,
     editDayStop,
     undoLastStopEdit,
+    linkBookingToTrip,
   } = useItineraryStore();
+  const {
+    bookedTickets = [],
+    bookedHotels = [],
+    startBookingFromPlan,
+    fetchBookings,
+    clearPlanBookingFlow,
+  } = useBookingStore();
   const { memoriesByTrip, fetchTripMemories } = useMemoryStore();
+
+  useEffect(() => {
+    clearPlanBookingFlow?.();
+    if (bookedTickets.length === 0 && bookedHotels.length === 0) {
+      fetchBookings?.();
+    }
+  }, [clearPlanBookingFlow, fetchBookings]);
 
   const trip = useMemo(() => {
     if (selectedTrip && (!tripId || selectedTrip.id === tripId)) return selectedTrip;
@@ -254,6 +278,121 @@ export default function PlanDetailPage() {
                 </div>
               </div>
             </div>
+          </div>
+        );
+      })()}
+
+      {/* Trip Bookings Checklist (Flight & Stay Verification + Direct Prefilled Booking) */}
+      {(() => {
+        const matchedLive = matchBookingsForTrip({
+          city: trip.destinationCity,
+          startDate: trip.startDate,
+          daysCount: trip.days.length,
+          bookedTickets,
+          bookedHotels,
+        });
+        const linkedArrival = trip.linkedBookings?.arrivalFlight;
+        const linkedHotel = trip.linkedBookings?.hotelBooking;
+        const tripStart = trip.startDate || new Date().toISOString().slice(0, 10);
+        const tripEnd = trip.endDate || computeTripEndDate(tripStart, trip.days.length);
+        const hasUnlinkedLiveMatch =
+          (!linkedArrival && Boolean(matchedLive.arrivalFlight)) ||
+          (!linkedHotel && Boolean(matchedLive.hotelBooking));
+
+        return (
+          <div
+            data-testid="web-plan-booking-checklist"
+            className="nx-card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {linkedArrival ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/profile?modal=tickets')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900 text-[#0B7A75] font-extrabold"
+                >
+                  <Plane className="w-3.5 h-3.5" />
+                  <span>
+                    {linkedArrival.flightNumber || 'Flight'} · PNR {linkedArrival.pnr}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="web-checklist-book-flight-btn"
+                  onClick={() => {
+                    startBookingFromPlan({
+                      mode: 'TRIP_DETAIL',
+                      type: 'FLIGHT',
+                      tripId: trip.id,
+                      destinationCity: trip.destinationCity,
+                      destinationIata: resolveCityIataCode(trip.destinationCity),
+                      originIata: 'SGN',
+                      startDate: tripStart,
+                      endDate: tripEnd,
+                    });
+                    navigate('/flights');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0E1B2C] text-white font-extrabold hover:bg-[#192D46]"
+                >
+                  <Plane className="w-3.5 h-3.5" />
+                  <span>Book Flight to {trip.destinationCity}</span>
+                </button>
+              )}
+
+              {linkedHotel ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/profile?modal=bookings')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900 text-[#0B7A75] font-extrabold"
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>
+                    {linkedHotel.hotelName} · {linkedHotel.voucherCode}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="web-checklist-book-hotel-btn"
+                  onClick={() => {
+                    startBookingFromPlan({
+                      mode: 'TRIP_DETAIL',
+                      type: 'HOTEL',
+                      tripId: trip.id,
+                      destinationCity: trip.destinationCity,
+                      startDate: tripStart,
+                      endDate: tripEnd,
+                    });
+                    navigate('/hotels');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B7A75] text-[#0B7A75] font-extrabold hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25"
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>Book Hotel in {trip.destinationCity}</span>
+                </button>
+              )}
+            </div>
+
+            {hasUnlinkedLiveMatch && !isViewerReadOnly && (
+              <button
+                type="button"
+                data-testid="web-checklist-link-matched-btn"
+                onClick={async () => {
+                  const payload = buildLinkedBookingsPayload({
+                    arrivalFlight: matchedLive.arrivalFlight,
+                    returnFlight: matchedLive.returnFlight,
+                    hotelBooking: matchedLive.hotelBooking,
+                  });
+                  if (payload) {
+                    await linkBookingToTrip(trip.id, payload);
+                  }
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold whitespace-nowrap self-start sm:self-auto"
+              >
+                Link Detected Bookings
+              </button>
+            )}
           </div>
         );
       })()}
@@ -547,6 +686,13 @@ export default function PlanDetailPage() {
                                 {stop.name}
                               </div>
                               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500 mt-0.5">
+                                {(stop.activityType === 'FLIGHT_ARRIVAL' ||
+                                  stop.activityType === 'FLIGHT_DEPARTURE') && (
+                                  <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/50 text-sky-800 dark:text-sky-200 text-[10px] font-extrabold inline-flex items-center gap-1">
+                                    <Plane className="w-2.5 h-2.5" />
+                                    {stop.activityType === 'FLIGHT_ARRIVAL' ? 'Flight Arrival' : 'Flight Departure'}
+                                  </span>
+                                )}
                                 {(['BREAKFAST', 'LUNCH', 'DINNER'].includes(
                                   String(stop.timeSlot || '').toUpperCase()
                                 ) ||

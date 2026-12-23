@@ -13,6 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore } from '../../stores/places.store';
+import { useBookingStore } from '../../stores/booking.store';
+import {
+  buildLinkedBookingsPayload,
+  computeTripEndDate,
+  matchBookingsForTrip,
+  resolveCityIataCode,
+} from '../../utils/tripBookings.util';
 import { MOCK_COUNTRIES, MOCK_CITIES, MOCK_SPOTS_BY_CITY, getCitySpotsCatalog, getSpotGalleryImages } from '../../data/mockPlanData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -35,6 +42,15 @@ export default function AccordionTripWizardModal({
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
   const styles = useMemo(() => getStyles(themeColors, isDark), [themeColors, isDark]);
+  const rawBookedTickets = useBookingStore((s) => s?.bookedTickets);
+  const rawBookedHotels = useBookingStore((s) => s?.bookedHotels);
+  const bookedTickets = Array.isArray(rawBookedTickets) ? rawBookedTickets : [];
+  const bookedHotels = Array.isArray(rawBookedHotels) ? rawBookedHotels : [];
+  const startBookingFromPlan = useBookingStore((s) => s?.startBookingFromPlan);
+  const fetchBookings = useBookingStore((s) => s?.fetchBookings);
+  const clearPlanBookingFlow = useBookingStore((s) => s?.clearPlanBookingFlow);
+  const [originAirport, setOriginAirport] = useState('SGN');
+  const [includeMatchedBookings, setIncludeMatchedBookings] = useState(true);
 
   // Current Active Step:
   // 1 = Where, 2 = When, 3 = Preferences, 4 = Spots, 5 = Stay, 6 = Invite
@@ -412,12 +428,81 @@ export default function AccordionTripWizardModal({
     };
   }, [selectedCity, apiPlaces, favoritePlaces]);
 
-  // Synchronize assigned hotel with selected destination
+  // Synchronize assigned hotel with selected destination OR matched confirmed hotel booking
+  const bookingMatch = useMemo(
+    () =>
+      matchBookingsForTrip({
+        city: selectedCity?.name || '',
+        startDate: null,
+        daysCount,
+        bookedTickets,
+        bookedHotels,
+      }),
+    [selectedCity?.name, daysCount, bookedTickets, bookedHotels]
+  );
+
   React.useEffect(() => {
+    if (visible && bookedTickets.length === 0 && bookedHotels.length === 0 && typeof fetchBookings === 'function') {
+      try {
+        const p = fetchBookings();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
+    }
+  }, [visible]);
+
+  React.useEffect(() => {
+    if (visible) {
+      const savedFlow = useBookingStore.getState?.()?.planBookingFlow;
+      if (savedFlow?.resumeWizard && savedFlow?.mode === 'WIZARD' && savedFlow.wizardDraft) {
+        const dr = savedFlow.wizardDraft;
+        if (dr.selectedCity) setSelectedCity(dr.selectedCity);
+        if (dr.daysCount) setDaysCount(dr.daysCount);
+        if (dr.originAirport) setOriginAirport(dr.originAirport);
+        clearPlanBookingFlow?.();
+      }
+    }
+  }, [visible]);
+
+  React.useEffect(() => {
+    if (includeMatchedBookings && bookingMatch?.hotelBooking) {
+      const mh = bookingMatch.hotelBooking;
+      setStayType('hotel');
+      setAssignedHotel({
+        id: mh.hotelId || mh.id,
+        name: mh.hotelName || mh.hotel?.name,
+        address: mh.address || mh.hotel?.address || mh.city || selectedCity?.name,
+        rating: mh.starRating || 4.8,
+        voucherNumber: mh.voucherNumber || mh.voucherCode,
+      });
+      return;
+    }
     if (cityData?.stay) {
       setAssignedHotel(cityData.stay);
     }
-  }, [cityData]);
+  }, [cityData, includeMatchedBookings, bookingMatch?.hotelBooking?.id]);
+
+  const handleBookFromWizard = (kind) => {
+    const cleanCity = selectedCity?.name || 'Đà Nẵng';
+    const startStr = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+    const endStr = computeTripEndDate(startStr, daysCount);
+    startBookingFromPlan?.({
+      mode: 'WIZARD',
+      type: kind,
+      destinationCity: cleanCity,
+      destinationIata: resolveCityIataCode(cleanCity),
+      originIata: originAirport || 'SGN',
+      startDate: startStr,
+      endDate: endStr,
+      passengers: travelMode === 'solo' ? 1 : Math.max(1, travelersCount),
+      guests: travelMode === 'solo' ? 1 : Math.max(1, travelersCount),
+      wizardDraft: {
+        selectedCity,
+        daysCount,
+        originAirport,
+      },
+    });
+    onClose?.();
+  };
 
   // Filtered suggested hotels for Stay step search
   const suggestedHotelsList = useMemo(() => {
@@ -528,8 +613,17 @@ export default function AccordionTripWizardModal({
         });
       const baseStay = stayType === 'skip' ? null : (assignedHotel || cityData?.stay || { name: `${selectedCity?.name || 'Hotel'} Stay` });
       const resolvedStayInfo = baseStay ? { ...baseStay, breakfastIncluded: breakfastBool } : null;
+      const linkedBookingsPayload = includeMatchedBookings
+        ? buildLinkedBookingsPayload({
+            arrivalFlight: bookingMatch.arrivalFlight,
+            returnFlight: bookingMatch.returnFlight,
+            hotelBooking: stayType === 'skip' ? null : bookingMatch.hotelBooking,
+            hotelBreakfastIncluded: breakfastBool,
+          })
+        : null;
       const parsedAnchors = parseAnchorPointsText(anchorInput);
       setBreakfastGateVisible(false);
+      clearPlanBookingFlow?.();
       onComplete({
         customTitle: tripTitle.trim() || '',
         destination: selectedCity?.name || 'Da Nang',
@@ -549,6 +643,7 @@ export default function AccordionTripWizardModal({
         hotelBreakfastIncluded: breakfastBool,
         stayInfo: resolvedStayInfo,
         assignedHotel: stayType === 'skip' ? null : (assignedHotel || null),
+        ...(linkedBookingsPayload ? { linkedBookings: linkedBookingsPayload } : {}),
         inviteRole,
         travelMode,
         travelersCount: count,
@@ -1022,6 +1117,124 @@ export default function AccordionTripWizardModal({
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* Nomadix Booking Auto-Match / Missing Booking CTA Panel */}
+            {(bookingMatch.arrivalFlight || bookingMatch.hotelBooking) && (
+              <View
+                style={{
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: '#0B7A75',
+                  backgroundColor: isDark ? '#122924' : '#ECFDF5',
+                  padding: 12,
+                  marginBottom: 14,
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
+                    NOMADIX BOOKINGS MATCHED ({selectedCity?.name})
+                  </Text>
+                  <TouchableOpacity onPress={() => setIncludeMatchedBookings((v) => !v)}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0B7A75' }}>
+                      {includeMatchedBookings ? '✓ Linked' : 'Link'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                {bookingMatch.arrivalFlight && (
+                  <View
+                    testID="wizard-booked-flight-card"
+                    style={{
+                      backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
+                      borderRadius: 10,
+                      padding: 9,
+                      borderWidth: 1,
+                      borderColor: isDark ? '#2A2D35' : '#D1FAE5',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
+                      ✈ {bookingMatch.arrivalFlight.airlineName || 'Flight'} {bookingMatch.arrivalFlight.flightNumber || ''} · PNR {bookingMatch.arrivalFlight.pnr}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: themeColors.textMuted || '#64748B', marginTop: 2 }}>
+                      {bookingMatch.arrivalFlight.origin} → {bookingMatch.arrivalFlight.destination} · Adjusts Day 1 arrival schedule
+                    </Text>
+                  </View>
+                )}
+                {bookingMatch.hotelBooking && (
+                  <View
+                    testID="wizard-booked-hotel-card"
+                    style={{
+                      backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
+                      borderRadius: 10,
+                      padding: 9,
+                      borderWidth: 1,
+                      borderColor: isDark ? '#2A2D35' : '#D1FAE5',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
+                      🏨 {bookingMatch.hotelBooking.hotelName || bookingMatch.hotelBooking.hotel?.name} · Voucher {bookingMatch.hotelBooking.voucherNumber || bookingMatch.hotelBooking.voucherCode}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: themeColors.textMuted || '#64748B', marginTop: 2 }}>
+                      Set automatically as your daily Base Hub
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {(!bookingMatch.arrivalFlight || !bookingMatch.hotelBooking) && (
+              <View
+                testID="wizard-missing-bookings-card"
+                style={{
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: isDark ? '#2A2D35' : '#E2E8F0',
+                  backgroundColor: isDark ? '#16181D' : '#F8FAFC',
+                  padding: 12,
+                  marginBottom: 14,
+                  gap: 8,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
+                  Need flights or stay for {selectedCity?.name || 'your trip'}? (Optional)
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {!bookingMatch.arrivalFlight && (
+                    <TouchableOpacity
+                      testID="wizard-book-flight-btn"
+                      onPress={() => handleBookFromWizard('FLIGHT')}
+                      style={{
+                        backgroundColor: '#0E1B2C',
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
+                        ✈ Book Flight ({originAirport} → {resolveCityIataCode(selectedCity?.name || '')})
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  {!bookingMatch.hotelBooking && (
+                    <TouchableOpacity
+                      testID="wizard-book-hotel-btn"
+                      onPress={() => handleBookFromWizard('HOTEL')}
+                      style={{
+                        borderWidth: 1,
+                        borderColor: '#0B7A75',
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                      }}
+                    >
+                      <Text style={{ color: '#0B7A75', fontSize: 11.5, fontWeight: '800' }}>
+                        🏨 Find Hotel
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            )}
 
             {/* Next Button */}
             <View style={styles.actionRow}>

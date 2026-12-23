@@ -28,7 +28,13 @@ export const GLOBAL_AIRPORTS: AirportEntry[] = [
   { code: 'HUI', city: 'Hue', country: 'Vietnam', airportName: 'Phu Bai Intl', region: 'VIETNAM' },
   // Asia
   { code: 'SIN', city: 'Singapore', country: 'Singapore', airportName: 'Changi Intl', region: 'ASIA' },
+  { code: 'VTE', city: 'Vientiane', country: 'Laos', airportName: 'Wattay International Airport', region: 'ASIA', aliases: ['vientiane', 'vieng chan', 'viêng chăn', 'lao', 'laos'] },
+  { code: 'LPQ', city: 'Luang Prabang', country: 'Laos', airportName: 'Luang Prabang International Airport', region: 'ASIA', aliases: ['luang prabang', 'laos'] },
+  { code: 'PNH', city: 'Phnom Penh', country: 'Cambodia', airportName: 'Phnom Penh Intl', region: 'ASIA', aliases: ['cambodia'] },
+  { code: 'SAI', city: 'Siem Reap', country: 'Cambodia', airportName: 'Siem Reap-Angkor Intl', region: 'ASIA', aliases: ['siem reap'] },
   { code: 'BKK', city: 'Bangkok', country: 'Thailand', airportName: 'Suvarnabhumi Intl', region: 'ASIA' },
+  { code: 'CNX', city: 'Chiang Mai', country: 'Thailand', airportName: 'Chiang Mai Intl', region: 'ASIA' },
+  { code: 'HKT', city: 'Phuket', country: 'Thailand', airportName: 'Phuket Intl', region: 'ASIA' },
   { code: 'NRT', city: 'Tokyo', country: 'Japan', airportName: 'Narita Intl', region: 'ASIA' },
   { code: 'HND', city: 'Tokyo', country: 'Japan', airportName: 'Haneda Intl', region: 'ASIA' },
   { code: 'KIX', city: 'Osaka', country: 'Japan', airportName: 'Kansai Intl', region: 'ASIA', aliases: ['kyoto'] },

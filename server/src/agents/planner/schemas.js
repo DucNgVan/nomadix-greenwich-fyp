@@ -67,6 +67,43 @@ const SelectedSpotInputSchema = z.preprocess(
   })
 );
 
+const LinkedFlightSchema = z
+  .object({
+    bookingId: z.string().optional(),
+    pnr: z.string().optional(),
+    flightNumber: z.string().optional(),
+    airlineName: z.string().optional(),
+    origin: z.string().optional(),
+    destination: z.string().optional(),
+    departureTime: z.string().optional(),
+    arrivalTime: z.string().optional(),
+    airportName: z.string().optional(),
+  })
+  .passthrough();
+
+const LinkedHotelBookingSchema = z
+  .object({
+    bookingId: z.string().optional(),
+    voucherCode: z.string().optional(),
+    hotelName: z.string().optional(),
+    city: z.string().optional(),
+    address: z.string().optional(),
+    checkIn: z.string().optional(),
+    checkOut: z.string().optional(),
+    lat: z.coerce.number().optional(),
+    lng: z.coerce.number().optional(),
+    breakfastIncluded: z.boolean().optional(),
+  })
+  .passthrough();
+
+const LinkedBookingsSchema = z
+  .object({
+    arrivalFlight: LinkedFlightSchema.optional().nullable(),
+    returnFlight: LinkedFlightSchema.optional().nullable(),
+    hotelBooking: LinkedHotelBookingSchema.optional().nullable(),
+  })
+  .passthrough();
+
 const PlannerInputBaseSchema = z.object({
   city: z.string().trim().min(1, 'Destination city is required').max(120),
   country: z.string().trim().max(120).optional().default(''),
@@ -82,6 +119,7 @@ const PlannerInputBaseSchema = z.object({
   selectedSpots: z.array(SelectedSpotInputSchema).max(25).optional().default([]),
   anchorPoints: z.array(AnchorPointSchema).max(15).optional().default([]),
   stayInfo: z.any().optional().nullable(),
+  linkedBookings: LinkedBookingsSchema.optional().nullable(),
   cityCoords: z
     .object({
       lat: z.coerce.number(),
@@ -99,6 +137,29 @@ const PlannerInputSchema = z.preprocess((raw) => {
   }
   if (Array.isArray(copy.anchorPoints)) {
     copy.anchorPoints = copy.anchorPoints.map(parseAnchorEntry).filter(Boolean);
+  }
+  const bookedHotel = copy.linkedBookings?.hotelBooking;
+  if (bookedHotel && typeof bookedHotel === 'object') {
+    if (!copy.stayInfo || typeof copy.stayInfo !== 'object' || !copy.stayInfo.name) {
+      copy.stayInfo = {
+        ...(copy.stayInfo && typeof copy.stayInfo === 'object' ? copy.stayInfo : {}),
+        name: bookedHotel.hotelName || copy.stayInfo?.name || 'Booked Hotel',
+        address: bookedHotel.address || bookedHotel.city || copy.stayInfo?.address || '',
+        ...(typeof bookedHotel.lat === 'number' ? { lat: bookedHotel.lat } : {}),
+        ...(typeof bookedHotel.lng === 'number' ? { lng: bookedHotel.lng } : {}),
+        ...(typeof bookedHotel.breakfastIncluded === 'boolean'
+          ? { breakfastIncluded: bookedHotel.breakfastIncluded }
+          : {}),
+        voucherCode: bookedHotel.voucherCode,
+        isBookedHotel: true,
+      };
+    }
+    if (
+      typeof copy.hotelBreakfastIncluded !== 'boolean' &&
+      typeof bookedHotel.breakfastIncluded === 'boolean'
+    ) {
+      copy.hotelBreakfastIncluded = bookedHotel.breakfastIncluded;
+    }
   }
   if (
     typeof copy.hotelBreakfastIncluded !== 'boolean' &&

@@ -230,6 +230,7 @@ const createItinerarySchema = Joi.object({
   status: Joi.string().optional(),
   days: Joi.array().optional(),
   collaborators: Joi.array().optional(),
+  linkedBookings: Joi.object().unknown(true).allow(null).optional(),
   startDate: Joi.string().isoDate().required().messages({
     'any.required': 'startDate is required',
   }),
