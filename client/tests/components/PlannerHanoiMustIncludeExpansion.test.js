@@ -59,6 +59,7 @@ describe('TD-172 TDD RED: Global City Coords in MOCK_CITIES, Multi-Day Must-Incl
     fireEvent.press(getByTestId('spots-continue-btn'));
     fireEvent.press(getByTestId('stay-continue-btn'));
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     await waitFor(() => {
       const trips = useItineraryStore.getState().trips;

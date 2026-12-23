@@ -77,6 +77,7 @@ const PlannerInputBaseSchema = z.object({
   tripPace: TripPaceSchema,
   vibes: z.array(z.string().trim().min(1)).max(8).default(['Sights', 'Food']),
   startDate: z.string().optional(),
+  hotelBreakfastIncluded: z.boolean().optional().nullable(),
   preferencesNote: z.string().max(800).optional().default(''),
   selectedSpots: z.array(SelectedSpotInputSchema).max(25).optional().default([]),
   anchorPoints: z.array(AnchorPointSchema).max(15).optional().default([]),
@@ -99,13 +100,21 @@ const PlannerInputSchema = z.preprocess((raw) => {
   if (Array.isArray(copy.anchorPoints)) {
     copy.anchorPoints = copy.anchorPoints.map(parseAnchorEntry).filter(Boolean);
   }
+  if (
+    typeof copy.hotelBreakfastIncluded !== 'boolean' &&
+    copy.stayInfo &&
+    typeof copy.stayInfo === 'object' &&
+    typeof copy.stayInfo.breakfastIncluded === 'boolean'
+  ) {
+    copy.hotelBreakfastIncluded = copy.stayInfo.breakfastIncluded;
+  }
   return copy;
 }, PlannerInputBaseSchema);
 
 const StopSchema = z.object({
   placeId: z.string().min(1),
   timeSlot: z
-    .enum(['MORNING', 'LUNCH', 'AFTERNOON', 'SUNSET', 'DINNER', 'EVENING'])
+    .enum(['BREAKFAST', 'MORNING', 'LUNCH', 'AFTERNOON', 'SUNSET', 'DINNER', 'EVENING'])
     .default('MORNING'),
   duration: z.string().default('1.5h'),
   durationMinutes: z.coerce.number().int().min(15).max(480).optional(),
@@ -127,7 +136,7 @@ const DayPlanSchema = z.object({
   neighborhoodFocus: z.string().optional(),
   energyCurve: z.string().optional(),
   weatherAdvisory: z.string().optional(),
-  stops: z.array(StopSchema).min(1).max(8),
+  stops: z.array(StopSchema).min(1).max(9),
 });
 
 const PlannerOutputSchema = z.object({

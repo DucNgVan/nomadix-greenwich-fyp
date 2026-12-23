@@ -83,8 +83,9 @@ describe('PlanScreen & AccordionTripWizardModal Integration (TDD RED Phase)', ()
     fireEvent.press(getByTestId('stay-option-hotel'));
     fireEvent.press(getByTestId('stay-continue-btn'));
 
-    // Step 5: Invite Friends -> Share & View Plan
+    // Step 5: Invite Friends -> Share & View Plan -> confirm breakfast gate
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     await waitFor(() => {
       expect(mockCreateTrip).toHaveBeenCalledWith(

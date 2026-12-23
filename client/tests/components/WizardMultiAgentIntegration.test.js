@@ -81,6 +81,7 @@ describe('TD-97 TDD RED: Unified Trip Wizard -> 5-Agent Multi-Agent Planner Work
     fireEvent.press(getByTestId('spots-continue-btn'));
     fireEvent.press(getByTestId('stay-continue-btn'));
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     // 3. Completing Wizard must invoke POST /places/multi-agent-plan with full Wizard context
     await waitFor(() => {

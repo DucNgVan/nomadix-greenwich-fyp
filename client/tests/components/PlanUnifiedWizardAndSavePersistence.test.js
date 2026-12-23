@@ -88,8 +88,9 @@ describe('Plan Unified Wizard & Save Persistence (TDD RED Phase)', () => {
     // Step 5: Stay
     fireEvent.press(getByTestId('stay-option-hotel'));
     fireEvent.press(getByTestId('stay-continue-btn'));
-    // Step 6: Finish / Share and View Plan
+    // Step 6: Finish / Share and View Plan -> confirm breakfast gate
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     // Verify the newly created trip is NOT lost, but rendered on the Travel Plan screen
     await waitFor(() => {

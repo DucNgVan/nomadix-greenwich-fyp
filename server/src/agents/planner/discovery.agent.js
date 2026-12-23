@@ -47,11 +47,12 @@ async function geocodeWithMapbox(placeName, city, cityCenter = null) {
   return null;
 }
 
-const VALID_BEST_TIMES = new Set(['MORNING', 'LUNCH', 'AFTERNOON', 'SUNSET', 'DINNER', 'EVENING']);
+const VALID_BEST_TIMES = new Set(['BREAKFAST', 'MORNING', 'LUNCH', 'AFTERNOON', 'SUNSET', 'DINNER', 'EVENING']);
 
 function normalizeBestTime(raw) {
   const upper = String(raw || 'MORNING').trim().toUpperCase();
   if (VALID_BEST_TIMES.has(upper)) return upper;
+  if (/BREAKFAST|BRUNCH|MORNING_FOOD/.test(upper)) return 'BREAKFAST';
   if (/NIGHT|LATE|FIRE|BAR|MARKET/.test(upper)) return 'EVENING';
   if (/SUNSET|GOLDEN/.test(upper)) return 'SUNSET';
   if (/LUNCH|NOON|MIDDAY/.test(upper)) return 'LUNCH';
@@ -91,13 +92,13 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     'You are Nomadix Senior Open-World Travel Discovery & Ranking Agent.',
     `Search and discover ${targetCount} REAL, authentic, verifiable places INSIDE or near ${city} (STRICTLY within 45km of city center).`,
     'Ensure complete role coverage across EVERY part of a traveler day:',
-    '- Morning outdoor landmarks, coastal beaches, viewpoints & authentic local breakfast/coffee spots.',
+    '- Dedicated authentic local BREAKFAST & morning dining/coffee spots (`bestTimeToVisit: "BREAKFAST"`, open from 06:30–08:30) plus morning outdoor landmarks & beaches.',
     `- At least ${minIndoor} shaded INDOOR venues (museums, galleries, temples/covered markets, specialty cafes) tagged isIndoor=true for hot midday hours & rainy backups.`,
-    '- Dedicated sit-down LUNCH & DINNER restaurants matching traveler dietary preferences (never put dinner-only night spots during noon).',
+    '- Dedicated sit-down LUNCH & DINNER restaurants matching traveler dietary preferences (so every day has Breakfast, Lunch, and Dinner options without repeating).',
     '- Golden-hour sunset bridges/riversides & vibrant EVENING walking streets/night markets.',
     'STRICT RULE FOR PREFERENCES NOTE: If preferencesNote specifies dietary needs (e.g. vegetarian, no seafood, halal) or mobility (avoid steep stairs / elderly friendly), ONLY suggest compliant restaurants and accessible venues.',
     'For EVERY place provide accurate GPS (lat, lng), openingHours ("07:30-11:30, 13:30-17:00" or "08:00-22:00"), closedDays ([] or weekday names like ["Monday"]), realistic recommendedDurationMinutes (30-240), bestTimeToVisit, bestTimeReason, insiderTip, recommendedOrderOrHighlight (signature dish or photo spot), reservationRequired boolean, rankScore (1.0-10.0), estimatedCost in VND, and isIndoor boolean.',
-    'Return ONLY JSON: { "places": [{ "name": string, "category": "Sights"|"Food"|"Nature"|"Adventure"|"Drinks"|"Culture"|"Museum", "address": string, "lat": number, "lng": number, "rating": number, "rankScore": number, "bestTimeToVisit": "MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "bestTimeReason": string, "openingHours": string, "closedDays": string[], "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "recommendedDurationMinutes": number, "estimatedCost": number, "isIndoor": boolean }] }.',
+    'Return ONLY JSON: { "places": [{ "name": string, "category": "Sights"|"Food"|"Nature"|"Adventure"|"Drinks"|"Culture"|"Museum", "address": string, "lat": number, "lng": number, "rating": number, "rankScore": number, "bestTimeToVisit": "BREAKFAST"|"MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "bestTimeReason": string, "openingHours": string, "closedDays": string[], "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "recommendedDurationMinutes": number, "estimatedCost": number, "isIndoor": boolean }] }.',
   ].join('\n');
 
   const userPrompt = JSON.stringify({

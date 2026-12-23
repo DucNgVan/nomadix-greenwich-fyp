@@ -113,6 +113,7 @@ describe('PlanScreen Header & Saved Trips Image Match (TDD RED Phase)', () => {
     fireEvent.press(getByTestId('stay-option-hotel'));
     fireEvent.press(getByTestId('stay-continue-btn'));
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     // Should return to Travel Plan screen and show newly created trip in list
     await waitFor(() => {

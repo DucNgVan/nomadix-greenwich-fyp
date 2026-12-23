@@ -81,7 +81,8 @@ export interface LaunchAiPlanInput {
   travelersCount: number;
   tripPace: 'RELAXED' | 'BALANCED' | 'PACKED';
   vibes: string[];
-  stayInfo: { name: string; address?: string; lat?: number; lng?: number } | null;
+  stayInfo: { name: string; address?: string; lat?: number; lng?: number; breakfastIncluded?: boolean } | null;
+  hotelBreakfastIncluded?: boolean | null;
   selectedSpots: DiscoveredSpot[];
   anchorPoints: AnchorPointInput[];
   cityCoords: { lat: number; lng: number } | null;
@@ -260,7 +261,8 @@ interface PlacesState {
     travelersCount?: number;
     vibes?: string[];
     startDate?: string;
-    stayInfo?: { name: string; address?: string; lat?: number; lng?: number } | null;
+    stayInfo?: { name: string; address?: string; lat?: number; lng?: number; breakfastIncluded?: boolean } | null;
+    hotelBreakfastIncluded?: boolean | null;
     selectedSpots?: DiscoveredSpot[];
     anchorPoints?: AnchorPointInput[];
     cityCoords?: { lat: number; lng: number } | null;
@@ -508,6 +510,9 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         vibes: Array.isArray(payload.vibes) && payload.vibes.length > 0 ? payload.vibes : ['Sights', 'Food'],
         ...(payload.startDate ? { startDate: payload.startDate } : {}),
         stayInfo: payload.stayInfo || null,
+        ...(typeof payload.hotelBreakfastIncluded === 'boolean'
+          ? { hotelBreakfastIncluded: payload.hotelBreakfastIncluded }
+          : {}),
         selectedSpots: (payload.selectedSpots || []).map((s) => ({
           id: s.id,
           name: s.name,
@@ -643,6 +648,9 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         vibes: input.vibes,
         startDate: input.startDate,
         stayInfo: input.stayInfo,
+        ...(typeof input.hotelBreakfastIncluded === 'boolean'
+          ? { hotelBreakfastIncluded: input.hotelBreakfastIncluded }
+          : {}),
         selectedSpots: input.selectedSpots,
         anchorPoints: input.anchorPoints,
         cityCoords: input.cityCoords,

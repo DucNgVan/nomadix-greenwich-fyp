@@ -547,6 +547,24 @@ export default function PlanDetailPage() {
                                 {stop.name}
                               </div>
                               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500 mt-0.5">
+                                {(['BREAKFAST', 'LUNCH', 'DINNER'].includes(
+                                  String(stop.timeSlot || '').toUpperCase()
+                                ) ||
+                                  stop.isHotelMeal) && (
+                                  <span
+                                    data-testid={`web-stop-meal-badge-${stop.id}`}
+                                    className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold"
+                                  >
+                                    {String(stop.timeSlot || '').toUpperCase() === 'BREAKFAST' ||
+                                    stop.isHotelMeal
+                                      ? stop.isHotelMeal
+                                        ? 'Breakfast · Hotel'
+                                        : 'Breakfast'
+                                      : String(stop.timeSlot || '').toUpperCase() === 'LUNCH'
+                                      ? 'Lunch'
+                                      : 'Dinner'}
+                                  </span>
+                                )}
                                 <span>{stop.category || 'Attraction'}</span>
                                 {stop.startTime && (
                                   <span className="inline-flex items-center gap-1 font-mono">

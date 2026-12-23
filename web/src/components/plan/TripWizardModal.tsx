@@ -114,6 +114,8 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [startDate, setStartDate] = useState(getDefaultStartDate);
   const [stayMode, setStayMode] = useState<'skip' | 'hotel' | 'airbnb' | 'friends'>('skip');
   const [hotelName, setHotelName] = useState('');
+  const [hotelBreakfastIncluded, setHotelBreakfastIncluded] = useState<boolean | null>(null);
+  const [breakfastGateOpen, setBreakfastGateOpen] = useState(false);
   const [pace, setPace] = useState<'RELAXED' | 'BALANCED' | 'PACKED'>('BALANCED');
   const [travelMode, setTravelMode] = useState<'solo' | 'group'>('group');
   const [travelers, setTravelers] = useState(2);
@@ -142,6 +144,8 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     setStartDate(getDefaultStartDate());
     setStayMode('skip');
     setHotelName('');
+    setHotelBreakfastIncluded(null);
+    setBreakfastGateOpen(false);
     setPace('BALANCED');
     setTravelMode('group');
     setTravelers(2);
@@ -278,12 +282,25 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     return filtered.length > 0 ? filtered : allHotels;
   }, [city, hotelName]);
 
-  const handleGenerate = () => {
+  const handleGenerate = (overrideBreakfast?: boolean) => {
     if (isGuest) {
       setWizardError('Please sign in with an account to generate and save a Multi-Agent AI plan.');
       return;
     }
 
+    const resolvedBreakfast =
+      typeof overrideBreakfast === 'boolean'
+        ? overrideBreakfast
+        : stayMode === 'skip'
+        ? false
+        : hotelBreakfastIncluded;
+
+    if (stayMode !== 'skip' && resolvedBreakfast === null) {
+      setBreakfastGateOpen(true);
+      return;
+    }
+
+    const breakfastBool = Boolean(resolvedBreakfast);
     const cleanCity = city.trim() || 'Da Nang';
     const effectiveCityCoords =
       cityCoords ||
@@ -318,12 +335,17 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     const parsedAnchors = parseAnchorPointsText(anchorText);
     const stayInfo =
       (stayMode === 'hotel' || stayMode === 'airbnb') && hotelName.trim()
-        ? { name: hotelName.trim(), type: stayMode }
+        ? { name: hotelName.trim(), type: stayMode, breakfastIncluded: breakfastBool }
+        : stayMode === 'hotel'
+        ? { name: `${cleanCity} Hotel`, type: 'hotel', breakfastIncluded: breakfastBool }
+        : stayMode === 'airbnb'
+        ? { name: `${cleanCity} Airbnb`, type: 'airbnb', breakfastIncluded: breakfastBool }
         : stayMode === 'friends'
-        ? { name: `${cleanCity} Friends Stay`, type: 'friends' }
+        ? { name: `${cleanCity} Friends Stay`, type: 'friends', breakfastIncluded: breakfastBool }
         : null;
 
     setWizardError(null);
+    setBreakfastGateOpen(false);
     onClose();
 
     void launchAndSaveAiPlan({
@@ -338,6 +360,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
       tripPace: pace,
       vibes: vibes.length > 0 ? vibes : ['Sights', 'Food'],
       stayInfo,
+      hotelBreakfastIncluded: breakfastBool,
       selectedSpots: sanitizedSelected,
       anchorPoints: parsedAnchors,
       cityCoords: effectiveCityCoords,
@@ -687,6 +710,42 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
                 </div>
               </div>
             )}
+            {stayMode !== 'skip' && (
+              <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2">
+                <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
+                  Does your stay include daily breakfast?
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  We ensure 3 meals every day — eating breakfast at your hotel or scheduling authentic morning spots nearby.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-testid="web-stay-breakfast-yes"
+                    onClick={() => setHotelBreakfastIncluded(true)}
+                    className={`py-2 px-3 rounded-lg border text-xs font-extrabold transition ${
+                      hotelBreakfastIncluded === true
+                        ? 'border-[#0B7A75] bg-[#0B7A75] text-white'
+                        : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
+                    }`}
+                  >
+                    Yes, Eat at Hotel
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="web-stay-breakfast-no"
+                    onClick={() => setHotelBreakfastIncluded(false)}
+                    className={`py-2 px-3 rounded-lg border text-xs font-extrabold transition ${
+                      hotelBreakfastIncluded === false
+                        ? 'border-[#0B7A75] bg-[#0B7A75] text-white'
+                        : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
+                    }`}
+                  >
+                    No, Plan Local Breakfast
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -971,6 +1030,42 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
                 </div>
               </div>
             )}
+            {stayMode !== 'skip' && (
+              <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2">
+                <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
+                  Does your stay include daily breakfast?
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  We ensure 3 meals every day — eating breakfast at your hotel or scheduling authentic morning spots nearby.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-testid="web-stay-breakfast-yes"
+                    onClick={() => setHotelBreakfastIncluded(true)}
+                    className={`py-2 px-3 rounded-lg border text-xs font-extrabold transition ${
+                      hotelBreakfastIncluded === true
+                        ? 'border-[#0B7A75] bg-[#0B7A75] text-white'
+                        : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
+                    }`}
+                  >
+                    Yes, Eat at Hotel
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="web-stay-breakfast-no"
+                    onClick={() => setHotelBreakfastIncluded(false)}
+                    className={`py-2 px-3 rounded-lg border text-xs font-extrabold transition ${
+                      hotelBreakfastIncluded === false
+                        ? 'border-[#0B7A75] bg-[#0B7A75] text-white'
+                        : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
+                    }`}
+                  >
+                    No, Plan Local Breakfast
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1091,7 +1186,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
           ) : (
             <button
               type="button"
-              onClick={handleGenerate}
+              onClick={() => handleGenerate()}
               className="px-5 h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
             >
               <Sparkles className="w-4 h-4" />
@@ -1099,6 +1194,52 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
             </button>
           )}
         </div>
+
+        {breakfastGateOpen && (
+          <div
+            data-testid="web-hotel-breakfast-gate-modal"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+            onClick={() => setBreakfastGateOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm nx-card p-5 space-y-3"
+            >
+              <h3 className="text-sm font-extrabold">
+                Does {hotelName.trim() || `your stay in ${city}`} provide breakfast?
+              </h3>
+              <p className="text-xs text-slate-500">
+                Let AI know so we schedule either Breakfast at your hotel (07:30) or a local morning dining stop, plus Lunch &amp; Dinner every day.
+              </p>
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  data-testid="web-gate-breakfast-yes"
+                  onClick={() => {
+                    setHotelBreakfastIncluded(true);
+                    setBreakfastGateOpen(false);
+                    handleGenerate(true);
+                  }}
+                  className="w-full h-10 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold"
+                >
+                  Yes — Breakfast included at hotel
+                </button>
+                <button
+                  type="button"
+                  data-testid="web-gate-breakfast-no"
+                  onClick={() => {
+                    setHotelBreakfastIncluded(false);
+                    setBreakfastGateOpen(false);
+                    handleGenerate(false);
+                  }}
+                  className="w-full h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-extrabold"
+                >
+                  No — Find local breakfast places (3 meals out)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -83,6 +83,7 @@ describe('TD-100 TDD RED: Trip Pace Selector & Anchor Points in Trip Wizard', ()
     fireEvent.press(getByTestId('spots-continue-btn'));
     fireEvent.press(getByTestId('stay-continue-btn'));
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     await waitFor(
       () => {

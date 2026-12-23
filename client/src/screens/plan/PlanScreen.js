@@ -1249,6 +1249,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       selectedInterests,
       stayType,
       stayInfo,
+      hotelBreakfastIncluded,
       assignedHotel,
     } = wizardResult;
     const cleanDest = destination || 'Đà Nẵng';
@@ -1415,6 +1416,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           anchorPoints: Array.isArray(anchorPoints) ? anchorPoints : [],
           ...(preferencesNote ? { preferencesNote } : {}),
           stayInfo: stayType === 'skip' ? null : (assignedHotel || stayInfo || null),
+          ...(typeof hotelBreakfastIncluded === 'boolean' ? { hotelBreakfastIncluded } : {}),
           cityCoords: cityCoords || null,
         });
       } catch {
@@ -1423,6 +1425,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     }
 
     const slotToTime = {
+      BREAKFAST: '07:30',
       MORNING: '08:30',
       LUNCH: '12:00',
       AFTERNOON: '14:00',
@@ -1510,6 +1513,8 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 ...(sp.rainyFallback ? { rainyFallback: sp.rainyFallback } : {}),
                 isOptional: Boolean(sp.isOptional),
                 isAnchor: Boolean(sp.isAnchor),
+                isMeal: Boolean(sp.isMeal || ['BREAKFAST', 'LUNCH', 'DINNER'].includes(String(sp.timeSlot || '').toUpperCase())),
+                isHotelMeal: Boolean(sp.isHotelMeal),
                 rankScore: sp.rankScore || null,
                 estimatedCost: sp.estimatedCost || 0,
                 notes: sp.notes || sp.bestTimeReason || '',

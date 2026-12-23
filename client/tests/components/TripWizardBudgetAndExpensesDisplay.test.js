@@ -94,8 +94,9 @@ describe('TDD RED Phase: Trip Wizard Budget Setup & Clean Expenses Display', () 
     // Step 5: Next to Invite
     fireEvent.press(getByTestId('stay-continue-btn'));
 
-    // Step 6: Complete
+    // Step 6: Complete -> confirm breakfast gate
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     expect(mockOnComplete).toHaveBeenCalledWith(
       expect.objectContaining({

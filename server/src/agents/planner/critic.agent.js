@@ -13,6 +13,7 @@ const MAX_DAILY_DURATION_MINUTES = 660;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const SLOT_PROBE_MINUTES = {
+  BREAKFAST: 7 * 60 + 45,  // 07:45
   MORNING: 9 * 60 + 30,    // 09:30
   LUNCH: 12 * 60 + 30,     // 12:30
   AFTERNOON: 14 * 60 + 45, // 14:45
@@ -117,6 +118,29 @@ function runCriticAgent(state, draft) {
     issues.push(`Expected ${state.input.daysCount} day(s), got ${draft.days.length}.`);
   }
 
+  const daysTotal = Math.max(1, Number(state.input?.daysCount || 1));
+  const hasExplicitBreakfastPref = typeof state.input?.hotelBreakfastIncluded === 'boolean';
+  const hotelBreakfastIncluded = Boolean(
+    state.input?.hotelBreakfastIncluded === true || state.input?.stayInfo?.breakfastIncluded === true
+  );
+  const compliantMeals = candidates.filter(
+    (c) => isMealOrRestaurant(c) && !checkDietaryViolation(c, dietaryRestrictions)
+  );
+  const breakfastPoolCount = compliantMeals.filter(
+    (c) => String(c.bestTimeToVisit || '').toUpperCase() === 'BREAKFAST'
+  ).length;
+  const lunchPoolCount = compliantMeals.filter((c) => {
+    const bt = String(c.bestTimeToVisit || '').toUpperCase();
+    return bt !== 'BREAKFAST' && bt !== 'DINNER';
+  }).length;
+  const dinnerPoolCount = compliantMeals.filter((c) => {
+    const bt = String(c.bestTimeToVisit || '').toUpperCase();
+    return bt !== 'BREAKFAST' && bt !== 'LUNCH';
+  }).length;
+  const enforceBreakfastSlot = hasExplicitBreakfastPref && !hotelBreakfastIncluded && breakfastPoolCount >= daysTotal;
+  const enforceLunchSlot = hasExplicitBreakfastPref && lunchPoolCount >= daysTotal;
+  const enforceDinnerSlot = hasExplicitBreakfastPref && dinnerPoolCount >= daysTotal;
+
   let totalCost = 0;
   const dayStopCounts = [];
 
@@ -130,6 +154,9 @@ function runCriticAgent(state, draft) {
     let prevWasMeal = false;
     let dayDurationMinutes = 0;
     let dayMealCount = 0;
+    let hasBreakfast = false;
+    let hasLunch = false;
+    let hasDinner = false;
     let dayActualRouteKm = 0;
     const validDayPoints = [];
 
@@ -222,7 +249,11 @@ function runCriticAgent(state, draft) {
         }
       }
 
-      // Rule 10 & 15: Dining discipline & dietary restriction compliance
+      // Rule 10 & 15: Dining discipline (3 meals: BREAKFAST, LUNCH, DINNER) & dietary restriction compliance
+      const slotUpper = String(stop.timeSlot || '').toUpperCase();
+      if (slotUpper === 'BREAKFAST') hasBreakfast = true;
+      if (slotUpper === 'LUNCH') hasLunch = true;
+      if (slotUpper === 'DINNER') hasDinner = true;
       const currentIsMeal = isMealOrRestaurant(realPlace);
       if (currentIsMeal) {
         dayMealCount += 1;
@@ -231,10 +262,9 @@ function runCriticAgent(state, draft) {
             `Day ${day.dayNumber}: Consecutive restaurant/dining stops ("${prevPlace.name}" -> "${realPlace.name}") are not allowed. Separate meals with sightseeing/culture/nature stops.`
           );
         }
-        const slotUpper = String(stop.timeSlot || '').toUpperCase();
         if (slotUpper === 'AFTERNOON') {
           issues.push(
-            `Day ${day.dayNumber}: Sit-down restaurant "${realPlace.name}" should be scheduled in LUNCH or DINNER, not AFTERNOON.`
+            `Day ${day.dayNumber}: Sit-down restaurant "${realPlace.name}" should be scheduled in BREAKFAST, LUNCH or DINNER, not AFTERNOON.`
           );
         }
         const dietaryIssue = checkDietaryViolation(realPlace, dietaryRestrictions);
@@ -287,9 +317,24 @@ function runCriticAgent(state, draft) {
       }
     }
 
-    if (dayMealCount > 2) {
+    if (dayMealCount > 3) {
       issues.push(
-        `Day ${day.dayNumber}: Too many sit-down restaurant/dining stops (${dayMealCount} > max 2: 1 LUNCH + 1 DINNER). Replace extra restaurants with attractions.`
+        `Day ${day.dayNumber}: Too many dining stops (${dayMealCount} > max 3: 1 BREAKFAST + 1 LUNCH + 1 DINNER). Replace extra dining stops with attractions.`
+      );
+    }
+    if (enforceBreakfastSlot && !hasBreakfast) {
+      issues.push(
+        `Day ${day.dayNumber}: Missing BREAKFAST dining stop (hotel breakfast not included). Add a local BREAKFAST place before MORNING.`
+      );
+    }
+    if (enforceLunchSlot && !hasLunch) {
+      issues.push(
+        `Day ${day.dayNumber}: Missing LUNCH dining stop. Add a midday LUNCH restaurant.`
+      );
+    }
+    if (enforceDinnerSlot && !hasDinner) {
+      issues.push(
+        `Day ${day.dayNumber}: Missing DINNER dining stop. Add an evening DINNER restaurant.`
       );
     }
 

@@ -35,6 +35,7 @@ describe('TD-170 TDD RED: Mobile Perfectionist AI Planner (Preferences Note, Sur
     fireEvent.press(wizardView.getByText(/Continue \(\d+ Spots Selected\)/i));
     fireEvent.press(wizardView.getByTestId('stay-continue-btn'));
     fireEvent.press(wizardView.getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(wizardView.getByTestId('stay-gate-breakfast-no'));
 
     expect(onComplete).toHaveBeenCalledWith(
       expect.objectContaining({

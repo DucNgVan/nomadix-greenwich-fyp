@@ -163,8 +163,9 @@ describe('AccordionTripWizardModal Component (TDD RED Phase - IMG_7823 to 7828)'
     expect(getByTestId('invite-ticket-card')).toBeTruthy();
     expect(getByTestId('invite-role-selector')).toBeTruthy();
 
-    // Submit / Share and view plan
+    // Submit / Share and view plan -> triggers mandatory breakfast confirmation gate
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     expect(mockOnComplete).toHaveBeenCalledWith(
       expect.objectContaining({

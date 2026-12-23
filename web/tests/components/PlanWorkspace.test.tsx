@@ -645,4 +645,132 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     const centerLat = Number(mapEl.getAttribute('data-center-lat'));
     expect(Math.abs(centerLat - 18.436)).toBeLessThan(0.5);
   });
+
+  it('RED-TD179-WEB-01: Selecting Hotel prompts for breakfast inclusion before generating, passes hotelBreakfastIncluded, and PlanDetailPage renders meal badges', async () => {
+    const genMock = vi.fn().mockResolvedValue({
+      days: [
+        {
+          dayNumber: 1,
+          title: 'Day 1',
+          items: [
+            {
+              id: 'meal-bf-1',
+              name: 'Breakfast at Settha Palace Hotel',
+              category: 'Dining',
+              timeSlot: 'BREAKFAST',
+              isHotelMeal: true,
+              startTime: '07:30',
+              endTime: '08:15',
+              lat: 17.968,
+              lng: 102.611,
+            },
+            {
+              id: 'meal-ln-1',
+              name: 'Khop Chai Deu Kitchen',
+              category: 'Food',
+              timeSlot: 'LUNCH',
+              startTime: '12:00',
+              endTime: '13:15',
+              lat: 17.9665,
+              lng: 102.6075,
+            },
+            {
+              id: 'meal-dn-1',
+              name: 'Kualao Heritage Restaurant',
+              category: 'Restaurant',
+              timeSlot: 'DINNER',
+              startTime: '18:30',
+              endTime: '19:45',
+              lat: 17.9672,
+              lng: 102.6088,
+            },
+          ],
+        },
+      ],
+      source: 'MULTI_AGENT_AI',
+    });
+    const createTripSpy = vi.fn().mockResolvedValue({ id: 'trip-bf-1', title: 'Vientiane Meals', days: [] });
+    useAuthStore.setState({
+      user: { id: 'u-owner-1', fullName: 'Duc Nguyen', email: 'duc@nomadix.app' },
+      isAuthenticated: true,
+      isGuest: false,
+      accessToken: 'tok-w3',
+    });
+    usePlacesStore.setState({ generateMultiAgentPlan: genMock });
+    useItineraryStore.setState({ createTrip: createTripSpy });
+
+    render(
+      <MemoryRouter>
+        <TripWizardModal visible={true} onClose={vi.fn()} onCreated={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    // Select Hotel on Step 2 WITHOUT answering breakfast question
+    fireEvent.click(screen.getByText('2. Stay'));
+    fireEvent.click(screen.getByTestId('web-stay-option-hotel'));
+    expect(screen.getByTestId('web-stay-breakfast-yes')).toBeInTheDocument();
+    expect(screen.getByTestId('web-stay-breakfast-no')).toBeInTheDocument();
+
+    // Jump to Launch and click Generate -> MUST prompt via Gate Modal before generating!
+    fireEvent.click(screen.getByText('5. Launch'));
+    fireEvent.click(screen.getByText(/Generate with 5-Agent AI/i));
+    expect(genMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('web-hotel-breakfast-gate-modal')).toBeInTheDocument();
+
+    // Confirm hotel breakfast included -> proceeds to generate immediately with hotelBreakfastIncluded: true
+    fireEvent.click(screen.getByTestId('web-gate-breakfast-yes'));
+    await waitFor(() => {
+      expect(genMock).toHaveBeenCalledWith(
+        expect.objectContaining({ hotelBreakfastIncluded: true })
+      );
+    });
+
+    // PlanDetailPage displays explicit meal slot pills (Breakfast / Lunch / Dinner)
+    const mealTrip = {
+      ...activeTrip,
+      id: 'trip-meals-ui',
+      days: [
+        {
+          dayNumber: 1,
+          title: 'Day 1',
+          distanceKm: 4.5,
+          items: [
+            {
+              id: 'm-bf',
+              name: 'Breakfast at Settha Palace Hotel',
+              category: 'Dining',
+              timeSlot: 'BREAKFAST',
+              isHotelMeal: true,
+              startTime: '07:30',
+              lat: 17.968,
+              lng: 102.611,
+              completed: false,
+            },
+            {
+              id: 'm-ln',
+              name: 'Khop Chai Deu',
+              category: 'Food',
+              timeSlot: 'LUNCH',
+              startTime: '12:00',
+              lat: 17.9665,
+              lng: 102.6075,
+              completed: false,
+            },
+          ],
+        },
+      ],
+    };
+    useItineraryStore.setState({ selectedTrip: mealTrip, trips: [mealTrip] });
+
+    render(
+      <MemoryRouter initialEntries={['/plan/trip-meals-ui']}>
+        <Routes>
+          <Route path="/plan/:tripId" element={<PlanDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('web-stop-meal-badge-m-bf')).toHaveTextContent(/Breakfast/i);
+    expect(screen.getByTestId('web-stop-meal-badge-m-ln')).toHaveTextContent(/Lunch/i);
+  });
 });

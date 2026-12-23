@@ -66,6 +66,7 @@ describe('TD-99 TDD RED: Full-Screen Multi-Agent Loading Overlay & Rich Timing/T
     fireEvent.press(getByTestId('spots-continue-btn'));
     fireEvent.press(getByTestId('stay-continue-btn'));
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     // While AI Agents are searching & ranking, full-screen loading overlay must be visible
     await waitFor(

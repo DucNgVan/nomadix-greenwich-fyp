@@ -56,6 +56,7 @@ describe('TD-174 TDD RED: Global Countries/Cities Support & Zero New York Coordi
     fireEvent.press(view.getByTestId('spots-continue-btn'));
     fireEvent.press(view.getByTestId('stay-continue-btn'));
     fireEvent.press(view.getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(view.getByTestId('stay-gate-breakfast-no'));
 
     expect(onComplete).toHaveBeenCalledTimes(1);
     const payload = onComplete.mock.calls[0][0];

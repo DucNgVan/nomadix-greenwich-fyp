@@ -129,6 +129,7 @@ describe('TD-173 TDD RED: Plan-Tab-Scoped AI Loading Overlay & Unblocked Tab Swi
     fireEvent.press(view.getByTestId('spots-continue-btn'));
     fireEvent.press(view.getByTestId('stay-continue-btn'));
     fireEvent.press(view.getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(view.getByTestId('stay-gate-breakfast-no'));
 
     await waitFor(() => {
       expect(view.getByTestId('multi-agent-loading-overlay')).toBeTruthy();

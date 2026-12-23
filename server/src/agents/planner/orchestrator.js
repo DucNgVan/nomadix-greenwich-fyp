@@ -4,7 +4,7 @@ const { runScoutAgent } = require('./scout.agent');
 const { runWeatherAgent } = require('./weather.agent');
 const { runBudgetAgent } = require('./budget.agent');
 const { runSynthesizerAgent } = require('./synthesizer.agent');
-const { runCriticAgent } = require('./critic.agent');
+const { runCriticAgent, isMealOrRestaurant } = require('./critic.agent');
 const { optimizeDaysRouteAndSchedule, getPaceConfig } = require('./routeOptimizer.agent');
 const { runEnricherAgent } = require('./enricher.agent');
 const PlacesService = require('../../services/places.service');
@@ -37,9 +37,10 @@ function buildCacheKey(input) {
     .join('|')
     .slice(0, 60);
   const stayKey = String(input.stayInfo?.name || 'center').toLowerCase().slice(0, 30);
+  const bfKey = input.hotelBreakfastIncluded ? 'bf1' : 'bf0';
   const startKey = String(input.startDate || '').slice(0, 10);
   const noteKey = String(input.preferencesNote || '').trim().toLowerCase().slice(0, 60);
-  return `nomadix:multiagent:v3:${cityKey}:${input.daysCount}:${paceKey}:${input.budgetPerPerson}:${input.travelMode}:${startKey}:${stayKey}:${vibesKey}:${spotsKey}:${anchorsKey}:${noteKey}`;
+  return `nomadix:multiagent:v3:${cityKey}:${input.daysCount}:${paceKey}:${input.budgetPerPerson}:${input.travelMode}:${startKey}:${stayKey}:${bfKey}:${vibesKey}:${spotsKey}:${anchorsKey}:${noteKey}`;
 }
 
 function hydrateDaysFromDraft(draft, candidatePlaces) {
@@ -90,28 +91,51 @@ function hydrateDaysFromDraft(draft, candidatePlaces) {
 async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
   const placesService = new PlacesService();
   const pace = getPaceConfig(state.input.tripPace || 'BALANCED');
-  const maxStops = Math.min(state.candidatePlaces.length, state.input.daysCount * pace.targetStops);
-  const chosen = state.candidatePlaces.slice(0, Math.max(1, maxStops));
-  const clustered = placesService.clusterPlacesIntoDays(chosen, state.input.daysCount);
-  const rawDays = clustered?.days;
-  const clusteredDays = Array.isArray(rawDays)
-    ? rawDays
-    : rawDays && typeof rawDays === 'object'
-    ? Object.keys(rawDays)
-        .sort((a, b) => Number(a) - Number(b))
-        .map((dayNum) => ({
-          dayNumber: Number(dayNum),
-          items: Array.isArray(rawDays[dayNum]) ? rawDays[dayNum] : [],
-        }))
-        .filter((d) => d.items.length > 0)
-    : [];
-  const slots = ['MORNING', 'LUNCH', 'AFTERNOON', 'SUNSET', 'DINNER', 'EVENING'];
+  const daysTotal = Math.max(1, Number(state.input.daysCount || 1));
+  const hotelBreakfastIncluded = Boolean(
+    state.input.hotelBreakfastIncluded === true || state.input.stayInfo?.breakfastIncluded === true
+  );
+  const allCandidates = Array.isArray(state.candidatePlaces) ? state.candidatePlaces : [];
+  const diningPool = allCandidates.filter((c) => isMealOrRestaurant(c));
+  const breakfastPool = diningPool.filter(
+    (c) => String(c.bestTimeToVisit || '').toUpperCase() === 'BREAKFAST'
+  );
+  const lunchPool = diningPool.filter((c) => {
+    const bt = String(c.bestTimeToVisit || '').toUpperCase();
+    return bt === 'LUNCH' || (!bt && !breakfastPool.includes(c));
+  });
+  const dinnerPool = diningPool.filter((c) => {
+    const bt = String(c.bestTimeToVisit || '').toUpperCase();
+    return bt === 'DINNER';
+  });
+  const hasDedicatedMealPools =
+    diningPool.length >= daysTotal * 2 && (breakfastPool.length > 0 || lunchPool.length > 0 || dinnerPool.length > 0);
 
-  const days = clusteredDays.map((d, dIdx) => ({
-    dayNumber: d.dayNumber || dIdx + 1,
-    dayIndex: d.dayNumber || dIdx + 1,
-    title: `Day ${d.dayNumber || dIdx + 1} • ${state.input.city} Route`,
-    items: (d.items || []).map((item, sIdx) => ({
+  let days;
+  if (hasDedicatedMealPools) {
+    const usedIds = new Set();
+    const pickNext = (poolList, fallbackPool = []) => {
+      for (const p of [...poolList, ...fallbackPool]) {
+        if (p && !usedIds.has(p.id)) {
+          usedIds.add(p.id);
+          return p;
+        }
+      }
+      return null;
+    };
+
+    const sortMustFirst = (list) => [
+      ...list.filter((c) => Boolean(c.mustInclude)),
+      ...list.filter((c) => !c.mustInclude),
+    ];
+    const nonMealPool = sortMustFirst(allCandidates.filter((c) => !isMealOrRestaurant(c)));
+    const mustNonMeals = nonMealPool.filter((c) => Boolean(c.mustInclude));
+    const sortedBreakfast = sortMustFirst(breakfastPool);
+    const sortedLunch = sortMustFirst(lunchPool);
+    const sortedDinner = sortMustFirst(dinnerPool);
+    const sortedDining = sortMustFirst(diningPool);
+
+    const mapFallbackStop = (item, timeSlot) => ({
       id: item.id,
       title: item.name || item.title,
       name: item.name || item.title,
@@ -122,24 +146,107 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
       rating: item.rating || 4.5,
       image: item.image || null,
       isIndoor: Boolean(item.isIndoor),
-      timeSlot: item.bestTimeToVisit || slots[sIdx % slots.length],
-      bestTimeToVisit: item.bestTimeToVisit || slots[sIdx % slots.length],
+      timeSlot,
+      bestTimeToVisit: item.bestTimeToVisit || timeSlot,
       bestTimeReason: item.bestTimeReason || '',
       openingHours: item.openingHours || '',
       closedDays: Array.isArray(item.closedDays) ? item.closedDays : [],
       insiderTip: item.insiderTip || '',
       recommendedOrderOrHighlight: item.recommendedOrderOrHighlight || '',
-      duration: item.suggestedDuration || '1.5h',
-      durationMinutes: item.recommendedDurationMinutes || 90,
+      duration: timeSlot === 'BREAKFAST' ? '0.8h' : item.suggestedDuration || '1.5h',
+      durationMinutes: timeSlot === 'BREAKFAST' ? 50 : item.recommendedDurationMinutes || 90,
       estimatedCost: item.estimatedCost ?? 100000,
       notes: 'Geographically clustered into a balanced 1-way loop.',
-    })),
-  }));
+    });
+
+    const nonDinnerDining = sortedDining.filter(
+      (c) => String(c.bestTimeToVisit || '').toUpperCase() !== 'DINNER'
+    );
+    days = Array.from({ length: daysTotal }, (_, dIdx) => {
+      const dayItems = [];
+      if (!hotelBreakfastIncluded) {
+        const bf = pickNext(sortedBreakfast, nonDinnerDining.length > 0 ? nonDinnerDining : sortedDining);
+        if (bf) dayItems.push(mapFallbackStop(bf, 'BREAKFAST'));
+      }
+      const m1 = pickNext(
+        mustNonMeals,
+        nonMealPool.filter((c) => c.bestTimeToVisit === 'MORNING'),
+      ) || pickNext(nonMealPool);
+      if (m1) dayItems.push(mapFallbackStop(m1, 'MORNING'));
+      const ln = pickNext(sortedLunch, nonDinnerDining.length > 0 ? nonDinnerDining : sortedDining);
+      if (ln) dayItems.push(mapFallbackStop(ln, 'LUNCH'));
+      const aft = pickNext(
+        mustNonMeals,
+        nonMealPool.filter((c) => c.bestTimeToVisit === 'AFTERNOON'),
+      ) || pickNext(nonMealPool);
+      if (aft) dayItems.push(mapFallbackStop(aft, 'AFTERNOON'));
+      const sun = pickNext(
+        mustNonMeals,
+        nonMealPool.filter((c) => c.bestTimeToVisit === 'SUNSET'),
+      ) || pickNext(nonMealPool);
+      if (sun) dayItems.push(mapFallbackStop(sun, 'SUNSET'));
+      const dn = pickNext(sortedDinner, sortedDining);
+      if (dn) dayItems.push(mapFallbackStop(dn, 'DINNER'));
+      return {
+        dayNumber: dIdx + 1,
+        dayIndex: dIdx + 1,
+        title: `Day ${dIdx + 1} • ${state.input.city} Route`,
+        items: dayItems.slice(0, pace.targetStops),
+      };
+    });
+  } else {
+    const maxStops = Math.min(allCandidates.length, daysTotal * pace.targetStops);
+    const chosen = allCandidates.slice(0, Math.max(1, maxStops));
+    const clustered = placesService.clusterPlacesIntoDays(chosen, daysTotal);
+    const rawDays = clustered?.days;
+    const clusteredDays = Array.isArray(rawDays)
+      ? rawDays
+      : rawDays && typeof rawDays === 'object'
+      ? Object.keys(rawDays)
+          .sort((a, b) => Number(a) - Number(b))
+          .map((dayNum) => ({
+            dayNumber: Number(dayNum),
+            items: Array.isArray(rawDays[dayNum]) ? rawDays[dayNum] : [],
+          }))
+          .filter((d) => d.items.length > 0)
+      : [];
+    const slots = ['MORNING', 'LUNCH', 'AFTERNOON', 'SUNSET', 'DINNER', 'EVENING'];
+
+    days = clusteredDays.map((d, dIdx) => ({
+      dayNumber: d.dayNumber || dIdx + 1,
+      dayIndex: d.dayNumber || dIdx + 1,
+      title: `Day ${d.dayNumber || dIdx + 1} • ${state.input.city} Route`,
+      items: (d.items || []).map((item, sIdx) => ({
+        id: item.id,
+        title: item.name || item.title,
+        name: item.name || item.title,
+        category: item.category || 'Sights',
+        lat: item.lat,
+        lng: item.lng,
+        address: item.address || '',
+        rating: item.rating || 4.5,
+        image: item.image || null,
+        isIndoor: Boolean(item.isIndoor),
+        timeSlot: item.bestTimeToVisit || slots[sIdx % slots.length],
+        bestTimeToVisit: item.bestTimeToVisit || slots[sIdx % slots.length],
+        bestTimeReason: item.bestTimeReason || '',
+        openingHours: item.openingHours || '',
+        closedDays: Array.isArray(item.closedDays) ? item.closedDays : [],
+        insiderTip: item.insiderTip || '',
+        recommendedOrderOrHighlight: item.recommendedOrderOrHighlight || '',
+        duration: item.suggestedDuration || '1.5h',
+        durationMinutes: item.recommendedDurationMinutes || 90,
+        estimatedCost: item.estimatedCost ?? 100000,
+        notes: 'Geographically clustered into a balanced 1-way loop.',
+      })),
+    }));
+  }
 
   const optimizedFallbackDays = optimizeDaysRouteAndSchedule(days, {
     city: state.input.city,
     tripPace: state.input.tripPace || 'BALANCED',
     stayInfo: state.input.stayInfo,
+    hotelBreakfastIncluded,
     anchorPoints: state.input.anchorPoints || [],
     cityCenter: state.cityCenter || state.input.cityCoords || null,
   });
@@ -340,6 +447,9 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     city: input.city,
     tripPace: input.tripPace,
     stayInfo: input.stayInfo,
+    hotelBreakfastIncluded: Boolean(
+      input.hotelBreakfastIncluded === true || input.stayInfo?.breakfastIncluded === true
+    ),
     anchorPoints: input.anchorPoints || [],
     cityCenter: state.cityCenter || input.cityCoords || null,
   });

@@ -249,6 +249,7 @@ export const usePlacesStore = create((set, get) => ({
     selectedSpots = [],
     anchorPoints = [],
     stayInfo = null,
+    hotelBreakfastIncluded = null,
     cityCoords = null,
     preferencesNote = '',
   } = {}) => {
@@ -276,6 +277,7 @@ export const usePlacesStore = create((set, get) => ({
       selectedSpots,
       anchorPoints,
       stayInfo,
+      ...(typeof hotelBreakfastIncluded === 'boolean' ? { hotelBreakfastIncluded } : {}),
       ...(cityCoords ? { cityCoords } : {}),
       preferencesNote,
     };

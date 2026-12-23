@@ -77,6 +77,7 @@ describe('BugFix Tests: PlanScreen Critical Runtime Fixes', () => {
     fireEvent.press(getByTestId('stay-option-hotel'));
     fireEvent.press(getByTestId('stay-continue-btn'));
     fireEvent.press(getByTestId('invite-share-view-plan-btn'));
+    fireEvent.press(getByTestId('stay-gate-breakfast-no'));
 
     await waitFor(() => {
       expect(mockCreateTrip).toHaveBeenCalledTimes(1);

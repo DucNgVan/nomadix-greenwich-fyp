@@ -9,6 +9,9 @@ export interface StopItem {
   name: string;
   title?: string;
   category?: string;
+  timeSlot?: string;
+  isMeal?: boolean;
+  isHotelMeal?: boolean;
   startTime?: string;
   endTime?: string;
   notes?: string;

@@ -1,15 +1,17 @@
 const { calculateHaversineDistance, estimateTransitTime } = require('../../utils/geo.util');
 
 const SLOT_ORDER = {
-  MORNING: 0,
-  LUNCH: 1,
-  AFTERNOON: 2,
-  SUNSET: 3,
-  DINNER: 4,
-  EVENING: 5,
+  BREAKFAST: 0,
+  MORNING: 1,
+  LUNCH: 2,
+  AFTERNOON: 3,
+  SUNSET: 4,
+  DINNER: 5,
+  EVENING: 6,
 };
 
 const SLOT_FLOOR_MINUTES = {
+  BREAKFAST: 7 * 60 + 30,  // 07:30
   MORNING: 8 * 60 + 30,    // 08:30
   LUNCH: 12 * 60,          // 12:00
   AFTERNOON: 14 * 60,      // 14:00
@@ -21,26 +23,26 @@ const SLOT_FLOOR_MINUTES = {
 const PACE_CONFIG = {
   RELAXED: {
     minStops: 2,
-    maxStops: 4,
-    targetStops: 3,
+    maxStops: 5,
+    targetStops: 4,
     bufferMinutes: 25,
-    maxDailyMinutes: 540,
+    maxDailyMinutes: 600,
     middayRestFloorMinutes: 14 * 60 + 30, // Long hotel midday rest until 14:30
   },
   BALANCED: {
     minStops: 3,
-    maxStops: 5,
-    targetStops: 4,
+    maxStops: 7,
+    targetStops: 6,
     bufferMinutes: 20,
     maxDailyMinutes: 660,
     middayRestFloorMinutes: 14 * 60,
   },
   PACKED: {
     minStops: 4,
-    maxStops: 6,
-    targetStops: 5,
+    maxStops: 8,
+    targetStops: 7,
     bufferMinutes: 15,
-    maxDailyMinutes: 720,
+    maxDailyMinutes: 780,
     middayRestFloorMinutes: 13 * 60 + 30,
   },
 };
@@ -98,6 +100,7 @@ function parseClockMinutes(clockStr) {
 }
 
 function inferSlotFromMinutes(mins) {
+  if (mins < 8 * 60 + 15) return 'BREAKFAST';
   if (mins < 11 * 60 + 30) return 'MORNING';
   if (mins < 13 * 60 + 30) return 'LUNCH';
   if (mins < 16 * 60 + 15) return 'AFTERNOON';
@@ -145,17 +148,26 @@ function hasValidCoords(p) {
 function isMealOrRestaurant(place) {
   if (!place) return false;
   if (place.isAnchor) return false;
+  if (place.isMeal === true || place.isHotelMeal === true) return true;
+  const slotUpper = String(place.timeSlot || place.bestTimeToVisit || '').toUpperCase();
   const cat = String(place.category || '').toLowerCase();
   const name = String(place.name || place.title || '').toLowerCase();
-  const isNightMarketOrCafe = /night market|chợ đêm|cafe|cà phê|coffee|bar|pub|rooftop|lounge|club|drinks/.test(
+  const isNightMarketOrBar = /night market|chợ đêm|bar|pub|rooftop|lounge|club|drinks/.test(
     `${cat} ${name}`
   );
-  if (isNightMarketOrCafe) return false;
-  if (place.isMeal === true) return true;
-  if (/(restaurant|dining|food|eatery|seafood|bistro|bbq|buffet|cuisine)/.test(cat)) {
+  if (isNightMarketOrBar) return false;
+  const isRestaurantCat = /(restaurant|dining|eatery|seafood|bistro|bbq|buffet|cuisine)/.test(cat);
+  const isDedicatedMealSlot = slotUpper === 'BREAKFAST' || slotUpper === 'LUNCH' || slotUpper === 'DINNER';
+  const isNonBreakfastCafe =
+    /cafe|cà phê|coffee/.test(`${cat} ${name}`) &&
+    !isRestaurantCat &&
+    !isDedicatedMealSlot &&
+    !/(breakfast|ăn sáng|lunch|dinner|kitchen|noodle)/.test(name);
+  if (isNonBreakfastCafe) return false;
+  if (isRestaurantCat || /(food|breakfast|bakery)/.test(cat)) {
     return true;
   }
-  return /(restaurant|nhà hàng|mì quảng|bánh xèo|phở|bún|hải sản|bistro|quán ăn|cơm niêu|lẩu|nướng)/.test(
+  return /(restaurant|nhà hàng|mì quảng|bánh xèo|phở|bún|hải sản|bistro|quán ăn|cơm niêu|lẩu|nướng|breakfast|ăn sáng)/.test(
     name
   );
 }
@@ -497,6 +509,41 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
   return balancedInputDays.map((day, dIdx) => {
     const dayNum = day.dayNumber || day.dayIndex || dIdx + 1;
     const rawItems = Array.isArray(day.items) ? [...day.items] : [];
+    const hotelBreakfastIncluded = Boolean(
+      options.hotelBreakfastIncluded === true || options.stayInfo?.breakfastIncluded === true
+    );
+    if (hotelBreakfastIncluded) {
+      // Remove outside non-hotel BREAKFAST dining entries to avoid double breakfast
+      for (let i = rawItems.length - 1; i >= 0; i -= 1) {
+        if (
+          rawItems[i].timeSlot === 'BREAKFAST' &&
+          !rawItems[i].isHotelMeal &&
+          !rawItems[i].isAnchor
+        ) {
+          rawItems.splice(i, 1);
+        }
+      }
+      const hasHotelBreakfast = rawItems.some((it) => it.isHotelMeal || (it.timeSlot === 'BREAKFAST' && it.estimatedCost === 0 && /breakfast at/i.test(String(it.name || ''))));
+      if (!hasHotelBreakfast) {
+        rawItems.unshift({
+          id: `hotel-breakfast-d${dayNum}`,
+          title: `Breakfast at ${baseHub.name}`,
+          name: `Breakfast at ${baseHub.name}`,
+          category: 'Dining',
+          lat: baseHub.lat,
+          lng: baseHub.lng,
+          address: baseHub.address || options.city || '',
+          timeSlot: 'BREAKFAST',
+          bestTimeToVisit: 'BREAKFAST',
+          durationMinutes: 45,
+          estimatedCost: 0,
+          isIndoor: true,
+          isMeal: true,
+          isHotelMeal: true,
+          notes: 'Complimentary breakfast included with stay before morning tour.',
+        });
+      }
+    }
 
     // Inject fixed-time anchorPoints for this day if not already included
     const dayAnchors = allAnchors.filter((a) => Number(a.dayNumber || 1) === dayNum);

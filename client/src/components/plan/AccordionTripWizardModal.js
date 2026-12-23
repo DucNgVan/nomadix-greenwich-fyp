@@ -63,6 +63,8 @@ export default function AccordionTripWizardModal({
   const [expandedCategories, setExpandedCategories] = useState(new Set());
   const [assignedHotel, setAssignedHotel] = useState(null);
   const [hotelSearchQuery, setHotelSearchQuery] = useState('');
+  const [hotelBreakfastIncluded, setHotelBreakfastIncluded] = useState(null);
+  const [breakfastGateVisible, setBreakfastGateVisible] = useState(false);
   const [travelMode, setTravelMode] = useState('solo'); // 'solo' | 'group'
   const [travelersCount, setTravelersCount] = useState(1);
   const [budgetPerPerson, setBudgetPerPerson] = useState('2000000');
@@ -466,8 +468,19 @@ export default function AccordionTripWizardModal({
     });
   };
 
-  const handleFinish = () => {
+  const handleFinish = (overrideBreakfast = null) => {
     if (onComplete) {
+      const resolvedBreakfast =
+        typeof overrideBreakfast === 'boolean'
+          ? overrideBreakfast
+          : stayType === 'skip'
+          ? false
+          : hotelBreakfastIncluded;
+      if (stayType !== 'skip' && resolvedBreakfast === null) {
+        setBreakfastGateVisible(true);
+        return;
+      }
+      const breakfastBool = Boolean(resolvedBreakfast);
       const numBudgetPerPerson = parseFloat(String(budgetPerPerson).replace(/[^0-9]/g, '')) || 2000000;
       const count = travelMode === 'solo' ? 1 : Math.max(1, travelersCount);
       const allCatalogSpots = (cityData?.categories || []).flatMap((cat) =>
@@ -513,8 +526,10 @@ export default function AccordionTripWizardModal({
             image: s.image || null,
           };
         });
-      const resolvedStayInfo = stayType === 'skip' ? null : (assignedHotel || cityData?.stay || null);
+      const baseStay = stayType === 'skip' ? null : (assignedHotel || cityData?.stay || { name: `${selectedCity?.name || 'Hotel'} Stay` });
+      const resolvedStayInfo = baseStay ? { ...baseStay, breakfastIncluded: breakfastBool } : null;
       const parsedAnchors = parseAnchorPointsText(anchorInput);
+      setBreakfastGateVisible(false);
       onComplete({
         customTitle: tripTitle.trim() || '',
         destination: selectedCity?.name || 'Da Nang',
@@ -531,6 +546,7 @@ export default function AccordionTripWizardModal({
         selectedSpots: Array.from(selectedSpots),
         selectedSpotDetails,
         stayType,
+        hotelBreakfastIncluded: breakfastBool,
         stayInfo: resolvedStayInfo,
         assignedHotel: stayType === 'skip' ? null : (assignedHotel || null),
         inviteRole,
@@ -1644,6 +1660,53 @@ export default function AccordionTripWizardModal({
               </TouchableOpacity>
             </View>
 
+            {stayType !== 'skip' && (
+              <View style={{ marginTop: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: themeColors.border || '#E2E8F0', backgroundColor: themeColors.surface || '#F8FAFC' }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.text || '#0F172A', marginBottom: 4 }}>
+                  Does your stay include daily breakfast?
+                </Text>
+                <Text style={{ fontSize: 11, color: themeColors.textMuted || '#64748B', marginBottom: 10 }}>
+                  Required so AI schedules 3 meals/day cleanly (either Hotel Breakfast at 07:30 or nearby morning eateries).
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    testID="stay-breakfast-yes"
+                    onPress={() => setHotelBreakfastIncluded(true)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: hotelBreakfastIncluded === true ? '#0B7A75' : (themeColors.border || '#E2E8F0'),
+                      backgroundColor: hotelBreakfastIncluded === true ? '#0B7A75' : (themeColors.card || '#FFFFFF'),
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: hotelBreakfastIncluded === true ? '#FFFFFF' : (themeColors.text || '#0F172A') }}>
+                      Yes, at Hotel
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    testID="stay-breakfast-no"
+                    onPress={() => setHotelBreakfastIncluded(false)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: hotelBreakfastIncluded === false ? '#0B7A75' : (themeColors.border || '#E2E8F0'),
+                      backgroundColor: hotelBreakfastIncluded === false ? '#0B7A75' : (themeColors.card || '#FFFFFF'),
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: hotelBreakfastIncluded === false ? '#FFFFFF' : (themeColors.text || '#0F172A') }}>
+                      No, Plan Local
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
             {/* Continue to Invites */}
             <TouchableOpacity
               testID="stay-continue-btn"
@@ -1766,7 +1829,7 @@ export default function AccordionTripWizardModal({
             <TouchableOpacity
               testID="invite-share-view-plan-btn"
               style={styles.continueStickyBtn}
-              onPress={handleFinish}
+              onPress={() => handleFinish()}
               activeOpacity={0.85}
             >
               <Text style={styles.continueStickyBtnText}>
@@ -1917,6 +1980,53 @@ export default function AccordionTripWizardModal({
           </View>
         </View>
       </Modal>
+
+      {/* Hotel Breakfast Confirmation Gate Modal */}
+      {breakfastGateVisible && (
+        <Modal
+          visible={breakfastGateVisible}
+          animationType="fade"
+          transparent={true}
+          onRequestClose={() => setBreakfastGateVisible(false)}
+        >
+          <View testID="stay-breakfast-gate-modal" style={styles.detailModalOverlay}>
+            <View style={[styles.detailModalContent, { padding: 20, maxHeight: 320 }]}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: themeColors.text || '#0F172A', marginBottom: 8 }}>
+                Does {assignedHotel?.name || 'your hotel/stay'} include breakfast?
+              </Text>
+              <Text style={{ fontSize: 13, color: themeColors.textMuted || '#64748B', marginBottom: 16 }}>
+                Please confirm before generating so Nomadix schedules all 3 daily meals (Breakfast, Lunch &amp; Dinner) accurately.
+              </Text>
+              <TouchableOpacity
+                testID="stay-gate-breakfast-yes"
+                onPress={() => {
+                  setHotelBreakfastIncluded(true);
+                  setBreakfastGateVisible(false);
+                  handleFinish(true);
+                }}
+                style={{ backgroundColor: '#0B7A75', paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 10 }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                  Yes — Breakfast included at hotel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="stay-gate-breakfast-no"
+                onPress={() => {
+                  setHotelBreakfastIncluded(false);
+                  setBreakfastGateVisible(false);
+                  handleFinish(false);
+                }}
+                style={{ backgroundColor: themeColors.surface || '#F1F5F9', paddingVertical: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: themeColors.border || '#CBD5E1' }}
+              >
+                <Text style={{ color: themeColors.text || '#0F172A', fontWeight: '800', fontSize: 13 }}>
+                  No — Find local breakfast places
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 

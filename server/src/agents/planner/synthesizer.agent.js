@@ -5,11 +5,11 @@ const { getWeekdayForTripDay } = require('./critic.agent');
 
 const PACE_GUIDELINES = {
   RELAXED:
-    'RELAXED (Leisure / Family): 2-3 main activities/day (max 4 stops/day total). 1 scenic morning stop + unhurried midday rest (12:30-14:30) + relaxing afternoon cafe/museum + pleasant evening stroll/dinner.',
+    'RELAXED (Leisure / Family): 4-5 stops/day total including daily meals (BREAKFAST -> 1 scenic MORNING stop -> LUNCH -> unhurried midday rest -> afternoon cafe/museum -> DINNER).',
   BALANCED:
-    'BALANCED (Recommended Discovery): 3-4 main activities/day (max 5 stops/day total). Ideal structure: MORNING sight -> LUNCH local restaurant -> AFTERNOON culture/cafe -> SUNSET viewpoint -> DINNER/EVENING highlight. Leave 20m buffers.',
+    'BALANCED (Recommended Discovery): 5-7 stops/day total: BREAKFAST (07:30, or eat at hotel if included) -> MORNING sight -> LUNCH local restaurant -> AFTERNOON culture/cafe -> SUNSET viewpoint -> DINNER local restaurant -> optional EVENING walk.',
   PACKED:
-    'PACKED (High-Density Explorer): 5-6 stops/day grouped along ONE geographical corridor/axis with quick 35-60m visits and minimal transit.',
+    'PACKED (High-Density Explorer): 6-8 stops/day grouped along ONE corridor including all 3 daily meals (BREAKFAST, LUNCH, DINNER).',
 };
 
 async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
@@ -17,6 +17,9 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
   const tripPace = String(input.tripPace || 'BALANCED').toUpperCase();
   const pace = getPaceConfig(tripPace);
   const baseHub = resolveBaseHub(input.stayInfo, input.city, [], state.cityCenter || input.cityCoords || null);
+  const hotelBreakfastIncluded = Boolean(
+    input.hotelBreakfastIncluded === true || input.stayInfo?.breakfastIncluded === true
+  );
   const dietary = state.parsedPreferences?.dietaryRestrictions || [];
   const mobility = state.parsedPreferences?.mobilityConstraints || [];
 
@@ -35,7 +38,9 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
     `   Keep stop count strictly within ${pace.minStops}-${pace.maxStops} per day across ALL ${input.daysCount} day(s) (max difference between any two days <= 2).`,
     `5. CLOSED-LOOP GEO-CLUSTERING: Every day begins and ends at BASE_HUB ("${baseHub.name}", lat=${baseHub.lat}, lng=${baseHub.lng}). Cluster one neighborhood/corridor per day and sweep smoothly in ONE geographic sweep with ZERO backtracking/zig-zagging.`,
     '6. OPENING HOURS & CLOSED DAYS: Schedule every place strictly INSIDE its openingHours range and NEVER on its closedDays weekday from DAY_CALENDAR.',
-    '7. MEAL & DIETARY DISCIPLINE: Place sit-down restaurants strictly in LUNCH or DINNER (never AFTERNOON, never two meals back-to-back).',
+    hotelBreakfastIncluded
+      ? `7. 3-MEAL STRUCTURE (HOTEL BREAKFAST INCLUDED at "${baseHub.name}"): Traveler eats breakfast at their hotel (RouteOptimizer auto-adds 07:30 Breakfast at hotel), so schedule ONLY external LUNCH + DINNER sit-down restaurants every day (never AFTERNOON, never two meals back-to-back).`
+      : '7. 3-MEAL STRUCTURE (LOCAL BREAKFAST + LUNCH + DINNER): Schedule 1 BREAKFAST dining/coffee spot + 1 LUNCH restaurant + 1 DINNER restaurant EVERY day, always separated by sightseeing/culture stops (never AFTERNOON sit-down meal, never two meals back-to-back).',
     dietary.length > 0
       ? `   CRITICAL DIETARY FILTER (${dietary.join(', ')}): NEVER pick non-compliant restaurants/seafood/meat spots.`
       : '',
@@ -47,7 +52,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
     '10. BUDGET DISCIPLINE: Keep total estimatedCost within budgetPlan.totalBudget.',
     '11. WRITE RICH ACTIONABLE OUTPUT: Give each day a vivid neighborhoodFocus & energyCurve, and give each stop a concrete insiderTip, recommendedOrderOrHighlight, and why-this-slot reason.',
     '12. CRITIC REPAIR PASS: If CRITIC_FEEDBACK_TO_FIX is non-empty, inspect PREVIOUS_DRAFT_SUMMARY and fix EVERY single listed issue cleanly.',
-    '13. Output ONLY JSON matching schema: { "tripTitle": string, "days": [{ "dayNumber": number, "theme": string, "neighborhoodFocus": string, "energyCurve": string, "weatherAdvisory": string, "stops": [{ "placeId": string, "timeSlot": "MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "duration": string, "durationMinutes": number, "bestTimeToVisit": string, "bestTimeReason": string, "openingHours": string, "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "isOptional": boolean, "estimatedCost": number, "reason": string }] }], "tips": string[] }.',
+    '13. Output ONLY JSON matching schema: { "tripTitle": string, "days": [{ "dayNumber": number, "theme": string, "neighborhoodFocus": string, "energyCurve": string, "weatherAdvisory": string, "stops": [{ "placeId": string, "timeSlot": "BREAKFAST"|"MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "duration": string, "durationMinutes": number, "bestTimeToVisit": string, "bestTimeReason": string, "openingHours": string, "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "isOptional": boolean, "estimatedCost": number, "reason": string }] }], "tips": string[] }.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -81,6 +86,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
       travelersCount: input.travelersCount || 1,
       vibes: input.vibes,
       stayInfo: input.stayInfo || null,
+      hotelBreakfastIncluded,
       startDate: input.startDate || null,
       preferencesNote: input.preferencesNote || '',
       parsedPreferences: state.parsedPreferences || null,
