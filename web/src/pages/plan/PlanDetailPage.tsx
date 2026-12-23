@@ -14,6 +14,9 @@ import {
   Sparkles,
   Umbrella,
   ShieldAlert,
+  Plus,
+  Zap,
+  Navigation,
 } from 'lucide-react';
 import { StopItem, useItineraryStore } from '../../stores/itinerary.store';
 import { useMemoryStore } from '../../stores/memory.store';
@@ -23,9 +26,11 @@ import MapboxRouteMap from '../../components/map/MapboxRouteMap';
 import SwapStopModal from '../../components/plan/SwapStopModal';
 import StopDetailModal from '../../components/plan/StopDetailModal';
 import TripPrivacyConsentModal from '../../components/plan/TripPrivacyConsentModal';
+import AddStopModal from '../../components/plan/AddStopModal';
 import ExpensesTab from '../../components/plan/ExpensesTab';
 import SquadChatTab from '../../components/plan/SquadChatTab';
 import ManageTab from '../../components/plan/ManageTab';
+import { getCoverImageForCity } from '../../data/curatedPlaces';
 
 type SubTab = 'itinerary' | 'expenses' | 'chat' | 'manage';
 
@@ -41,6 +46,7 @@ export default function PlanDetailPage() {
     lastUndoSnapshot,
     selectTrip,
     toggleStopCompleted,
+    editDayStop,
     undoLastStopEdit,
   } = useItineraryStore();
   const { memoriesByTrip, fetchTripMemories } = useMemoryStore();
@@ -63,6 +69,7 @@ export default function PlanDetailPage() {
     null
   );
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [addStopOpen, setAddStopOpen] = useState(false);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab') as SubTab | null;
@@ -211,6 +218,45 @@ export default function PlanDetailPage() {
           )}
         </div>
       </div>
+
+      {/* Hero Cover Progress Banner */}
+      {(() => {
+        const allItems = trip.days.flatMap((d) => d.items || []);
+        const doneCount = allItems.filter((i) => i.completed).length;
+        const pct = allItems.length > 0 ? Math.round((doneCount / allItems.length) * 100) : 0;
+        const totalKm = trip.days.reduce((sum, d) => sum + Number(d.distanceKm || 0), 0);
+        return (
+          <div
+            data-testid="web-plan-hero-card"
+            className="relative rounded-2xl overflow-hidden border border-[#E3E6E0] dark:border-[#2A2D35] h-28 sm:h-32"
+          >
+            <img
+              src={getCoverImageForCity(trip.destinationCity)}
+              alt={trip.destinationCity}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0E1B2C]/90 via-[#0E1B2C]/65 to-transparent p-4 flex flex-col justify-between text-white">
+              <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs">
+                  {trip.destinationCity} · {allItems.length} stops · {totalKm.toFixed(1)} km total
+                </span>
+                <span className="font-mono text-[#34D399]">{pct}% Completed</span>
+              </div>
+              <div className="space-y-1 max-w-md">
+                <div className="text-[11px] font-semibold text-white/85">
+                  {doneCount} of {allItems.length} scheduled stops checked off
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
+                  <div
+                    className="h-full bg-[#34D399] transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 4 Inner Workspace Tabs */}
       <div className="inline-flex rounded-2xl bg-white dark:bg-[#1C1D21] p-1 border border-[#E3E6E0] dark:border-[#2A2D35] overflow-x-auto max-w-full">
@@ -413,6 +459,51 @@ export default function PlanDetailPage() {
                   </div>
                 )}
 
+                {/* Day Route Distance Banner + Optimize Day + Add Stop */}
+                <div
+                  data-testid="web-plan-distance-banner"
+                  className="nx-card px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <div className="font-extrabold text-[#0E1B2C] dark:text-white flex items-center gap-1.5">
+                      <span>{(activeDay?.items || []).length} scheduled stops</span>
+                      <span className="text-[#0B7A75] font-mono">
+                        · {Number(activeDay?.distanceKm || 0).toFixed(1)} km
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#0B7A75] text-[10px] font-extrabold">
+                        Optimal Route
+                      </span>
+                    </div>
+                    {activeDay?.startPoint?.name && (
+                      <div className="text-[11px] font-semibold text-slate-500">
+                        Depart · {activeDay.startPoint.name}
+                      </div>
+                    )}
+                  </div>
+                  {!isViewerReadOnly && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="web-optimize-day-btn"
+                        onClick={() =>
+                          editDayStop(trip.id, activeDay?.dayNumber || 1, { action: 'OPTIMIZE_DAY' })
+                        }
+                        className="h-8 px-2.5 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-[11px] font-extrabold inline-flex items-center gap-1 hover:border-[#0B7A75]"
+                      >
+                        <Zap className="w-3 h-3 text-[#0B7A75]" /> Optimize Day
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="web-add-stop-btn"
+                        onClick={() => setAddStopOpen(true)}
+                        className="h-8 px-2.5 rounded-lg bg-[#0B7A75] hover:bg-[#096460] text-white text-[11px] font-extrabold inline-flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" /> Add Stop
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 {/* Stops List */}
                 <div className="space-y-3">
                   {(activeDay?.items || []).map((stop, idx) => {
@@ -488,34 +579,50 @@ export default function PlanDetailPage() {
                             </div>
                           </button>
 
-                          {!isViewerReadOnly && (
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                data-testid={`web-swap-stop-btn-${stop.id}`}
-                                onClick={() =>
-                                  setSwapTarget({ stop, dayNumber: activeDay?.dayNumber || 1 })
-                                }
-                                className="px-2.5 py-1.5 rounded-lg bg-[#F5F6F2] dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px] font-extrabold inline-flex items-center gap-1 hover:border-[#0B7A75]"
-                              >
-                                <ArrowLeftRight className="w-3 h-3 text-[#0B7A75]" /> Swap
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Toggle stop completed"
-                                onClick={() =>
-                                  toggleStopCompleted(trip.id, activeDay?.dayNumber || 1, stop.id)
-                                }
-                                className="p-1.5 text-slate-400 hover:text-emerald-600"
-                              >
-                                {stop.completed ? (
-                                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                                ) : (
-                                  <Circle className="w-5 h-5" />
-                                )}
-                              </button>
-                            </div>
-                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            <a
+                              data-testid={`web-stop-directions-btn-${stop.id}`}
+                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                Number.isFinite(Number(stop.lat ?? stop.coordinates?.lat)) &&
+                                  Number.isFinite(Number(stop.lng ?? stop.coordinates?.lng))
+                                  ? `${stop.lat ?? stop.coordinates?.lat},${stop.lng ?? stop.coordinates?.lng}`
+                                  : `${stop.name} ${trip.destinationCity}`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2 py-1.5 rounded-lg bg-[#F5F6F2] dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px] font-extrabold inline-flex items-center gap-1 text-[#0B7A75] hover:border-[#0B7A75]"
+                            >
+                              <Navigation className="w-3 h-3" />
+                            </a>
+                            {!isViewerReadOnly && (
+                              <>
+                                <button
+                                  type="button"
+                                  data-testid={`web-swap-stop-btn-${stop.id}`}
+                                  onClick={() =>
+                                    setSwapTarget({ stop, dayNumber: activeDay?.dayNumber || 1 })
+                                  }
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#F5F6F2] dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px] font-extrabold inline-flex items-center gap-1 hover:border-[#0B7A75]"
+                                >
+                                  <ArrowLeftRight className="w-3 h-3 text-[#0B7A75]" /> Swap
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Toggle stop completed"
+                                  onClick={() =>
+                                    toggleStopCompleted(trip.id, activeDay?.dayNumber || 1, stop.id)
+                                  }
+                                  className="p-1.5 text-slate-400 hover:text-emerald-600"
+                                >
+                                  {stop.completed ? (
+                                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                                  ) : (
+                                    <Circle className="w-5 h-5" />
+                                  )}
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
 
                         {/* Inline Check-In Photo Strip */}
@@ -614,6 +721,19 @@ export default function PlanDetailPage() {
         trip={trip}
         memories={tripMemories}
         onClose={() => setPrivacyOpen(false)}
+      />
+
+      <AddStopModal
+        visible={addStopOpen}
+        tripId={trip.id}
+        dayNumber={activeDay?.dayNumber || 1}
+        city={trip.destinationCity}
+        defaultCoords={
+          activeDay?.items?.[0] && Number.isFinite(Number(activeDay.items[0].lat))
+            ? { lat: Number(activeDay.items[0].lat), lng: Number(activeDay.items[0].lng) }
+            : null
+        }
+        onClose={() => setAddStopOpen(false)}
       />
     </div>
   );

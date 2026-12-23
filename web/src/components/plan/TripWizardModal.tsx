@@ -11,6 +11,11 @@ import {
   Globe,
   Wallet,
   Users,
+  Hotel,
+  Home,
+  Compass,
+  Ticket,
+  Images,
 } from 'lucide-react';
 import {
   AnchorPointInput,
@@ -21,6 +26,12 @@ import {
 } from '../../stores/places.store';
 import { TripItinerary } from '../../stores/itinerary.store';
 import { useAuthStore } from '../../stores/auth.store';
+import {
+  TRENDING_DESTINATIONS,
+  getCityHotelsCatalog,
+  getWebCitySpotsCatalog,
+  WebCuratedSpot,
+} from '../../data/curatedPlaces';
 
 interface Props {
   visible: boolean;
@@ -101,7 +112,7 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [tripName, setTripName] = useState('');
   const [daysCount, setDaysCount] = useState(3);
   const [startDate, setStartDate] = useState(getDefaultStartDate);
-  const [stayMode, setStayMode] = useState<'skip' | 'hotel'>('skip');
+  const [stayMode, setStayMode] = useState<'skip' | 'hotel' | 'airbnb' | 'friends'>('skip');
   const [hotelName, setHotelName] = useState('');
   const [pace, setPace] = useState<'RELAXED' | 'BALANCED' | 'PACKED'>('BALANCED');
   const [travelMode, setTravelMode] = useState<'solo' | 'group'>('group');
@@ -111,6 +122,10 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
   const [anchorText, setAnchorText] = useState('');
   const [preferencesNote, setPreferencesNote] = useState('');
   const [selectedSpots, setSelectedSpots] = useState<DiscoveredSpot[]>([]);
+  const [spotCategoryFilter, setSpotCategoryFilter] = useState<string>('All');
+  const [gallerySpot, setGallerySpot] = useState<WebCuratedSpot | null>(null);
+  const [companionEmail, setCompanionEmail] = useState('');
+  const [companionRole, setCompanionRole] = useState<'EDITOR' | 'VIEWER'>('EDITOR');
   const [wizardError, setWizardError] = useState<string | null>(null);
 
   // Reset wizard cleanly whenever reopened & refresh user favorites/country index
@@ -135,6 +150,10 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     setAnchorText('');
     setPreferencesNote('');
     setSelectedSpots([]);
+    setSpotCategoryFilter('All');
+    setGallerySpot(null);
+    setCompanionEmail('');
+    setCompanionRole('EDITOR');
     setWizardError(null);
 
     if (typeof fetchFavoritePlaces === 'function') {
@@ -174,8 +193,6 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     return () => window.clearTimeout(timer);
   }, [city, selectedCountryFilter, visible, step, searchGlobalCities]);
 
-  if (!visible) return null;
-
   const displayedCities = citySuggestions.length > 0 ? citySuggestions : cities;
 
   const handleSelectGlobalCity = (item: GlobalCity) => {
@@ -209,6 +226,57 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     (c) => c.name.toLowerCase() === city.trim().toLowerCase()
   );
   const effectiveCityCountry = matchedCityEntry?.country || cityCountry || 'Worldwide';
+  const resolvedStepCoords =
+    cityCoords ||
+    (matchedCityEntry &&
+    Number.isFinite(Number(matchedCityEntry.lat)) &&
+    Number.isFinite(Number(matchedCityEntry.lng))
+      ? { lat: Number(matchedCityEntry.lat), lng: Number(matchedCityEntry.lng) }
+      : null);
+
+  const curatedSpotsForCity = React.useMemo(
+    () => getWebCitySpotsCatalog(city, effectiveCityCountry, resolvedStepCoords),
+    [city, effectiveCityCountry, resolvedStepCoords]
+  );
+
+  const mergedDisplaySpots: Array<DiscoveredSpot & { image?: string; gallery?: string[] }> = React.useMemo(() => {
+    const merged: Array<DiscoveredSpot & { image?: string; gallery?: string[] }> = [];
+    const seen = new Set<string>();
+    const defaultImg = curatedSpotsForCity[0]?.image || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=600&q=80';
+    for (const sp of spots || []) {
+      const key = String(sp?.name || '').toLowerCase().trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push({
+        ...sp,
+        image: sp.image || defaultImg,
+      });
+    }
+    for (const csp of curatedSpotsForCity) {
+      const key = csp.name.toLowerCase().trim();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(csp);
+    }
+    return merged;
+  }, [spots, curatedSpotsForCity]);
+
+  const filteredStep4Spots = React.useMemo(() => {
+    if (spotCategoryFilter === 'All') return mergedDisplaySpots;
+    return mergedDisplaySpots.filter((sp) =>
+      String(sp.category || '').toLowerCase().includes(spotCategoryFilter.toLowerCase())
+    );
+  }, [mergedDisplaySpots, spotCategoryFilter]);
+
+  const hotelSuggestions = React.useMemo(() => {
+    const allHotels = getCityHotelsCatalog(city);
+    const q = hotelName.trim().toLowerCase();
+    if (!q) return allHotels;
+    const filtered = allHotels.filter(
+      (h) => h.name.toLowerCase().includes(q) || h.area.toLowerCase().includes(q)
+    );
+    return filtered.length > 0 ? filtered : allHotels;
+  }, [city, hotelName]);
 
   const handleGenerate = () => {
     if (isGuest) {
@@ -249,7 +317,11 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
     const sanitizedSelected = selectedSpots.map(sanitizeSpot);
     const parsedAnchors = parseAnchorPointsText(anchorText);
     const stayInfo =
-      stayMode === 'hotel' && hotelName.trim() ? { name: hotelName.trim() } : null;
+      (stayMode === 'hotel' || stayMode === 'airbnb') && hotelName.trim()
+        ? { name: hotelName.trim(), type: stayMode }
+        : stayMode === 'friends'
+        ? { name: `${cleanCity} Friends Stay`, type: 'friends' }
+        : null;
 
     setWizardError(null);
     onClose();
@@ -270,13 +342,15 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
       anchorPoints: parsedAnchors,
       cityCoords: effectiveCityCoords,
       ...(preferencesNote.trim() ? { preferencesNote: preferencesNote.trim() } : {}),
-      fallbackCatalogSpots: spots.map(sanitizeSpot),
+      fallbackCatalogSpots: (spots || []).map(sanitizeSpot),
     }).then((created) => {
       if (created) {
         onCreated?.(created);
       }
     });
   };
+
+  if (!visible) return null;
 
   return (
     <div
@@ -473,57 +547,145 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold mb-1">Custom Trip Title (Optional)</label>
-              <input
-                type="text"
-                value={tripName}
-                onChange={(e) => setTripName(e.target.value)}
-                placeholder="e.g. Summer Coast Squad 2027"
-                className="w-full h-10 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
-              />
-            </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Custom Trip Title (Optional)</label>
+                <input
+                  type="text"
+                  value={tripName}
+                  onChange={(e) => setTripName(e.target.value)}
+                  placeholder="e.g. Summer Coast Squad 2027"
+                  className="w-full h-10 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
+                />
+              </div>
+
+              <div className="pt-1">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B7A75]">
+                    Trending Picks Worldwide
+                  </span>
+                  <span className="text-[10px] text-slate-400">1-Tap Select</span>
+                </div>
+                <div
+                  data-testid="web-wizard-trending-list"
+                  className="flex gap-2 overflow-x-auto pb-1"
+                >
+                  {TRENDING_DESTINATIONS.map((td) => {
+                    const active = city.toLowerCase() === td.name.toLowerCase();
+                    return (
+                      <button
+                        key={td.id}
+                        type="button"
+                        data-testid={`web-wizard-trending-${td.name}`}
+                        onClick={() =>
+                          handleSelectGlobalCity({
+                            id: td.id,
+                            name: td.name,
+                            country: td.country,
+                            countryCode: td.countryCode,
+                            flag: td.flag,
+                            lat: td.lat,
+                            lng: td.lng,
+                          })
+                        }
+                        className={`shrink-0 w-36 rounded-xl border overflow-hidden text-left transition ${
+                          active
+                            ? 'border-[#0B7A75] ring-2 ring-[#0B7A75]/30'
+                            : 'border-[#E3E6E0] dark:border-[#2A2D35] hover:border-[#0B7A75]/60'
+                        }`}
+                      >
+                        <div className="h-14 w-full relative overflow-hidden bg-slate-200 dark:bg-slate-800">
+                          <img
+                            src={td.coverImage}
+                            alt={td.name}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute top-1 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-bold">
+                            {td.flag} {td.countryCode}
+                          </span>
+                        </div>
+                        <div className="p-2 bg-white dark:bg-[#16181D]">
+                          <div className="text-[11px] font-extrabold truncate">{td.displayLabel}</div>
+                          <div className="text-[10px] text-slate-500 truncate">{td.tagline}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
           </div>
         )}
 
         {step === 2 && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setStayMode('skip')}
-                className={`p-4 rounded-xl border text-left ${
-                  stayMode === 'skip'
-                    ? 'border-[#0B7A75] bg-emerald-50/40 dark:bg-emerald-950/20'
-                    : 'border-[#E3E6E0] dark:border-[#2A2D35]'
-                }`}
-              >
-                <div className="text-xs font-extrabold">Start from City Center</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Skip hotel base hub for now</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStayMode('hotel')}
-                className={`p-4 rounded-xl border text-left ${
-                  stayMode === 'hotel'
-                    ? 'border-[#0B7A75] bg-emerald-50/40 dark:bg-emerald-950/20'
-                    : 'border-[#E3E6E0] dark:border-[#2A2D35]'
-                }`}
-              >
-                <div className="text-xs font-extrabold flex items-center gap-1">
-                  <Building2 className="w-3.5 h-3.5 text-[#0B7A75]" /> Pin Base Hotel
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Closed-loop from your hotel</div>
-              </button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { id: 'hotel' as const, label: 'Hotel', sub: 'Search hotels', Icon: Hotel },
+                { id: 'airbnb' as const, label: 'Airbnb / Loft', sub: 'Apartments', Icon: Home },
+                { id: 'friends' as const, label: 'Friends', sub: 'Private host', Icon: Users },
+                { id: 'skip' as const, label: 'City Center', sub: 'Skip stay for now', Icon: Compass },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`web-stay-option-${opt.id}`}
+                  onClick={() => setStayMode(opt.id)}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    stayMode === opt.id
+                      ? 'border-[#0B7A75] bg-emerald-50/40 dark:bg-emerald-950/20'
+                      : 'border-[#E3E6E0] dark:border-[#2A2D35]'
+                  }`}
+                >
+                  <div className="text-xs font-extrabold flex items-center gap-1.5">
+                    <opt.Icon className="w-3.5 h-3.5 text-[#0B7A75] shrink-0" />
+                    <span>{opt.label}</span>
+                  </div>
+                  <div className="text-[10.5px] text-slate-500 mt-0.5">{opt.sub}</div>
+                </button>
+              ))}
             </div>
-            {stayMode === 'hotel' && (
-              <input
-                type="text"
-                value={hotelName}
-                onChange={(e) => setHotelName(e.target.value)}
-                placeholder={`Hotel name in ${city} (e.g. Grand Central Hotel)`}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-sm"
-              />
+            {(stayMode === 'hotel' || stayMode === 'airbnb') && (
+              <div className="space-y-2.5">
+                <input
+                  type="text"
+                  data-testid="web-stay-name-input"
+                  value={hotelName}
+                  onChange={(e) => setHotelName(e.target.value)}
+                  placeholder={
+                    stayMode === 'airbnb'
+                      ? `Search apartment or area in ${city}...`
+                      : `Hotel name in ${city} (e.g. Settha Palace Hotel)`
+                  }
+                  className="w-full h-11 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-sm font-semibold"
+                />
+                <div
+                  data-testid="web-wizard-hotel-suggestions"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+                >
+                  {hotelSuggestions.map((ht) => {
+                    const selected = hotelName.toLowerCase() === ht.name.toLowerCase();
+                    return (
+                      <button
+                        key={ht.id}
+                        type="button"
+                        onClick={() => setHotelName(ht.name)}
+                        className={`p-2.5 rounded-xl border text-left transition ${
+                          selected
+                            ? 'border-[#0B7A75] bg-emerald-50/40 dark:bg-emerald-950/20'
+                            : 'border-[#E3E6E0] dark:border-[#2A2D35] hover:border-[#0B7A75]/50'
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold truncate">{ht.name}</div>
+                        <div className="flex items-center justify-between text-[10px] text-slate-500 mt-0.5">
+                          <span>{ht.area} · {ht.tier}</span>
+                          <span className="font-mono font-bold text-[#0B7A75]">
+                            ★ {ht.rating}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -700,70 +862,212 @@ export default function TripWizardModal({ visible, onClose, onCreated }: Props) 
                 </div>
               </div>
             )}
-            <p className="text-xs text-slate-500">
-              Select optional must-include spots in <strong>{city}</strong> (our 5-Agent Scout will discover real GPS landmarks automatically).
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                Tap highlights in <strong>{city}</strong> to pin them as must-include stops ({selectedSpots.length} picked).
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {['All', 'Sights', 'Food', 'Culture', 'Nature', 'Cafes'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSpotCategoryFilter(cat)}
+                    className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold border transition ${
+                      spotCategoryFilter === cat
+                        ? 'bg-[#0E1B2C] text-white border-[#0E1B2C] dark:bg-white dark:text-[#0E1B2C]'
+                        : 'bg-[#F5F6F2] dark:bg-[#121316] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-500'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
             {isLoadingSpots ? (
               <div className="py-6 text-center text-xs text-slate-500">
                 Discovering real places in {city}...
               </div>
-            ) : spots.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-500">
-                No pre-loaded list yet — our Open-World AI Scout will discover top landmarks in <strong>{city}</strong> on launch.
-              </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto">
-                {spots.map((spot) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                {filteredStep4Spots.map((spot) => {
                   const picked = selectedSpots.some((s) => s.id === spot.id);
                   return (
-                    <button
+                    <div
                       key={spot.id}
-                      type="button"
-                      onClick={() => toggleSpot(spot)}
-                      className={`p-3 rounded-xl border text-left flex items-center justify-between ${
+                      className={`rounded-xl border overflow-hidden transition flex flex-col ${
                         picked
-                          ? 'border-[#0B7A75] bg-emerald-50/40 dark:bg-emerald-950/20'
-                          : 'border-[#E3E6E0] dark:border-[#2A2D35]'
+                          ? 'border-[#0B7A75] ring-2 ring-[#0B7A75]/25 bg-emerald-50/30 dark:bg-emerald-950/20'
+                          : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#16181D]'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="text-xs font-extrabold truncate">{spot.name}</div>
-                        <div className="text-[10px] text-slate-500">
-                          {spot.category || 'Attraction'}
-                          {spot.rating ? ` · ★ ${spot.rating}` : ''}
+                      <button
+                        type="button"
+                        onClick={() => toggleSpot(spot)}
+                        className="text-left flex-1 flex flex-col"
+                      >
+                        <div className="relative h-24 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <img
+                            data-testid="web-wizard-spot-image"
+                            src={spot.image || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=600&q=80'}
+                            alt={spot.name}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold">
+                            {spot.category || 'Attraction'}
+                          </span>
+                          {spot.rating && (
+                            <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-black/65 text-amber-300 text-[10px] font-mono font-bold">
+                              ★ {spot.rating}
+                            </span>
+                          )}
                         </div>
-                      </div>
-                      {picked && <Check className="w-4 h-4 text-[#0B7A75] shrink-0" />}
-                    </button>
+                        <div className="p-2.5 flex items-center justify-between gap-2 w-full">
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold truncate">{spot.name}</div>
+                            <div className="text-[10px] text-slate-500 truncate">
+                              {spot.address || city}
+                            </div>
+                          </div>
+                          {picked && <Check className="w-4 h-4 text-[#0B7A75] shrink-0" />}
+                        </div>
+                      </button>
+                      {'gallery' in spot && Array.isArray(spot.gallery) && spot.gallery.length > 0 && (
+                        <div className="px-2.5 pb-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setGallerySpot(spot as WebCuratedSpot)}
+                            className="text-[10px] font-bold text-[#0B7A75] inline-flex items-center gap-1 hover:underline"
+                          >
+                            <Images className="w-3 h-3" /> Gallery ({spot.gallery.length})
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
+              </div>
+            )}
+            {gallerySpot && (
+              <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs font-extrabold">
+                  <span>{gallerySpot.name} · Photo Preview</span>
+                  <button
+                    type="button"
+                    onClick={() => setGallerySpot(null)}
+                    className="text-[11px] text-slate-500 hover:text-[#0E1B2C]"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {gallerySpot.gallery.map((gUrl, idx) => (
+                    <img
+                      key={idx}
+                      src={gUrl}
+                      alt=""
+                      className="h-14 w-full rounded-lg object-cover"
+                    />
+                  ))}
+                </div>
               </div>
             )}
           </div>
         )}
 
         {step === 5 && (
-          <div className="rounded-2xl bg-[#F5F6F2] dark:bg-[#121316] p-4 space-y-2 text-xs">
-            <div className="font-extrabold text-sm">
-              {tripName || `${city} ${daysCount}-Day AI Trip`}
+          <div className="space-y-3">
+            <div
+              data-testid="web-wizard-boarding-preview"
+              className="rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] overflow-hidden"
+            >
+              <div className="bg-[#0E1B2C] text-white px-4 py-3 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-extrabold">
+                  <Ticket className="w-4 h-4 text-[#34D399]" />
+                  <span>NOMADIX BOARDING PASS · AI EDITION</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-white/15 font-mono text-[10px] font-bold">
+                  {daysCount}D · {pace}
+                </span>
+              </div>
+              <div className="p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Trip Title</div>
+                    <div className="font-extrabold text-sm">
+                      {tripName || `${city} ${daysCount}-Day AI Trip`}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Destination</div>
+                    <div className="font-extrabold text-sm text-[#0B7A75]">
+                      {city} · {effectiveCityCountry}
+                    </div>
+                  </div>
+                </div>
+                <div className="border-t border-dashed border-[#E3E6E0] dark:border-[#2A2D35] pt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <div>
+                    <span className="block text-slate-400 text-[10px]">Depart</span>
+                    <strong>{startDate}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-slate-400 text-[10px]">Travelers</span>
+                    <strong>{travelMode === 'solo' ? 1 : travelers} ({travelMode})</strong>
+                  </div>
+                  <div>
+                    <span className="block text-slate-400 text-[10px]">Base Hub</span>
+                    <strong>
+                      {(stayMode === 'hotel' || stayMode === 'airbnb') && hotelName
+                        ? hotelName
+                        : `${city} City Center`}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-slate-400 text-[10px]">Must-Include</span>
+                    <strong>{selectedSpots.length} spots · {vibes.slice(0, 2).join(', ') || 'All'}</strong>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div>
-              Destination: <strong>{city}</strong> ({effectiveCityCountry}) · {daysCount} days starting{' '}
-              {startDate}
-            </div>
-            <div>
-              Pace: <strong>{pace}</strong> · Travelers:{' '}
-              <strong>
-                {travelMode === 'solo' ? 1 : travelers} ({travelMode})
-              </strong>{' '}
-              · Vibes: <strong>{vibes.join(', ') || 'Sights, Food'}</strong>
-            </div>
-            <div>
-              Base Hub:{' '}
-              <strong>{stayMode === 'hotel' && hotelName ? hotelName : `${city} City Center`}</strong>
-            </div>
-            <div>
-              Must-Include Spots: <strong>{selectedSpots.length}</strong>
+
+            <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#0B7A75]" /> Squad Co-Planner Role
+                </span>
+                <div className="inline-flex rounded-lg bg-[#F5F6F2] dark:bg-[#121316] p-0.5 border border-[#E3E6E0] dark:border-[#2A2D35]">
+                  <button
+                    type="button"
+                    data-testid="web-wizard-role-editor"
+                    onClick={() => setCompanionRole('EDITOR')}
+                    className={`px-2.5 py-1 rounded-md text-[10.5px] font-extrabold transition ${
+                      companionRole === 'EDITOR'
+                        ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C]'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    Editor
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="web-wizard-role-viewer"
+                    onClick={() => setCompanionRole('VIEWER')}
+                    className={`px-2.5 py-1 rounded-md text-[10.5px] font-extrabold transition ${
+                      companionRole === 'VIEWER'
+                        ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C]'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    Viewer
+                  </button>
+                </div>
+              </div>
+              <input
+                type="email"
+                value={companionEmail}
+                onChange={(e) => setCompanionEmail(e.target.value)}
+                placeholder={`Optional co-traveler email (added as ${companionRole})`}
+                className="w-full h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
+              />
             </div>
           </div>
         )}

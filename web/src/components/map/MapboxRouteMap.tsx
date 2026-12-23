@@ -22,6 +22,13 @@ const CITY_FALLBACK_CENTERS: Record<string, [number, number]> = {
   singapore: [103.8198, 1.3521],
   paris: [2.3522, 48.8566],
   zurich: [8.5417, 47.3769],
+  vientiane: [102.6331, 17.9757],
+  'vieng chan': [102.6331, 17.9757],
+  viengkham: [102.536, 18.436],
+  'luang prabang': [102.1347, 19.8856],
+  reykjavik: [-21.9426, 64.1466],
+  london: [-0.1276, 51.5072],
+  bali: [115.1889, -8.4095],
 };
 
 function resolveCityFallbackCenter(city: string): [number, number] {
@@ -236,6 +243,35 @@ export default function MapboxRouteMap({
       .filter((x): x is { stop: StopItem; index: number; lng: number; lat: number } => Boolean(x));
   }, [activeDay]);
 
+  const effectiveCenter: [number, number] = useMemo(() => {
+    if (geoStops.length > 0) {
+      return [geoStops[0].lng, geoStops[0].lat];
+    }
+    if (
+      activeDay?.startPoint &&
+      Number.isFinite(Number(activeDay.startPoint.lat)) &&
+      Number.isFinite(Number(activeDay.startPoint.lng)) &&
+      !(Number(activeDay.startPoint.lat) === 0 && Number(activeDay.startPoint.lng) === 0)
+    ) {
+      return [Number(activeDay.startPoint.lng), Number(activeDay.startPoint.lat)];
+    }
+    for (const day of days) {
+      if (
+        day?.startPoint &&
+        Number.isFinite(Number(day.startPoint.lat)) &&
+        Number.isFinite(Number(day.startPoint.lng)) &&
+        !(Number(day.startPoint.lat) === 0 && Number(day.startPoint.lng) === 0)
+      ) {
+        return [Number(day.startPoint.lng), Number(day.startPoint.lat)];
+      }
+      for (const item of day?.items || []) {
+        const coords = extractStopCoords(item);
+        if (coords) return [coords.lng, coords.lat];
+      }
+    }
+    return resolveCityFallbackCenter(destinationCity);
+  }, [geoStops, activeDay, days, destinationCity]);
+
   const palette = theme === 'dark' ? DARK_DAY_PALETTE : LIGHT_DAY_PALETTE;
   const dayColor = palette[(Math.max(1, selectedDayNumber) - 1) % palette.length];
   const mapboxToken = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined) || '';
@@ -257,14 +293,7 @@ export default function MapboxRouteMap({
         if (!mapboxgl.supported?.()) return;
 
         mapboxgl.accessToken = mapboxToken;
-        const initialCenter: [number, number] =
-          geoStops.length > 0
-            ? [geoStops[0].lng, geoStops[0].lat]
-            : activeDay?.startPoint &&
-              Number.isFinite(Number(activeDay.startPoint.lat)) &&
-              Number.isFinite(Number(activeDay.startPoint.lng))
-            ? [Number(activeDay.startPoint.lng), Number(activeDay.startPoint.lat)]
-            : resolveCityFallbackCenter(destinationCity);
+        const initialCenter: [number, number] = effectiveCenter;
 
         const map = new mapboxgl.Map({
           container: containerRef.current,
@@ -584,6 +613,8 @@ export default function MapboxRouteMap({
   return (
     <div
       data-testid="web-mapbox-route-map"
+      data-center-lat={String(effectiveCenter[1])}
+      data-center-lng={String(effectiveCenter[0])}
       className="nx-card overflow-hidden relative flex flex-col"
     >
       {/* Top Overlay Header */}

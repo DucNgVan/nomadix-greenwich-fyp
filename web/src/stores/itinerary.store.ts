@@ -245,6 +245,23 @@ interface ItineraryState {
       sourceStopId?: string;
     }
   ) => Promise<TripItinerary | null>;
+  addDayStop: (
+    tripId: string,
+    dayNumber: number,
+    payload: {
+      title: string;
+      activityType?: 'FLIGHT' | 'HOTEL' | 'ATTRACTION' | 'RESTAURANT' | 'CUSTOM';
+      startTime?: string;
+      endTime?: string;
+      timeSlot?: string;
+      notes?: string;
+      location: {
+        name: string;
+        address: string;
+        coordinates: { lat: number; lng: number };
+      };
+    }
+  ) => Promise<TripItinerary | null>;
   undoLastStopEdit: () => Promise<TripItinerary | null>;
   updatePrivacy: (
     tripId: string,
@@ -741,6 +758,46 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
     } catch {
       set({ lastUndoSnapshot: prev });
       return prev;
+    }
+  },
+
+  addDayStop: async (tripId, dayNumber, payload) => {
+    const prev = get().selectedTrip ? structuredClone(get().selectedTrip) : null;
+    try {
+      const res = (await apiClient.post(
+        `/itineraries/${encodeURIComponent(tripId)}/days/${dayNumber}/items`,
+        payload
+      )) as Record<string, unknown>;
+      const updated = normalizeTrip((res?.itinerary as Record<string, unknown>) || res);
+      set((s) => ({
+        lastUndoSnapshot: prev,
+        selectedTrip: updated,
+        trips: s.trips.map((t) => (t.id === tripId ? updated : t)),
+      }));
+      return updated;
+    } catch {
+      if (!prev) return null;
+      const newStop: StopItem = {
+        id: `local-${Date.now()}`,
+        name: payload.title,
+        category: payload.activityType || 'ATTRACTION',
+        startTime: payload.startTime || '14:00',
+        address: payload.location?.address || '',
+        lat: payload.location?.coordinates?.lat,
+        lng: payload.location?.coordinates?.lng,
+        coordinates: payload.location?.coordinates,
+        completed: false,
+      };
+      const nextDays = (prev.days || []).map((d) =>
+        d.dayNumber === dayNumber ? { ...d, items: [...(d.items || []), newStop] } : d
+      );
+      const patched = { ...prev, days: nextDays };
+      set((s) => ({
+        lastUndoSnapshot: prev,
+        selectedTrip: patched,
+        trips: s.trips.map((t) => (t.id === tripId ? patched : t)),
+      }));
+      return patched;
     }
   },
 

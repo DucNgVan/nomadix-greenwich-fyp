@@ -275,7 +275,63 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
     } catch (_) {}
   }
 
-  return collected.slice(0, 36);
+  // Filter transit/military airfield noise unless explicitly pinned by user (mustInclude)
+  const mustIncludeSet = new Set(state.parsedPreferences?.mustInclude || []);
+  const noiseVenueRegex = /\b(airport|airfield|airbase|helipad|military base|landing strip)\b/i;
+  let cleaned = collected.filter(
+    (item) =>
+      Boolean(item.mustInclude) ||
+      mustIncludeSet.has(String(item.name || '').toLowerCase()) ||
+      !noiseVenueRegex.test(String(item.name || ''))
+  );
+
+  // Last-resort safeguard if an external placesService returns very sparse candidates (< hardFloor)
+  const hardFloor = Math.max(6, daysCount * 3);
+  if (cleaned.length < hardFloor && cityCenter) {
+    const cLat = Number(cityCenter.lat || 0);
+    const cLng = Number(cityCenter.lng || 0);
+    const localSeen = new Set(cleaned.map((c) => String(c.name || '').toLowerCase().trim()));
+    const emergencySeeds = [
+      { title: `${city} Old Quarter Walk`, category: 'landmark', desc: 'Historic town core and heritage avenues.' },
+      { title: `${city} Morning Market`, category: 'food', desc: 'Authentic regional market and coffee stalls.' },
+      { title: `${city} Riverside Promenade`, category: 'nature', desc: 'Scenic waterside footpath and golden-hour viewpoint.' },
+      { title: `${city} Regional Heritage Museum`, category: 'culture', desc: 'Local history, art, and cultural gallery.' },
+      { title: `${city} Craft Coffee & Bakery`, category: 'cafe', desc: 'Artisanal morning or afternoon cafe stop.' },
+      { title: `${city} Evening Food Pavilion`, category: 'food', desc: 'Popular local dining stalls and regional dishes.' },
+      { title: `${city} Sacred Sanctuary`, category: 'culture', desc: 'Historic temple or civic sanctuary.' },
+      { title: `${city} Central Park & Gardens`, category: 'nature', desc: 'Shaded green space for a relaxed stroll.' },
+      { title: `${city} Panoramic Viewpoint`, category: 'attraction', desc: 'Elevated overlook across the town.' },
+    ];
+    for (let idx = 0; idx < emergencySeeds.length && cleaned.length < hardFloor; idx++) {
+      const seed = emergencySeeds[idx];
+      const key = seed.title.toLowerCase().trim();
+      if (localSeen.has(key)) continue;
+      localSeen.add(key);
+      const angle = (idx * Math.PI) / 4;
+      const delta = 0.008 + (idx % 3) * 0.004;
+      const normalized = normalizeCandidate(
+        {
+          id: `scout-seed-${idx + 1}`,
+          name: seed.title,
+          category: seed.category,
+          lat: Number((cLat + Math.sin(angle) * delta).toFixed(5)),
+          lng: Number((cLng + Math.cos(angle) * delta).toFixed(5)),
+          rating: 4.5,
+          description: seed.desc,
+          address: `${city} Center`,
+          estimatedDuration: 75,
+          estimatedCost: seed.category === 'food' ? 12 : 5,
+        },
+        cleaned.length,
+        city,
+        false,
+        cityCenter
+      );
+      if (normalized) cleaned.push(normalized);
+    }
+  }
+
+  return cleaned.slice(0, 36);
 }
 
 module.exports = {

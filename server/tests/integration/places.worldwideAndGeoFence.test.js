@@ -137,4 +137,50 @@ describe('TD-174 TDD RED: Full 138k+ Global Cities Dataset, Vietnamese Exonyms &
       process.env.MAPBOX_ACCESS_TOKEN = origToken;
     }
   });
+
+  test('RED-TD178-BE-01: Prefix query "vieng" surfaces Vientiane, Wiki airbase-only 1-spot towns expand into >=8 diverse in-city stops, and 3-day plans never have empty Day 2/Day 3', async () => {
+    const provider = new PlacesProvider();
+
+    const viengHits = await provider.searchGlobalCities('vieng', 10);
+    expect(viengHits.some((c) => /vientiane/i.test(c.name) && c.countryCode === 'LA')).toBe(true);
+    expect(viengHits[0].name).toMatch(/vientiane/i);
+
+    // Simulate Wikipedia GeoSearch returning only a single military/airfield venue ("Ban Keun Airport") for Viengkham
+    provider.fetchClient = jest.fn().mockResolvedValue([
+      {
+        id: 'wiki-ban-keun',
+        name: 'Ban Keun Airport',
+        city: 'Viengkham',
+        lat: 18.436,
+        lng: 102.536,
+        category: 'landmark',
+      },
+    ]);
+
+    const places = await provider.searchPlaces({ city: 'Viengkham', category: 'all' });
+    expect(places.length).toBeGreaterThanOrEqual(8);
+    expect(places.some((p) => /ban keun airport/i.test(p.name))).toBe(false);
+
+    // Even if an upstream service returns only 1 stop for a 3-day trip, Orchestrator & clusterer fill all 3 days with >=2 stops/day
+    const sparseService = {
+      geocodeCity: jest.fn().mockResolvedValue({
+        name: 'Viengkham',
+        country: 'Laos',
+        countryCode: 'LA',
+        lat: 18.45,
+        lng: 102.53,
+      }),
+      searchPlaces: jest.fn().mockResolvedValue(places),
+    };
+
+    const plan = await runMultiAgentPlanner(
+      { city: 'Viengkham', country: 'Laos', daysCount: 3, tripPace: 'BALANCED' },
+      { placesService: sparseService }
+    );
+    expect(plan.days.length).toBe(3);
+    for (const day of plan.days) {
+      expect((day.items || []).length).toBeGreaterThanOrEqual(2);
+    }
+    expect(plan.survivalKit?.transportGuide).toBeTruthy();
+  });
 });

@@ -220,6 +220,25 @@ function expandExonymQuery(query = '') {
   return VIETNAMESE_CITY_EXONYMS[collapsed] || null;
 }
 
+function expandExonymPrefixMatches(query = '') {
+  const collapsed = collapseCityKey(query);
+  if (!collapsed || collapsed.length < 4) return [];
+  const exact = VIETNAMESE_CITY_EXONYMS[collapsed];
+  if (exact) return [exact];
+  const matches = [];
+  const seen = new Set();
+  for (const [key, val] of Object.entries(VIETNAMESE_CITY_EXONYMS)) {
+    if (key.startsWith(collapsed) || (collapsed.length >= 5 && key.includes(collapsed))) {
+      const dedup = `${val.name}::${val.countryCode}`;
+      if (!seen.has(dedup)) {
+        seen.add(dedup);
+        matches.push(val);
+      }
+    }
+  }
+  return matches;
+}
+
 function searchWorldCities({ query = '', countryHint = '', limit = 20 } = {}) {
   const idx = buildIndex();
   const maxItems = Math.min(50, Math.max(1, Number(limit) || 20));
@@ -300,6 +319,30 @@ function searchWorldCities({ query = '', countryHint = '', limit = 20 } = {}) {
     return (b.entry.population || 0) - (a.entry.population || 0);
   });
 
+  // Boost Vietnamese / international exonym prefix matches (e.g., "vieng" -> "Vientiane")
+  const explicitCcFilter = resolveCountryCodeHint(countryHint);
+  const prefixTargets = cleanQ && !exonym ? expandExonymPrefixMatches(cleanQ) : [];
+  if (prefixTargets.length > 0) {
+    const boosted = [];
+    const seenIds = new Set();
+    for (const target of prefixTargets) {
+      if (explicitCcFilter && target.countryCode && explicitCcFilter !== target.countryCode) continue;
+      const bucket = target.countryCode ? idx.countryBuckets.get(target.countryCode) || [] : idx.sortedCities;
+      const normTargetName = normalizeCityKey(target.name);
+      const hit = bucket.find(
+        (c) => normalizeCityKey(c.name) === normTargetName || collapseCityKey(c.name) === collapseCityKey(target.name)
+      );
+      if (hit && !seenIds.has(hit.id)) {
+        seenIds.add(hit.id);
+        boosted.push({ entry: hit, score: 2500 });
+      }
+    }
+    if (boosted.length > 0) {
+      const remaining = scored.filter((s) => !seenIds.has(s.entry.id));
+      return [...boosted, ...remaining].slice(0, maxItems).map((s) => formatPublicCity(s.entry));
+    }
+  }
+
   return scored.slice(0, maxItems).map((s) => formatPublicCity(s.entry));
 }
 
@@ -339,6 +382,7 @@ module.exports = {
   isoCodeToFlag,
   resolveCountryCodeHint,
   expandExonymQuery,
+  expandExonymPrefixMatches,
   searchWorldCities,
   getWorldCitiesStats,
   getSupportedCountries,

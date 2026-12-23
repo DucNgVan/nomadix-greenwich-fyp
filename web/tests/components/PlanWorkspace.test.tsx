@@ -552,4 +552,97 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     expect(screen.getByTestId('web-day-weather-advisory')).toHaveTextContent(/compact umbrella/i);
     expect(screen.getByText(/06:00-20:00/)).toBeInTheDocument();
   });
+
+  it('RED-TD178-WEB-01: Web Wizard & PlanDetail match Mobile depth (Trending picks, Stay options, Photo Spot cards, Boarding Pass preview, Hero Progress, Optimize Day, Add Stop, Directions, and correct non-DaNang map center)', async () => {
+    useAuthStore.setState({
+      user: { id: 'u-owner-1', fullName: 'Duc Nguyen', email: 'duc@nomadix.app' },
+      isAuthenticated: true,
+      isGuest: false,
+      accessToken: 'tok-w3',
+    });
+
+    render(
+      <MemoryRouter>
+        <TripWizardModal visible={true} onClose={vi.fn()} onCreated={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    // Step 1: Trending destinations quick-pick cards including Vientiane (Viêng Chăn)
+    expect(screen.getByTestId('web-wizard-trending-list')).toBeInTheDocument();
+
+    // Step 2: Stay options (Hotel / Airbnb / Friends / Skip) + hotel suggestions
+    fireEvent.click(screen.getByText('2. Stay'));
+    expect(screen.getByTestId('web-stay-option-airbnb')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('web-stay-option-hotel'));
+    expect(screen.getByTestId('web-wizard-hotel-suggestions')).toBeInTheDocument();
+
+    // Step 4: Spots rendered with photos and fallback curated city catalog when store spots is empty
+    usePlacesStore.setState({ spots: [] });
+    fireEvent.click(screen.getByText('4. Spots'));
+    const spotImgs = screen.getAllByTestId('web-wizard-spot-image');
+    expect(spotImgs.length).toBeGreaterThanOrEqual(6);
+
+    // Step 5: Boarding pass preview + Companion role selector
+    fireEvent.click(screen.getByText('5. Launch'));
+    expect(screen.getByTestId('web-wizard-boarding-preview')).toBeInTheDocument();
+    expect(screen.getByTestId('web-wizard-role-editor')).toBeInTheDocument();
+
+    // PlanDetailPage Mobile Parity + Viengkham map center (must NOT default empty Day 2 to Da Nang 16.0544)
+    const laosTrip = {
+      ...activeTrip,
+      id: 'trip-laos-vk',
+      title: 'Viengkham Exploration',
+      destinationCity: 'Viengkham',
+      country: 'Laos',
+      days: [
+        {
+          dayNumber: 1,
+          title: 'Day 1',
+          distanceKm: 6.4,
+          items: [
+            {
+              id: 'vk-1',
+              name: 'Viengkham Riverside Market',
+              category: 'Food',
+              startTime: '09:00',
+              lat: 18.436,
+              lng: 102.536,
+              coordinates: { lat: 18.436, lng: 102.536 },
+              completed: false,
+            },
+          ],
+        },
+        {
+          dayNumber: 2,
+          title: 'Day 2',
+          distanceKm: 0,
+          items: [],
+        },
+      ],
+    };
+    const editDayStopSpy = vi.fn().mockResolvedValue(laosTrip);
+    useItineraryStore.setState({ selectedTrip: laosTrip, trips: [laosTrip], editDayStop: editDayStopSpy });
+
+    render(
+      <MemoryRouter initialEntries={['/plan/trip-laos-vk']}>
+        <Routes>
+          <Route path="/plan/:tripId" element={<PlanDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId('web-plan-hero-card')).toBeInTheDocument();
+    expect(screen.getByTestId('web-plan-distance-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('web-add-stop-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('web-stop-directions-btn-vk-1')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('web-optimize-day-btn'));
+    expect(editDayStopSpy).toHaveBeenCalledWith('trip-laos-vk', 1, { action: 'OPTIMIZE_DAY' });
+
+    // Switch to Day 2 (0 stops) -> MapboxRouteMap must infer center from trip stops (~18.436, 102.536), NOT Da Nang!
+    fireEvent.click(screen.getByText('Day 2'));
+    const mapEl = screen.getByTestId('web-mapbox-route-map');
+    const centerLat = Number(mapEl.getAttribute('data-center-lat'));
+    expect(Math.abs(centerLat - 18.436)).toBeLessThan(0.5);
+  });
 });
