@@ -1,4 +1,9 @@
 const crypto = require('crypto');
+const {
+  searchWorldCities,
+  resolveRegionalDestination,
+  expandExonymQuery,
+} = require('../data/globalCitiesIndex');
 
 /**
  * Mock Booking Provider for Vietnam Domestic Flights and Hotels
@@ -131,11 +136,12 @@ class MockBookingProvider {
   /**
    * Search domestic accommodations
    */
-  async searchHotels({ city, checkIn, checkOut, guests = 2, rooms = 1 }) {
+  async searchHotels({ city, countryCode, lat, lng, checkIn, checkOut, guests = 2, rooms = 1 }) {
     const cleanCity = (city || '')
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
       .replace(/\s+/g, '');
 
     const allHotels = [
@@ -370,10 +376,81 @@ class MockBookingProvider {
     ];
 
     const matchedHotels = allHotels.filter(
-      (h) => h.cityKey.includes(cleanCity) || cleanCity.includes(h.cityKey)
+      (h) => (!countryCode || countryCode === 'VN' || !['hoian', 'dalat', 'danang', 'hanoi', 'hochiminh'].includes(h.cityKey)) &&
+        (h.cityKey.includes(cleanCity) || cleanCity.includes(h.cityKey))
     );
 
-    return matchedHotels;
+    if (matchedHotels.length > 0) {
+      return matchedHotels;
+    }
+
+    // Dynamic global accommodation catalog fallback anchored to real world city coordinates
+    const reg = resolveRegionalDestination(city, countryCode);
+    const exonym = expandExonymQuery(city);
+    const cityHit = reg || searchWorldCities({ query: exonym?.name || city, countryHint: countryCode || exonym?.countryCode || '', limit: 1 })[0];
+    const hasExplicitCoords =
+      lat !== undefined && lat !== null && lat !== '' &&
+      lng !== undefined && lng !== null && lng !== '' &&
+      Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+    if (!cityHit && !hasExplicitCoords) {
+      return [];
+    }
+    const displayCity = cityHit?.name || String(city || 'Travel City').trim();
+    const displayCountry = cityHit?.country || countryCode || '';
+    const baseLat = hasExplicitCoords ? Number(lat) : Number(cityHit?.lat ?? 21.0285);
+    const baseLng = hasExplicitCoords ? Number(lng) : Number(cityHit?.lng ?? 105.8542);
+    const addrSuffix = displayCountry ? `${displayCity}, ${displayCountry}` : displayCity;
+
+    return [
+      {
+        id: crypto.randomUUID(),
+        provider: 'MOCK_HOTEL_PROVIDER',
+        name: `Grand Central Hotel ${displayCity}`,
+        city: displayCity,
+        countryCode: cityHit?.countryCode || countryCode || null,
+        address: `Central Avenue, ${addrSuffix}`,
+        starRating: 5,
+        reviewScore: 9.4,
+        pricePerNight: 3200000 * rooms,
+        currency: 'VND',
+        isEstimateOnly: true,
+        breakfastIncluded: true,
+        coordinates: { lat: Number((baseLat + 0.002).toFixed(5)), lng: Number((baseLng + 0.002).toFixed(5)) },
+        thumbnailUrl: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600',
+      },
+      {
+        id: crypto.randomUUID(),
+        provider: 'MOCK_HOTEL_PROVIDER',
+        name: `${displayCity} Heritage Boutique Stay`,
+        city: displayCity,
+        countryCode: cityHit?.countryCode || countryCode || null,
+        address: `Historic Quarter, ${addrSuffix}`,
+        starRating: 4,
+        reviewScore: 9.1,
+        pricePerNight: 1850000 * rooms,
+        currency: 'VND',
+        isEstimateOnly: true,
+        breakfastIncluded: true,
+        coordinates: { lat: Number((baseLat - 0.0025).toFixed(5)), lng: Number((baseLng + 0.0018).toFixed(5)) },
+        thumbnailUrl: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=600',
+      },
+      {
+        id: crypto.randomUUID(),
+        provider: 'MOCK_HOTEL_PROVIDER',
+        name: `Mercure ${displayCity} Plaza`,
+        city: displayCity,
+        countryCode: cityHit?.countryCode || countryCode || null,
+        address: `City Promenade, ${addrSuffix}`,
+        starRating: 4,
+        reviewScore: 8.9,
+        pricePerNight: 1450000 * rooms,
+        currency: 'VND',
+        isEstimateOnly: true,
+        breakfastIncluded: false,
+        coordinates: { lat: Number((baseLat + 0.0015).toFixed(5)), lng: Number((baseLng - 0.0028).toFixed(5)) },
+        thumbnailUrl: 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600',
+      },
+    ];
   }
 }
 

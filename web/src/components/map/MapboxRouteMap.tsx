@@ -207,6 +207,44 @@ interface Props {
   onSelectStop?: (stop: StopItem, dayNumber: number) => void;
 }
 
+// Deterministic screen-pixel pin de-overlapping preserving raw geographic stop coordinates
+export function deoverlapScreenPoints<T extends { x: number; y: number }>(
+  points: T[],
+  minDistPx = 28,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number } = {
+    minX: 20,
+    maxX: 380,
+    minY: 20,
+    maxY: 220,
+  }
+): T[] {
+  const placed = points.map((p) => ({ ...p }));
+  const n = placed.length;
+  for (let iter = 0; iter < 18; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < n; i += 1) {
+      for (let j = i + 1; j < n; j += 1) {
+        const dx = placed[j].x - placed[i].x;
+        const dy = placed[j].y - placed[i].y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < minDistPx) {
+          moved = true;
+          const angle = dist > 0.5 ? Math.atan2(dy, dx) : (j * 2.3999632);
+          const push = (minDistPx - dist) * 0.55 + 1.5;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          placed[j].x = Math.min(bounds.maxX, Math.max(bounds.minX, placed[j].x + cos * push));
+          placed[j].y = Math.min(bounds.maxY, Math.max(bounds.minY, placed[j].y + sin * push));
+          placed[i].x = Math.min(bounds.maxX, Math.max(bounds.minX, placed[i].x - cos * push));
+          placed[i].y = Math.min(bounds.maxY, Math.max(bounds.minY, placed[i].y - sin * push));
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return placed;
+}
+
 export default function MapboxRouteMap({
   days,
   selectedDayNumber,
@@ -518,6 +556,45 @@ export default function MapboxRouteMap({
               map.flyTo({ center: [geoStops[0].lng, geoStops[0].lat], zoom: 13.5 });
             }
 
+            // Zoom-aware screen-pixel de-overlap for WebGL circle & symbol layers
+            const refreshWebglDeoverlappedPins = () => {
+              const stopsSrc = map.getSource('nx-stops-source') as
+                | { setData?: (d: unknown) => void }
+                | undefined;
+              if (!stopsSrc?.setData || geoStops.length < 2 || typeof map.project !== 'function') {
+                return;
+              }
+              const projected = geoStops.map((s, idx) => {
+                const px = map.project([s.lng, s.lat]);
+                return { idx, s, x: px.x, y: px.y };
+              });
+              const separated = deoverlapScreenPoints(projected, 28, {
+                minX: -100000,
+                maxX: 100000,
+                minY: -100000,
+                maxY: 100000,
+              });
+              stopsSrc.setData({
+                type: 'FeatureCollection',
+                features: separated.map((pt) => {
+                  const ll = map.unproject([pt.x, pt.y]);
+                  return {
+                    type: 'Feature',
+                    properties: {
+                      index: String(pt.s.index),
+                      name: pt.s.stop.name || pt.s.stop.title || 'Stop',
+                      stopId: pt.s.stop.id,
+                      completed: Boolean(pt.s.stop.completed),
+                      pinColor: pt.s.stop.completed ? '#94A3B8' : dayColor,
+                    },
+                    geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] },
+                  };
+                }),
+              });
+            };
+            refreshWebglDeoverlappedPins();
+            map.on('zoomend', refreshWebglDeoverlappedPins);
+
             const onPinClick = (e: { features?: unknown[] }) => {
               const first = e.features?.[0] as { properties?: Record<string, unknown> } | undefined;
               const clickedId = String(first?.properties?.stopId || '');
@@ -603,11 +680,12 @@ export default function MapboxRouteMap({
     const latSpan = Math.max(0.01, maxLat - minLat);
     const lngSpan = Math.max(0.01, maxLng - minLng);
 
-    return geoStops.map((s) => ({
+    const projected = geoStops.map((s) => ({
       ...s,
       x: 60 + ((s.lng - minLng) / lngSpan) * 280,
       y: 200 - ((s.lat - minLat) / latSpan) * 140,
     }));
+    return deoverlapScreenPoints(projected, 28, { minX: 24, maxX: 376, minY: 24, maxY: 216 });
   }, [geoStops]);
 
   return (
@@ -710,6 +788,10 @@ export default function MapboxRouteMap({
                       y={p.y + 27}
                       textAnchor="middle"
                       fill={theme === 'dark' ? '#E2E8F0' : '#0E1B2C'}
+                      stroke={theme === 'dark' ? '#121316' : '#FFFFFF'}
+                      strokeWidth="3"
+                      paintOrder="stroke"
+                      strokeLinejoin="round"
                       fontSize="10"
                       fontWeight="700"
                     >

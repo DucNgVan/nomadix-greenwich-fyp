@@ -229,6 +229,199 @@ const DEFAULT_GLOBAL_HUB_CODES = [
   'DXB', 'DOH', 'LHR', 'CDG', 'FRA', 'AMS', 'JFK', 'LAX', 'SYD', 'AKL',
 ];
 
+// Complete IANA timezone mapping for all global airports & regional hubs
+const AIRPORT_TIMEZONES = {
+  // Vietnam
+  SGN: 'Asia/Ho_Chi_Minh', HAN: 'Asia/Ho_Chi_Minh', DAD: 'Asia/Ho_Chi_Minh', PQC: 'Asia/Ho_Chi_Minh',
+  CXR: 'Asia/Ho_Chi_Minh', DLI: 'Asia/Ho_Chi_Minh', HUI: 'Asia/Ho_Chi_Minh', HPH: 'Asia/Ho_Chi_Minh',
+  UIH: 'Asia/Ho_Chi_Minh', VII: 'Asia/Ho_Chi_Minh', VCA: 'Asia/Ho_Chi_Minh', VCL: 'Asia/Ho_Chi_Minh',
+  VDO: 'Asia/Ho_Chi_Minh', VCS: 'Asia/Ho_Chi_Minh', BMV: 'Asia/Ho_Chi_Minh',
+  // Asia
+  SIN: 'Asia/Singapore', BKK: 'Asia/Bangkok', DMK: 'Asia/Bangkok', HKT: 'Asia/Bangkok', CNX: 'Asia/Bangkok',
+  KUL: 'Asia/Kuala_Lumpur', PEN: 'Asia/Kuala_Lumpur', BKI: 'Asia/Kuala_Lumpur',
+  DPS: 'Asia/Makassar', CGK: 'Asia/Jakarta', SUB: 'Asia/Jakarta',
+  MNL: 'Asia/Manila', CEB: 'Asia/Manila',
+  PNH: 'Asia/Phnom_Penh', SAI: 'Asia/Phnom_Penh',
+  VTE: 'Asia/Vientiane', LPQ: 'Asia/Vientiane',
+  RGN: 'Asia/Yangon', BWN: 'Asia/Brunei',
+  NRT: 'Asia/Tokyo', HND: 'Asia/Tokyo', KIX: 'Asia/Tokyo', NGO: 'Asia/Tokyo', FUK: 'Asia/Tokyo', CTS: 'Asia/Tokyo', OKA: 'Asia/Tokyo',
+  ICN: 'Asia/Seoul', GMP: 'Asia/Seoul', PUS: 'Asia/Seoul', CJU: 'Asia/Seoul',
+  TPE: 'Asia/Taipei', KHH: 'Asia/Taipei', RMQ: 'Asia/Taipei',
+  HKG: 'Asia/Hong_Kong', MFM: 'Asia/Macau',
+  PEK: 'Asia/Shanghai', PKX: 'Asia/Shanghai', PVG: 'Asia/Shanghai', SHA: 'Asia/Shanghai',
+  CAN: 'Asia/Shanghai', SZX: 'Asia/Shanghai', TFU: 'Asia/Shanghai', HGH: 'Asia/Shanghai',
+  DEL: 'Asia/Kolkata', BOM: 'Asia/Kolkata', BLR: 'Asia/Kolkata', MAA: 'Asia/Kolkata', CCU: 'Asia/Kolkata',
+  CMB: 'Asia/Colombo', MLE: 'Indian/Maldives', KTM: 'Asia/Kathmandu', ALA: 'Asia/Almaty',
+  // Europe
+  LHR: 'Europe/London', LGW: 'Europe/London', MAN: 'Europe/London', EDI: 'Europe/London',
+  CDG: 'Europe/Paris', ORY: 'Europe/Paris', NCE: 'Europe/Paris', LYS: 'Europe/Paris',
+  FRA: 'Europe/Berlin', MUC: 'Europe/Berlin', BER: 'Europe/Berlin', HAM: 'Europe/Berlin', DUS: 'Europe/Berlin',
+  AMS: 'Europe/Amsterdam', BRU: 'Europe/Brussels',
+  ZRH: 'Europe/Zurich', GVA: 'Europe/Zurich', VIE: 'Europe/Vienna',
+  FCO: 'Europe/Rome', MXP: 'Europe/Rome', VCE: 'Europe/Rome', NAP: 'Europe/Rome',
+  MAD: 'Europe/Madrid', BCN: 'Europe/Madrid', PMI: 'Europe/Madrid',
+  LIS: 'Europe/Lisbon', OPO: 'Europe/Lisbon', DUB: 'Europe/Dublin',
+  CPH: 'Europe/Copenhagen', ARN: 'Europe/Stockholm', OSL: 'Europe/Oslo', HEL: 'Europe/Helsinki',
+  KEF: 'Atlantic/Reykjavik', PRG: 'Europe/Prague', WAW: 'Europe/Warsaw', BUD: 'Europe/Budapest',
+  ATH: 'Europe/Athens', JTR: 'Europe/Athens',
+  IST: 'Europe/Istanbul', SAW: 'Europe/Istanbul', AYT: 'Europe/Istanbul',
+  OTP: 'Europe/Bucharest', SOF: 'Europe/Sofia', ZAG: 'Europe/Zagreb', DBV: 'Europe/Zagreb',
+  SVO: 'Europe/Moscow',
+  // Americas
+  JFK: 'America/New_York', EWR: 'America/New_York', LGA: 'America/New_York',
+  MIA: 'America/New_York', MCO: 'America/New_York', BOS: 'America/New_York',
+  IAD: 'America/New_York', ATL: 'America/New_York', PHL: 'America/New_York', DTW: 'America/New_York',
+  ORD: 'America/Chicago', DFW: 'America/Chicago', IAH: 'America/Chicago', MSP: 'America/Chicago',
+  DEN: 'America/Denver', PHX: 'America/Phoenix',
+  LAX: 'America/Los_Angeles', SFO: 'America/Los_Angeles', SJC: 'America/Los_Angeles',
+  SEA: 'America/Los_Angeles', LAS: 'America/Los_Angeles', HNL: 'Pacific/Honolulu',
+  YYZ: 'America/Toronto', YUL: 'America/Toronto', YOW: 'America/Toronto',
+  YVR: 'America/Vancouver', YYC: 'America/Edmonton',
+  MEX: 'America/Mexico_City', GDL: 'America/Mexico_City', CUN: 'America/Cancun', MID: 'America/Merida',
+  PTY: 'America/Panama', SJO: 'America/Costa_Rica',
+  GRU: 'America/Sao_Paulo', GIG: 'America/Sao_Paulo', EZE: 'America/Argentina/Buenos_Aires',
+  SCL: 'America/Santiago', BOG: 'America/Bogota', LIM: 'America/Lima', CUZ: 'America/Lima',
+  UIO: 'America/Guayaquil', PUJ: 'America/Santo_Domingo', HAV: 'America/Havana',
+  // Middle East & Africa
+  DXB: 'Asia/Dubai', AUH: 'Asia/Dubai', DOH: 'Asia/Qatar',
+  RUH: 'Asia/Riyadh', JED: 'Asia/Riyadh', MCT: 'Asia/Muscat', BAH: 'Asia/Bahrain', KWI: 'Asia/Kuwait',
+  AMM: 'Asia/Amman', TLV: 'Asia/Jerusalem', CAI: 'Africa/Cairo',
+  CMN: 'Africa/Casablanca', RAK: 'Africa/Casablanca',
+  JNB: 'Africa/Johannesburg', CPT: 'Africa/Johannesburg', NBO: 'Africa/Nairobi',
+  ADD: 'Africa/Addis_Ababa', LOS: 'Africa/Lagos', ACC: 'Africa/Accra', MRU: 'Indian/Mauritius',
+  // Oceania
+  SYD: 'Australia/Sydney', MEL: 'Australia/Melbourne', BNE: 'Australia/Brisbane',
+  OOL: 'Australia/Brisbane', CNS: 'Australia/Brisbane',
+  PER: 'Australia/Perth', ADL: 'Australia/Adelaide',
+  AKL: 'Pacific/Auckland', WLG: 'Pacific/Auckland', CHC: 'Pacific/Auckland', NAN: 'Pacific/Fiji',
+};
+
+const CITY_TIMEZONES = {
+  'yucatan': 'America/Merida',
+  'merida': 'America/Merida',
+  'da nang': 'Asia/Ho_Chi_Minh',
+  'danang': 'Asia/Ho_Chi_Minh',
+  'hanoi': 'Asia/Ho_Chi_Minh',
+  'ha noi': 'Asia/Ho_Chi_Minh',
+  'ho chi minh city': 'Asia/Ho_Chi_Minh',
+  'saigon': 'Asia/Ho_Chi_Minh',
+  'vientiane': 'Asia/Vientiane',
+  'london': 'Europe/London',
+  'paris': 'Europe/Paris',
+  'seoul': 'Asia/Seoul',
+  'tokyo': 'Asia/Tokyo',
+  'bangkok': 'Asia/Bangkok',
+  'singapore': 'Asia/Singapore',
+};
+
+function getAirportTimezone(codeOrCity = '') {
+  const raw = String(codeOrCity || '').trim();
+  if (!raw) return null;
+  const iataMatch = raw.toUpperCase().match(/\b([A-Z]{3})\b/);
+  if (iataMatch && AIRPORT_TIMEZONES[iataMatch[1]]) {
+    return AIRPORT_TIMEZONES[iataMatch[1]];
+  }
+  const norm = normalizeAirportText(raw);
+  if (CITY_TIMEZONES[norm]) return CITY_TIMEZONES[norm];
+  const matchedAirport = GLOBAL_AIRPORTS.find((a) => {
+    const cityNorm = normalizeAirportText(a.city);
+    return cityNorm === norm || norm.includes(cityNorm);
+  });
+  if (matchedAirport && AIRPORT_TIMEZONES[matchedAirport.code]) {
+    return AIRPORT_TIMEZONES[matchedAirport.code];
+  }
+  return null;
+}
+
+function getTimezoneParts(date, timeZone) {
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const map = {};
+  for (const part of fmt.formatToParts(date)) {
+    map[part.type] = part.value;
+  }
+  return map;
+}
+
+function formatAirportLocalTime(rawTimestamp, codeOrCity = '') {
+  if (!rawTimestamp) return null;
+  const str = String(rawTimestamp).trim();
+  // Preserve bare clock strings HH:mm
+  if (/^\d{1,2}:\d{2}$/.test(str)) {
+    const [h, m] = str.split(':').map(Number);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  // Preserve explicit non-UTC numeric offsets (+07:00, -05:00)
+  if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?[+-]\d{2}:?\d{2}$/.test(str)) {
+    const m = str.match(/T(\d{2}):(\d{2})/);
+    return m ? `${m[1]}:${m[2]}` : null;
+  }
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const tz = getAirportTimezone(codeOrCity);
+    if (tz) {
+      const p = getTimezoneParts(parsed, tz);
+      return `${p.hour}:${p.minute}`;
+    }
+  }
+  const isoWall = str.match(/T(\d{2}):(\d{2})/);
+  return isoWall ? `${isoWall[1]}:${isoWall[2]}` : null;
+}
+
+function getAirportLocalDate(rawTimestamp, codeOrCity = '') {
+  if (!rawTimestamp) return null;
+  const str = String(rawTimestamp).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*[+-]\d{2}:?\d{2}$/.test(str)) {
+    return str.slice(0, 10);
+  }
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const tz = getAirportTimezone(codeOrCity);
+    if (tz) {
+      const p = getTimezoneParts(parsed, tz);
+      return `${p.year}-${p.month}-${p.day}`;
+    }
+    return parsed.toISOString().slice(0, 10);
+  }
+  return str.slice(0, 10);
+}
+
+function formatIsoInAirportTimezone(rawTimestamp, codeOrCity = '') {
+  if (!rawTimestamp) return rawTimestamp;
+  const str = String(rawTimestamp).trim();
+  if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?[+-]\d{2}:?\d{2}$/.test(str)) {
+    return str;
+  }
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return str;
+  const tz = getAirportTimezone(codeOrCity);
+  if (!tz) return parsed.toISOString();
+  const p = getTimezoneParts(parsed, tz);
+  const localAsUtcMs = Date.UTC(
+    Number(p.year),
+    Number(p.month) - 1,
+    Number(p.day),
+    Number(p.hour),
+    Number(p.minute),
+    Number(p.second)
+  );
+  const offsetMins = Math.round((localAsUtcMs - parsed.getTime()) / 60000);
+  const sign = offsetMins >= 0 ? '+' : '-';
+  const absMins = Math.abs(offsetMins);
+  const offH = String(Math.floor(absMins / 60)).padStart(2, '0');
+  const offM = String(absMins % 60).padStart(2, '0');
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${sign}${offH}:${offM}`;
+}
+
 function normalizeAirportText(str = '') {
   return String(str || '')
     .normalize('NFD')
@@ -295,6 +488,11 @@ module.exports = {
   AIRPORT_REGIONS,
   GLOBAL_AIRPORTS,
   DEFAULT_GLOBAL_HUB_CODES,
+  AIRPORT_TIMEZONES,
   searchGlobalAirports,
   normalizeAirportText,
+  getAirportTimezone,
+  formatAirportLocalTime,
+  getAirportLocalDate,
+  formatIsoInAirportTimezone,
 };

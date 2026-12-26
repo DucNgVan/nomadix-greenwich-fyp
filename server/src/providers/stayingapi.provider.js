@@ -46,10 +46,13 @@ class StayingApiProvider {
       throw new Error('STAYINGAPI_KEY is not configured');
     }
 
-    const { city, checkIn, checkOut, guests = 2 } = query;
-    const locationQuery = city && (city.includes(',') || /vietnam|vn/i.test(city))
-      ? city
-      : `${city},VN`;
+    const { city, countryCode, checkIn, checkOut, guests = 2 } = query;
+    const locationQuery =
+      city && (city.includes(',') || /vietnam|vn/i.test(city))
+        ? city
+        : countryCode
+        ? `${city},${String(countryCode).toUpperCase()}`
+        : city || 'Da Nang,VN';
 
     const url = new URL(`${this.baseUrl}/search`);
     url.searchParams.set('location', locationQuery);
@@ -101,7 +104,7 @@ class StayingApiProvider {
       name: property.name,
       propertyType: property.propertyType || 'hotel',
       city: property.location?.city || searchCity,
-      address: property.location?.address || `${searchCity}, Vietnam`,
+      address: property.location?.address || property.location?.city || searchCity,
       starRating: property.starRating != null ? property.starRating : 4,
       reviewScore: property.guestRating != null ? property.guestRating : 9.0,
       reviewCount: property.reviewCount || 100,

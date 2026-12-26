@@ -51,7 +51,7 @@ describe('TDD RED Phase: HomeScreen, ProfileScreen, Bottom Dock & Pre-Search Har
     useItineraryStore.setState({ trips: [] });
     const { getByTestId, queryByText, rerender, getByText } = render(<HomeScreen />);
     expect(getByTestId('hero-suggestion-card')).toBeTruthy();
-    expect(getByText(/FEATURED EXPEDITION|SUGGESTED JOURNEY|DISCOVER/i)).toBeTruthy();
+    expect(within(getByTestId('hero-suggestion-card')).getByText(/FEATURED EXPEDITION|SUGGESTED JOURNEY|DISCOVER/i)).toBeTruthy();
     expect(getByText(/Plan This Trip|Start Planning/i)).toBeTruthy();
 
     // 2. When trips has a plan -> renders active user trip

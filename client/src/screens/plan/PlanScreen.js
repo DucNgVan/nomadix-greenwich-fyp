@@ -43,6 +43,42 @@ import CalendarPickerModal from '../../components/common/CalendarPickerModal';
 import LucideIcon from '../../components/common/LucideIcon';
 import AccordionTripWizardModal from '../../components/plan/AccordionTripWizardModal';
 import MultiAgentLoadingOverlay from '../../components/plan/MultiAgentLoadingOverlay';
+import InPlanQuickBookModal from '../../components/plan/InPlanQuickBookModal';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { translate, useT } from '../../stores/language.store';
+
+function resolveStopMealType(stop = {}, fallbackClock = '', language = 'en') {
+  const canonical = (() => {
+    const explicit = String(stop?.mealType || '').trim();
+    if (explicit) {
+      const up = explicit.toUpperCase();
+      if (up === 'BREAKFAST') return 'Breakfast';
+      if (up === 'LUNCH') return 'Lunch';
+      if (up === 'DINNER') return 'Dinner';
+      return explicit;
+    }
+    const slot = String(stop?.timeSlot || '').toUpperCase();
+    if (slot === 'BREAKFAST') return 'Breakfast';
+    if (slot === 'LUNCH') return 'Lunch';
+    if (slot === 'DINNER') return 'Dinner';
+    const clockStr = String(stop?.startTime || stop?.arrivalTime || stop?.time || fallbackClock || '').trim();
+    const match = clockStr.match(/^(\d{1,2}):(\d{2})/);
+    if (match) {
+      const totalMins = Number(match[1]) * 60 + Number(match[2]);
+      if (totalMins < 11 * 60) return 'Breakfast';
+      if (totalMins <= 15 * 60 + 30) return 'Lunch';
+      return 'Dinner';
+    }
+    return 'Lunch';
+  })();
+
+  if (language === 'vi') {
+    if (canonical === 'Breakfast') return translate('meal.breakfast', 'vi');
+    if (canonical === 'Lunch') return translate('meal.lunch', 'vi');
+    if (canonical === 'Dinner') return translate('meal.dinner', 'vi');
+  }
+  return canonical;
+}
 import TripPrivacyConsentModal from '../../components/plan/TripPrivacyConsentModal';
 import TripSquadChatCard from '../../components/plan/TripSquadChatCard';
 import StopMemoryModal from '../../components/plan/StopMemoryModal';
@@ -59,6 +95,9 @@ import { typography } from '../../theme/typography';
 
 export default function PlanScreen({ isTabActive = true } = {}) {
   const { mode, colors: themeColors } = useThemeStore();
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
+  const { t, language } = useT();
   const sharePlanToFeed = useSocialStore((s) => s.sharePlanToFeed);
   const updateTripPrivacy = useBlueprintStore((s) => s.updateTripPrivacy);
   const createOrUpdateRecapLink = useBlueprintStore((s) => s.createOrUpdateRecapLink);
@@ -139,6 +178,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const [directionsModalVisible, setDirectionsModalVisible] = useState(false);
   const [activeDirectionPlace, setActiveDirectionPlace] = useState(null);
   const [draftPrompt, setDraftPrompt] = useState('');
+  const [quickBookKind, setQuickBookKind] = useState(null);
 
   // Shared Packing Checklist State (100% DB-backed via trip.packingList — zero hardcoded sample items)
   const [localPackingFallback, setLocalPackingFallback] = useState([]);
@@ -1380,8 +1420,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       coverImage: getDestinationCoverImage(cleanDest, cleanCountry),
       daysCount: totalDays,
       days: baselineDays,
-      startDate: newTripStartDate || '2026-11-15',
-      endDate: newTripEndDate || '2026-11-18',
+      startDate: wizardResult.startDate || newTripStartDate || '2026-11-15',
+      endDate:
+        wizardResult.startDate && totalDays
+          ? computeTripEndDate(wizardResult.startDate, totalDays)
+          : newTripEndDate || '2026-11-18',
       collaborators: [{ userId: 'u-me', role: 'OWNER' }],
       status: 'Ready',
       travelMode: travelModeVal,
@@ -1419,7 +1462,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           travelMode: travelModeVal,
           travelersCount: travelersCountVal,
           tripPace: tripPace || 'BALANCED',
-          startDate: newTripStartDate || '2026-11-15',
+          startDate: wizardResult.startDate || newTripStartDate || '2026-11-15',
           vibes:
             Array.isArray(selectedInterests) && selectedInterests.length > 0
               ? selectedInterests
@@ -1520,6 +1563,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 title: sp.title || sp.name || 'Travel Stop',
                 category: sp.category || 'Sights',
                 timeSlot: sp.timeSlot || 'MORNING',
+                ...(sp.isMeal || sp.mealType || ['BREAKFAST', 'LUNCH', 'DINNER'].includes(String(sp.timeSlot || '').toUpperCase())
+                  ? { mealType: resolveStopMealType(sp, startClock) }
+                  : {}),
                 startTime: startClock,
                 endTime: sp.endTime || undefined,
                 time: startClock,
@@ -2044,8 +2090,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   };
 
   const formatVND = (amount) => {
-    const num = Number(amount) || 0;
-    return num.toLocaleString('en-US') + ' ₫';
+    return formatDisplayMoney(amount, 'VND');
   };
 
   const renderCreateTripModal = () => (
@@ -2545,8 +2590,8 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           {/* Standard Header matching Image 4 & Image 2 */}
           <View testID="plan-header-main" style={[styles.header, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>ITINERARY & SQUAD</Text>
-              <Text style={styles.title}>Travel Plan</Text>
+              <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>{t('plan.eyebrow')}</Text>
+              <Text style={styles.title}>{t('plan.title')}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TouchableOpacity
@@ -3130,8 +3175,8 @@ export default function PlanScreen({ isTabActive = true } = {}) {
             <Text>✕</Text>
           </TouchableOpacity>
           <Text style={[styles.eyebrow, { color: themeColors.textMuted, marginBottom: 8 }]}>Squad trip</Text>
-          <Text>ITINERARY & SQUAD</Text>
-          <Text>Travel Plan</Text>
+          <Text>{t('plan.eyebrow')}</Text>
+          <Text>{t('plan.title')}</Text>
           <Text>Trip Itinerary</Text>
           <Text>
             {(trip.destinationCity || trip.destination || trip.country || 'Destination')} • {trip.daysCount || trip.days?.length || 5} days
@@ -3199,129 +3244,134 @@ export default function PlanScreen({ isTabActive = true } = {}) {
             <View
               testID="plan-booking-checklist"
               style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: 8,
-                marginBottom: 10,
-                paddingHorizontal: 10,
-                paddingVertical: 8,
-                borderRadius: 12,
+                marginBottom: 12,
+                padding: 12,
+                borderRadius: 14,
                 backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
                 borderWidth: 1,
                 borderColor: isDark ? '#2A2D35' : '#E2E8F0',
+                gap: 8,
               }}
             >
-              {linkedArrival ? (
-                <View
-                  style={{
-                    backgroundColor: isDark ? '#122924' : '#ECFDF5',
-                    borderColor: '#0B7A75',
-                    borderWidth: 1,
-                    borderRadius: 9,
-                    paddingHorizontal: 9,
-                    paddingVertical: 5,
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0B7A75' }}>
-                    ✈ {linkedArrival.flightNumber || 'Flight'} · PNR {linkedArrival.pnr}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: '#0B7A75' }}>
+                  {t('plan.readiness.eyebrow')}
+                </Text>
+                {(!linkedArrival || !linkedHotel) && (
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#CBD5E1' : '#475569' }}>
+                    {t('plan.readiness.question')}
                   </Text>
-                </View>
-              ) : (
-                <TouchableOpacity
-                  testID="checklist-book-flight-btn"
-                  onPress={() =>
-                    startBookingFromPlan?.({
-                      mode: 'TRIP_DETAIL',
-                      type: 'FLIGHT',
-                      tripId: trip?.id || trip?._id,
-                      destinationCity: tripCity || 'Da Nang',
-                      destinationIata: resolveCityIataCode(tripCity),
-                      originIata: 'SGN',
-                      startDate: tripStart,
-                      endDate: tripEnd,
-                    })
-                  }
-                  style={{
-                    backgroundColor: '#0E1B2C',
-                    borderRadius: 9,
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
-                    ✈ Book Flight
-                  </Text>
-                </TouchableOpacity>
-              )}
+                )}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                {linkedArrival ? (
+                  <View
+                    style={{
+                      backgroundColor: isDark ? '#122924' : '#ECFDF5',
+                      borderColor: '#0B7A75',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <LucideIcon name="plane" size={12} color="#0B7A75" />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
+                      {linkedArrival.flightNumber || 'Flight'} · PNR {linkedArrival.pnr}
+                    </Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    testID="checklist-book-flight-btn"
+                    onPress={() => setQuickBookKind('FLIGHT')}
+                    style={{
+                      backgroundColor: '#0E1B2C',
+                      borderRadius: 10,
+                      paddingHorizontal: 11,
+                      paddingVertical: 7,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <LucideIcon name="plane" size={12} color="#FFFFFF" />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
+                      Quick Book Flight
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
-              {linkedHotel ? (
-                <View
-                  style={{
-                    backgroundColor: isDark ? '#122924' : '#ECFDF5',
-                    borderColor: '#0B7A75',
-                    borderWidth: 1,
-                    borderRadius: 9,
-                    paddingHorizontal: 9,
-                    paddingVertical: 5,
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0B7A75' }}>
-                    🏨 {linkedHotel.hotelName} · {linkedHotel.voucherCode}
-                  </Text>
-                </View>
-              ) : (
-                <TouchableOpacity
-                  testID="checklist-book-hotel-btn"
-                  onPress={() =>
-                    startBookingFromPlan?.({
-                      mode: 'TRIP_DETAIL',
-                      type: 'HOTEL',
-                      tripId: trip?.id || trip?._id,
-                      destinationCity: tripCity || 'Da Nang',
-                      startDate: tripStart,
-                      endDate: tripEnd,
-                    })
-                  }
-                  style={{
-                    borderColor: '#0B7A75',
-                    borderWidth: 1,
-                    borderRadius: 9,
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0B7A75' }}>
-                    🏨 Book Hotel
-                  </Text>
-                </TouchableOpacity>
-              )}
+                {linkedHotel ? (
+                  <View
+                    style={{
+                      backgroundColor: isDark ? '#122924' : '#ECFDF5',
+                      borderColor: '#0B7A75',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <LucideIcon name="hotel" size={12} color="#0B7A75" />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
+                      {linkedHotel.hotelName} · {linkedHotel.voucherCode}
+                    </Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    testID="checklist-book-hotel-btn"
+                    onPress={() => setQuickBookKind('HOTEL')}
+                    style={{
+                      backgroundColor: isDark ? '#16181D' : '#F8FAFC',
+                      borderColor: '#0B7A75',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingHorizontal: 11,
+                      paddingVertical: 7,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <LucideIcon name="hotel" size={12} color="#0B7A75" />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
+                      Quick Book Hotel
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
-              {hasUnlinkedLiveMatch && canEditTrip && (
-                <TouchableOpacity
-                  testID="checklist-link-matched-btn"
-                  onPress={() => {
-                    const payload = buildLinkedBookingsPayload({
-                      arrivalFlight: matchedLive.arrivalFlight,
-                      returnFlight: matchedLive.returnFlight,
-                      hotelBooking: matchedLive.hotelBooking,
-                    });
-                    if (payload && (trip?.id || trip?._id)) {
-                      linkBookingToTrip?.(trip.id || trip._id, payload);
-                    }
-                  }}
-                  style={{
-                    backgroundColor: '#0B7A75',
-                    borderRadius: 9,
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
-                    Link Booking
-                  </Text>
-                </TouchableOpacity>
-              )}
+                {hasUnlinkedLiveMatch && canEditTrip && (
+                  <TouchableOpacity
+                    testID="checklist-link-matched-btn"
+                    onPress={() => {
+                      const payload = buildLinkedBookingsPayload({
+                        arrivalFlight: matchedLive.arrivalFlight,
+                        returnFlight: matchedLive.returnFlight,
+                        hotelBooking: matchedLive.hotelBooking,
+                      });
+                      if (payload && (trip?.id || trip?._id)) {
+                        linkBookingToTrip?.(trip.id || trip._id, payload);
+                      }
+                    }}
+                    style={{
+                      backgroundColor: '#0B7A75',
+                      borderRadius: 10,
+                      paddingHorizontal: 11,
+                      paddingVertical: 7,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
+                      Link Booking
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
           );
         })()}
@@ -4315,7 +4365,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                               <LucideIcon name="compass" size={16} color="#F59E0B" />
                               <View style={{ flex: 1, paddingRight: 8 }}>
                                 <Text style={styles.image2MealHeader}>
-                                  {item.mealType || 'Lunch'} · {item.durationMinutes || 60} min
+                                  {resolveStopMealType(item, '', language)} · {item.durationMinutes || 60} min
                                 </Text>
                                 <Text style={styles.image2MealVenue} numberOfLines={1}>
                                   {item.name || 'Local Culinary Stop'}
@@ -6491,6 +6541,38 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           onComplete={handleAccordionWizardComplete}
         />
 
+        <InPlanQuickBookModal
+          visible={Boolean(quickBookKind)}
+          initialKind={quickBookKind || 'HOTEL'}
+          destinationCity={trip?.destinationCity || trip?.destination || 'Đà Nẵng'}
+          originIata="SGN"
+          startDate={trip?.startDate || new Date().toISOString().slice(0, 10)}
+          endDate={
+            trip?.endDate ||
+            computeTripEndDate(
+              trip?.startDate || new Date().toISOString().slice(0, 10),
+              Array.isArray(trip?.days) ? trip.days.length : 3
+            )
+          }
+          onClose={() => setQuickBookKind(null)}
+          onBookedFlight={(ticket) => {
+            const payload = buildLinkedBookingsPayload({ arrivalFlight: ticket });
+            const tid = trip?.id || trip?._id;
+            if (payload && tid) {
+              linkBookingToTrip?.(tid, { ...(trip?.linkedBookings || {}), ...payload });
+            }
+            setQuickBookKind(null);
+          }}
+          onBookedHotel={(stay) => {
+            const payload = buildLinkedBookingsPayload({ hotelBooking: stay });
+            const tid = trip?.id || trip?._id;
+            if (payload && tid) {
+              linkBookingToTrip?.(tid, { ...(trip?.linkedBookings || {}), ...payload });
+            }
+            setQuickBookKind(null);
+          }}
+        />
+
         {renderCreateTripModal()}
       </View>
 
@@ -6970,11 +7052,12 @@ const getStyles = (colors, isDark = false) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(217, 119, 6, 0.1)',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#B45309',
-    borderRadius: 18,
+    backgroundColor: isDark ? '#1F2229' : '#FFFBEB',
+    borderWidth: 1,
+    borderColor: isDark ? '#2D323E' : '#E2E8F0',
+    borderLeftWidth: 4,
+    borderLeftColor: isDark ? '#F59E0B' : '#B45309',
+    borderRadius: 16,
     padding: 14,
     marginVertical: 8,
   },
@@ -6990,24 +7073,24 @@ const getStyles = (colors, isDark = false) => StyleSheet.create({
   image2MealHeader: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#F59E0B',
+    color: isDark ? '#FBBF24' : '#92400E',
   },
   image2MealVenue: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FDE68A',
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: isDark ? '#F8FAFC' : '#0F172A',
     marginTop: 2,
   },
   image2MealTimeBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+    backgroundColor: isDark ? 'rgba(251, 191, 36, 0.16)' : '#FEF3C7',
   },
   image2MealTimeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#F59E0B',
+    color: isDark ? '#FCD34D' : '#78350F',
   },
   image2TransitWrap: {
     paddingLeft: 28,

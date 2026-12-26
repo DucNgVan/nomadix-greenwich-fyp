@@ -43,6 +43,7 @@ import {
   getWebCitySpotsCatalog,
   WebCuratedSpot,
 } from '../../data/curatedPlaces';
+import InPlanQuickBookModal from './InPlanQuickBookModal';
 
 function RouterNavBridge({ onRegister }: { onRegister: (fn: (path: string) => void) => void }) {
   const navigate = useNavigate();
@@ -162,6 +163,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
   const [includeMatchedArrivalFlight, setIncludeMatchedArrivalFlight] = useState(true);
   const [includeMatchedReturnFlight, setIncludeMatchedReturnFlight] = useState(true);
   const [includeMatchedHotel, setIncludeMatchedHotel] = useState(true);
+  const [quickBookKind, setQuickBookKind] = useState<'FLIGHT' | 'HOTEL' | null>(null);
 
   // Reset or resume wizard draft cleanly whenever opened & refresh bookings/favorites/countries
   useEffect(() => {
@@ -328,43 +330,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
   }, [visible, bookingMatch.hotelBooking?.id, includeMatchedHotel]);
 
   const handleBookFromWizard = (kind: 'FLIGHT' | 'HOTEL') => {
-    const cleanCity = city.trim() || 'Da Nang';
-    const endDate = computeTripEndDate(startDate, daysCount);
-    startBookingFromPlan({
-      mode: 'WIZARD',
-      type: kind,
-      destinationCity: cleanCity,
-      destinationIata: resolveCityIataCode(cleanCity),
-      originIata: originAirport || 'SGN',
-      startDate,
-      endDate,
-      passengers: travelMode === 'solo' ? 1 : Math.max(1, travelers),
-      guests: travelMode === 'solo' ? 1 : Math.max(1, travelers),
-      wizardDraft: {
-        city: cleanCity,
-        cityCountry: effectiveCityCountry,
-        cityCoords,
-        tripName,
-        startDate,
-        daysCount,
-        stayMode,
-        hotelName,
-        hotelBreakfastIncluded,
-        pace,
-        travelMode,
-        travelers,
-        budgetPerPerson,
-        vibes,
-        originAirport,
-      },
-    });
-    onClose();
-    const targetRoute = kind === 'FLIGHT' ? '/flights' : '/hotels';
-    if (onNavigateBooking) {
-      onNavigateBooking(targetRoute);
-    } else if (routerNavigateRef.current) {
-      routerNavigateRef.current(targetRoute);
-    }
+    setQuickBookKind(kind);
   };
   const resolvedStepCoords =
     cityCoords ||
@@ -880,11 +846,16 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                   className="rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[11px] font-extrabold text-[#0E1B2C] dark:text-white">
-                      Haven&rsquo;t booked {(!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking) ? 'flights or stay' : !bookingMatch.arrivalFlight ? 'your flight' : 'your hotel'} yet?
+                    <div>
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A75]">
+                        Travel Readiness
+                      </div>
+                      <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
+                        Have you booked your {(!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking) ? 'flights & hotel' : !bookingMatch.arrivalFlight ? 'flight' : 'hotel'} for {city || 'this trip'} yet?
+                      </div>
                     </div>
                     <span className="text-[10px] font-semibold text-slate-500">
-                      Optional · You can still plan first &amp; book later
+                      Book right here without leaving your plan
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -910,8 +881,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                           className="h-9 px-3.5 rounded-xl bg-[#0E1B2C] hover:bg-[#192D46] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
                         >
                           <Plane className="w-3.5 h-3.5" />
-                          <span>Book Flight ({originAirport} → {resolveCityIataCode(city)})</span>
-                          <ExternalLink className="w-3 h-3 opacity-80" />
+                          <span>Quick Book Flight ({originAirport} → {resolveCityIataCode(city)})</span>
                         </button>
                       </>
                     )}
@@ -920,10 +890,10 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         type="button"
                         data-testid="web-wizard-book-hotel-btn"
                         onClick={() => handleBookFromWizard('HOTEL')}
-                        className="h-9 px-3.5 rounded-xl border border-[#0B7A75] text-[#0B7A75] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25 text-xs font-extrabold inline-flex items-center gap-1.5"
+                        className="h-9 px-3.5 rounded-xl border border-[#0B7A75] bg-white dark:bg-[#1C1D21] text-[#0B7A75] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25 text-xs font-extrabold inline-flex items-center gap-1.5"
                       >
                         <Building2 className="w-3.5 h-3.5" />
-                        <span>Find Hotel in {city || 'City'}</span>
+                        <span>Quick Book Hotel in {city || 'City'}</span>
                       </button>
                     )}
                   </div>
@@ -1536,6 +1506,50 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             </div>
           </div>
         )}
+
+        <InPlanQuickBookModal
+          visible={Boolean(quickBookKind)}
+          initialKind={quickBookKind || 'HOTEL'}
+          destinationCity={city.trim() || 'Da Nang'}
+          countryCode={matchedCityEntry?.countryCode}
+          lat={resolvedStepCoords?.lat}
+          lng={resolvedStepCoords?.lng}
+          originIata={originAirport || 'SGN'}
+          startDate={startDate}
+          endDate={computeTripEndDate(startDate, daysCount)}
+          passengers={travelMode === 'solo' ? 1 : Math.max(1, travelers)}
+          wizardDraft={{
+            city: city.trim() || 'Da Nang',
+            cityCountry: effectiveCityCountry,
+            cityCoords,
+            tripName,
+            startDate,
+            daysCount,
+            stayMode,
+            hotelName,
+            hotelBreakfastIncluded,
+            pace,
+            travelMode,
+            travelers,
+            budgetPerPerson,
+            vibes,
+            originAirport,
+          }}
+          onClose={() => setQuickBookKind(null)}
+          onBookedFlight={() => {
+            setIncludeMatchedArrivalFlight(true);
+            setQuickBookKind(null);
+          }}
+          onBookedHotel={(booked) => {
+            setStayMode('hotel');
+            setHotelName(booked.hotel.name);
+            setIncludeMatchedHotel(true);
+            if (typeof booked.hotel.breakfastIncluded === 'boolean') {
+              setHotelBreakfastIncluded(booked.hotel.breakfastIncluded);
+            }
+            setQuickBookKind(null);
+          }}
+        />
       </div>
     </div>
   );

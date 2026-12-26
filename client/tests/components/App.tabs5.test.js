@@ -31,7 +31,7 @@ describe('Component Test: App 5-Tab Navigation Layout (Flights, Hotels, Explore,
     const { getByTestId, getByText } = render(<App initialHasCompletedOnboarding={true} />);
 
     expect(getByTestId('home-blueprint-library')).toBeTruthy();
-    expect(getByText(/NOMADIX/i)).toBeTruthy();
+    expect(getByText(/DISCOVER WORLDWIDE/i)).toBeTruthy();
   });
 
   test('RED-FE-APP-03: should switch between all 5 utility tabs smoothly upon button press', () => {

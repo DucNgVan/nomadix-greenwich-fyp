@@ -23,9 +23,15 @@ class CacheService {
     return `nomadix:flight:${o}_${d}_${departureDate}_${passengers}_${c}`;
   }
 
-  getHotelKey({ city, checkIn, checkOut, guests = 2, rooms = 1 }) {
-    const c = city.toLowerCase().replace(/\s+/g, '');
-    return `nomadix:hotel:${c}_${checkIn}_${checkOut}_${guests}_${rooms}`;
+  getHotelKey({ city, countryCode = '', lat = '', lng = '', currency = 'VND', checkIn, checkOut, guests = 2, rooms = 1 }) {
+    const c = String(city || '').toLowerCase().replace(/\s+/g, '');
+    const cc = String(countryCode || '').trim().toUpperCase();
+    const coordPart =
+      Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
+        ? `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}`
+        : '';
+    const cur = String(currency || 'VND').trim().toUpperCase();
+    return `nomadix:hotel:${c}:${cc}:${coordPart}:${cur}_${checkIn}_${checkOut}_${guests}_${rooms}`;
   }
 
   async get(key) {

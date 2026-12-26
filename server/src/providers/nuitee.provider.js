@@ -6,7 +6,25 @@
  * AI sentiment analysis, and HD media galleries.
  */
 
+const {
+  searchWorldCities,
+  resolveCountryCodeHint,
+  resolveRegionalDestination,
+  expandExonymQuery,
+  normalizeCityKey,
+} = require('../data/globalCitiesIndex');
+
 const FALLBACK_HOTEL_IMAGE = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600';
+
+const VIETNAMESE_HOTEL_CITY_OVERRIDES = [
+  { regex: /đà nẵng|da nang|danang/i, countryCode: 'VN', countryName: 'Vietnam', cityName: 'Da Nang', lat: 16.0544, lng: 108.2022 },
+  { regex: /hà nội|hanoi|ha noi/i, countryCode: 'VN', countryName: 'Vietnam', cityName: 'Hanoi', lat: 21.0285, lng: 105.8542 },
+  { regex: /hồ chí minh|ho chi minh|saigon|sài gòn|tp hcm|sgn/i, countryCode: 'VN', countryName: 'Vietnam', cityName: 'Ho Chi Minh City', lat: 10.7769, lng: 106.7009 },
+  { regex: /nha trang/i, countryCode: 'VN', countryName: 'Vietnam', cityName: 'Nha Trang', lat: 12.2388, lng: 109.1967 },
+  { regex: /hội an|hoi an/i, countryCode: 'VN', countryName: 'Vietnam', cityName: 'Hoi An', lat: 15.8801, lng: 108.338 },
+  { regex: /phú quốc|phu quoc/i, countryCode: 'VN', countryName: 'Vietnam', cityName: 'Phu Quoc', lat: 10.2899, lng: 103.984 },
+  { regex: /đà lạt|da lat/i, countryCode: 'VN', countryName: 'Vietnam', cityName: 'Da Lat', lat: 11.9404, lng: 108.4583 },
+];
 
 class NuiteeProvider {
   constructor() {
@@ -14,52 +32,71 @@ class NuiteeProvider {
   }
 
   /**
-   * Resolve query city into Nuitée countryCode and cityName
+   * Resolve any global city/region into Nuitée ISO countryCode, ASCII-safe cityName, and lat/lng coords.
    */
-  _resolveCityLocation(cityInput = '') {
+  _resolveCityLocation(cityInput = '', options = {}) {
     const raw = String(cityInput || '').trim();
-    const clean = raw.toLowerCase().replace(/[-_]/g, ' ');
+    const clean = raw.replace(/[-_]/g, ' ').trim();
+    let explicitCc = String(options.countryCode || '').trim().toUpperCase();
+    const explicitLat = Number.isFinite(Number(options.lat)) ? Number(options.lat) : null;
+    const explicitLng = Number.isFinite(Number(options.lng)) ? Number(options.lng) : null;
 
-    if (/đà nẵng|da nang|danang/i.test(clean)) {
-      return { countryCode: 'VN', cityName: 'Da Nang' };
-    }
-    if (/hà nội|hanoi|ha noi/i.test(clean)) {
-      return { countryCode: 'VN', cityName: 'Hanoi' };
-    }
-    if (/hồ chí minh|ho chi minh|saigon|sài gòn|tp hcm|sgn/i.test(clean)) {
-      return { countryCode: 'VN', cityName: 'Ho Chi Minh City' };
-    }
-    if (/nha trang/i.test(clean)) {
-      return { countryCode: 'VN', cityName: 'Nha Trang' };
-    }
-    if (/hội an|hoi an/i.test(clean)) {
-      return { countryCode: 'VN', cityName: 'Hoi An' };
-    }
-    if (/phú quốc|phu quoc/i.test(clean)) {
-      return { countryCode: 'VN', cityName: 'Phu Quoc' };
-    }
-    if (/đà lạt|da lat/i.test(clean)) {
-      return { countryCode: 'VN', cityName: 'Da Lat' };
-    }
-    if (/tokyo/i.test(clean)) {
-      return { countryCode: 'JP', cityName: 'Tokyo' };
-    }
-    if (/paris/i.test(clean)) {
-      return { countryCode: 'FR', cityName: 'Paris' };
-    }
-    if (/new york|nyc/i.test(clean)) {
-      return { countryCode: 'US', cityName: 'New York' };
-    }
-    if (/bangkok/i.test(clean)) {
-      return { countryCode: 'TH', cityName: 'Bangkok' };
+    let cityQuery = clean;
+    if (clean.includes(',')) {
+      const parts = clean.split(',').map((p) => p.trim()).filter(Boolean);
+      cityQuery = parts[0] || clean;
+      if (!explicitCc && parts[1]) {
+        explicitCc = resolveCountryCodeHint(parts[1]) || (parts[1].length === 2 ? parts[1].toUpperCase() : '');
+      }
     }
 
-    if (raw.includes(',')) {
-      const parts = raw.split(',').map((p) => p.trim());
-      return { countryCode: parts[1] || 'VN', cityName: parts[0] };
+    const cleanLower = cityQuery.toLowerCase();
+    for (const ov of VIETNAMESE_HOTEL_CITY_OVERRIDES) {
+      if ((!explicitCc || explicitCc === ov.countryCode) && ov.regex.test(cleanLower)) {
+        return {
+          countryCode: ov.countryCode,
+          countryName: ov.countryName,
+          cityName: ov.cityName,
+          lat: explicitLat ?? ov.lat,
+          lng: explicitLng ?? ov.lng,
+        };
+      }
     }
 
-    return { countryCode: 'VN', cityName: raw || 'Da Nang' };
+    const regional = resolveRegionalDestination(cityQuery, explicitCc);
+    if (regional) {
+      return {
+        countryCode: explicitCc || regional.countryCode,
+        countryName: regional.country || '',
+        cityName: normalizeCityKey(regional.name).replace(/\b\w/g, (c) => c.toUpperCase()),
+        lat: explicitLat ?? regional.lat,
+        lng: explicitLng ?? regional.lng,
+      };
+    }
+
+    const exonym = expandExonymQuery(cityQuery);
+    const searchTerm = exonym?.name || cityQuery;
+    const targetCc = explicitCc || exonym?.countryCode || '';
+    const hits = searchWorldCities({ query: searchTerm, countryHint: targetCc, limit: 3 });
+    if (hits.length > 0) {
+      const best = hits[0];
+      const asciiCity = normalizeCityKey(best.name).replace(/\b\w/g, (c) => c.toUpperCase());
+      return {
+        countryCode: targetCc || best.countryCode || 'US',
+        countryName: best.country || '',
+        cityName: asciiCity || best.name,
+        lat: explicitLat ?? best.lat,
+        lng: explicitLng ?? best.lng,
+      };
+    }
+
+    return {
+      countryCode: targetCc || '',
+      countryName: '',
+      cityName: normalizeCityKey(searchTerm).replace(/\b\w/g, (c) => c.toUpperCase()) || searchTerm || 'Da Nang',
+      lat: explicitLat,
+      lng: explicitLng,
+    };
   }
 
   /**
@@ -79,30 +116,60 @@ class NuiteeProvider {
       throw new Error('NUITEE_API_KEY is not configured');
     }
 
-    const { city, checkIn, checkOut, guests = 2, rooms = 1 } = query;
-    const { countryCode, cityName } = this._resolveCityLocation(city);
-
-    // 1. Fetch hotel list by city
-    const hotelListUrl = new URL(`${this.baseUrl}/data/hotels`);
-    hotelListUrl.searchParams.set('countryCode', countryCode);
-    hotelListUrl.searchParams.set('cityName', cityName);
-    hotelListUrl.searchParams.set('limit', '20');
-
-    const listRes = await fetch(hotelListUrl.toString(), {
-      method: 'GET',
-      headers: {
-        'X-API-Key': apiKey,
-        Accept: 'application/json',
-      },
+    const { city, countryCode: optCountryCode, lat: optLat, lng: optLng, checkIn, checkOut, guests = 2, currency = 'VND' } = query;
+    const reqCurrency = String(currency || 'VND').trim().toUpperCase();
+    const resolved = this._resolveCityLocation(city, {
+      countryCode: optCountryCode,
+      lat: optLat,
+      lng: optLng,
     });
+    const { countryCode, countryName, cityName, lat, lng } = resolved;
 
-    if (!listRes.ok) {
-      const errText = await listRes.text();
-      throw new Error(`Nuitée API list error (${listRes.status}): ${errText}`);
+    // 1. Fetch hotel list by countryCode + cityName when countryCode is resolved
+    let rawHotels = [];
+    if (countryCode && cityName) {
+      const hotelListUrl = new URL(`${this.baseUrl}/data/hotels`);
+      hotelListUrl.searchParams.set('countryCode', countryCode);
+      hotelListUrl.searchParams.set('cityName', cityName);
+      hotelListUrl.searchParams.set('limit', '20');
+
+      const listRes = await fetch(hotelListUrl.toString(), {
+        method: 'GET',
+        headers: {
+          'X-API-Key': apiKey,
+          Accept: 'application/json',
+        },
+      });
+
+      if (!listRes.ok) {
+        const errText = await listRes.text();
+        throw new Error(`Nuitée API list error (${listRes.status}): ${errText}`);
+      }
+
+      const listJson = await listRes.json();
+      rawHotels = Array.isArray(listJson?.data) ? listJson.data : [];
     }
 
-    const listJson = await listRes.json();
-    const rawHotels = Array.isArray(listJson?.data) ? listJson.data : [];
+    // 1b. Bounded coordinate radius retry when cityName query yields 0 hotels (islands, regions, non-ASCII towns)
+    if (rawHotels.length === 0 && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      const geoUrl = new URL(`${this.baseUrl}/data/hotels`);
+      geoUrl.searchParams.set('latitude', String(lat));
+      geoUrl.searchParams.set('longitude', String(lng));
+      geoUrl.searchParams.set('radius', '25000');
+      geoUrl.searchParams.set('limit', '20');
+
+      const geoRes = await fetch(geoUrl.toString(), {
+        method: 'GET',
+        headers: {
+          'X-API-Key': apiKey,
+          Accept: 'application/json',
+        },
+      });
+      if (geoRes.ok) {
+        const geoJson = await geoRes.json();
+        rawHotels = Array.isArray(geoJson?.data) ? geoJson.data : [];
+      }
+    }
 
     if (rawHotels.length === 0) {
       return [];
@@ -124,7 +191,7 @@ class NuiteeProvider {
           body: JSON.stringify({
             hotelIds: hotelIds.slice(0, 20),
             occupancies: [{ adults: Number(guests) || 2 }],
-            currency: 'VND',
+            currency: reqCurrency,
             guestNationality: 'VN',
             checkin: checkIn,
             checkout: checkOut,
@@ -144,7 +211,13 @@ class NuiteeProvider {
     }
 
     // 3. Map raw hotels to UnifiedHotel format
-    return rawHotels.map((h) => this._mapToUnifiedHotel(h, cityName, ratesMap.get(h.id)));
+    return rawHotels.map((h) =>
+      this._mapToUnifiedHotel(h, cityName, ratesMap.get(h.id), {
+        countryCode,
+        countryName,
+        requestedCurrency: reqCurrency,
+      })
+    );
   }
 
   /**
@@ -271,26 +344,39 @@ class NuiteeProvider {
   /**
    * Map raw Nuitée hotel and rates entity to UnifiedHotel schema
    */
-  _mapToUnifiedHotel(hotel, searchCity, rateEntry = null) {
+  _mapToUnifiedHotel(hotel, searchCity, rateEntry = null, meta = {}) {
     let pricePerNight = 0;
+    let resolvedCurrency = meta.requestedCurrency || hotel.currency || 'VND';
+    let hasLiveRate = false;
+    let breakfastIncluded;
     const availableRooms = [];
 
     if (rateEntry && Array.isArray(rateEntry.roomTypes) && rateEntry.roomTypes.length > 0) {
       let minRate = Infinity;
       for (const room of rateEntry.roomTypes) {
         const primaryRate = room.rates?.[0];
-        const rateAmount = primaryRate?.retailRate?.total?.[0]?.amount;
+        const rateTotalObj = primaryRate?.retailRate?.total?.[0];
+        const rateAmount = rateTotalObj?.amount;
+        const rateCurr = rateTotalObj?.currency || resolvedCurrency;
+        const board = primaryRate?.boardName || 'Room Only';
+        const hasBreakfast = /breakfast|bb|bed\s*&?\s*and?\s*breakfast|half\s*board|full\s*board|all\s*inclusive/i.test(
+          board
+        );
         if (rateAmount != null && rateAmount < minRate) {
           minRate = rateAmount;
+          resolvedCurrency = rateCurr;
+          breakfastIncluded = hasBreakfast;
+          hasLiveRate = true;
         }
 
         availableRooms.push({
           roomTypeId: room.roomTypeId,
           offerId: room.offerId,
           roomName: primaryRate?.name || room.roomTypeId,
-          boardName: primaryRate?.boardName || 'Room Only',
+          boardName: board,
+          breakfastIncluded: hasBreakfast,
           price: rateAmount || null,
-          currency: primaryRate?.retailRate?.total?.[0]?.currency || 'VND',
+          currency: rateCurr,
         });
       }
 
@@ -303,11 +389,16 @@ class NuiteeProvider {
     if (!pricePerNight) {
       const stars = hotel.stars || 4;
       pricePerNight = stars >= 5 ? 2800000 : stars === 4 ? 1750000 : 950000;
+      resolvedCurrency = 'VND';
+      hasLiveRate = false;
     }
 
     const mainPhoto = hotel.main_photo || FALLBACK_HOTEL_IMAGE;
     const thumbnail = hotel.thumbnail || mainPhoto;
     const images = [mainPhoto, thumbnail].filter(Boolean);
+    const resolvedCc = String(hotel.country || meta.countryCode || '').trim().toUpperCase();
+    const resolvedCity = hotel.city || searchCity;
+    const fallbackCountry = meta.countryName || (resolvedCc === 'VN' ? 'Vietnam' : resolvedCc);
 
     return {
       id: hotel.id,
@@ -315,8 +406,9 @@ class NuiteeProvider {
       platform: 'nuitee',
       name: hotel.name,
       propertyType: 'hotel',
-      city: hotel.city || searchCity,
-      address: hotel.address || `${searchCity}, Vietnam`,
+      city: resolvedCity,
+      countryCode: resolvedCc || null,
+      address: hotel.address || (fallbackCountry ? `${resolvedCity}, ${fallbackCountry}` : resolvedCity),
       starRating: hotel.stars != null ? hotel.stars : 4,
       reviewScore: hotel.rating != null ? hotel.rating : 9.0,
       reviewCount: hotel.reviewCount || 100,
@@ -326,8 +418,10 @@ class NuiteeProvider {
       thumbnailUrl: thumbnail,
       heroPhoto: mainPhoto,
       images,
-      currency: 'VND',
+      currency: resolvedCurrency,
       pricePerNight,
+      isEstimateOnly: !hasLiveRate,
+      ...(typeof breakfastIncluded === 'boolean' ? { breakfastIncluded } : {}),
       coordinates:
         hotel.latitude && hotel.longitude
           ? { lat: hotel.latitude, lng: hotel.longitude }

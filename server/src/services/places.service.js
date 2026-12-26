@@ -28,7 +28,7 @@ class PlacesService {
     const cleanQ = String(q || '').trim();
     const cleanCountry = String(country || '').trim();
     const maxItems = Math.min(50, Math.max(1, Number(limit) || 12));
-    const cacheKey = `nomadix:cities:q:${cleanQ.toLowerCase()}:${cleanCountry.toLowerCase()}:${maxItems}`;
+    const cacheKey = `nomadix:v2:cities:q:${cleanQ.toLowerCase()}:${cleanCountry.toLowerCase()}:${maxItems}`;
 
     const cached = await this.cache.get(cacheKey);
     if (Array.isArray(cached) && cached.length > 0) {
@@ -117,7 +117,10 @@ class PlacesService {
 
     const localCombined = [...curatedHits, ...ugcHits, ...cachedExternalHits];
 
-    if (localCombined.length > 0) {
+    const hasTextQuery = Boolean(query && String(query).trim());
+    const enoughLocalResults = hasTextQuery ? localCombined.length > 0 : localCombined.length >= 3;
+
+    if (enoughLocalResults) {
       const primaryTier =
         curatedHits.length > 0
           ? 'CURATED_LOCAL_DB'
@@ -139,8 +142,21 @@ class PlacesService {
       };
     }
 
-    // Complete local miss -> Tier 2 On-Demand External Provider + Auto-cache
-    const externalResults = await this.searchPlaces({ city, category, query });
+    // Sparse or empty local coverage -> enrich via external provider + auto-cache
+    let externalResults = [];
+    try {
+      externalResults = await this.searchPlaces({ city, category, query });
+    } catch (_) {
+      externalResults = [];
+    }
+    const mergedByKey = new Map();
+    const registerPlace = (item) => {
+      if (!item || !item.name) return;
+      const key = normPlaceTitle(item.name);
+      if (!key || mergedByKey.has(key)) return;
+      mergedByKey.set(key, item);
+    };
+    localCombined.forEach(registerPlace);
     const tagged = await Promise.all(
       (externalResults || []).map((p) =>
         placeUgcRepository.cacheExternalPlace({
@@ -149,16 +165,18 @@ class PlacesService {
         })
       )
     );
+    tagged.forEach(registerPlace);
+    const finalPlaces = Array.from(mergedByKey.values());
 
     return {
-      places: tagged,
+      places: finalPlaces,
       meta: {
-        tierUsed: 'EXTERNAL_ON_DEMAND',
+        tierUsed: localCombined.length > 0 ? 'HYBRID_ENRICHED' : 'EXTERNAL_ON_DEMAND',
         externalApiCalled: true,
         counts: {
-          curated: 0,
-          ugc: 0,
-          cachedExternal: 0,
+          curated: curatedHits.length,
+          ugc: ugcHits.length,
+          cachedExternal: cachedExternalHits.length,
           external: tagged.length,
         },
       },

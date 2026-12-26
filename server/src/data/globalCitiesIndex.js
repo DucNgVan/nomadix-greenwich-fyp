@@ -214,10 +214,32 @@ function resolveCountryCodeHint(hint = '') {
   return idx.countryLookup.get(norm) || '';
 }
 
+const REGIONAL_DESTINATION_ALIASES = {
+  yucatan: { name: 'Mérida', countryCode: 'MX', lat: 20.97537, lng: -89.61696, region: 'Yucatán' },
+  toscana: { name: 'Florence', countryCode: 'IT', lat: 43.77925, lng: 11.24626, region: 'Tuscany' },
+  tuscany: { name: 'Florence', countryCode: 'IT', lat: 43.77925, lng: 11.24626, region: 'Tuscany' },
+  okinawa: { name: 'Naha', countryCode: 'JP', lat: 26.2124, lng: 127.6809, region: 'Okinawa' },
+  hokkaido: { name: 'Sapporo', countryCode: 'JP', lat: 43.0618, lng: 141.3545, region: 'Hokkaido' },
+  provence: { name: 'Nice', countryCode: 'FR', lat: 43.7102, lng: 7.262, region: 'Provence-Alpes-Côte d\'Azur' },
+  andalusia: { name: 'Seville', countryCode: 'ES', lat: 37.3891, lng: -5.9845, region: 'Andalusia' },
+  scotland: { name: 'Edinburgh', countryCode: 'GB', lat: 55.9533, lng: -3.1883, region: 'Scotland' },
+  catalonia: { name: 'Barcelona', countryCode: 'ES', lat: 41.3874, lng: 2.1686, region: 'Catalonia' },
+};
+
+function resolveRegionalDestination(query = '', countryHint = '') {
+  const collapsed = collapseCityKey(query);
+  if (!collapsed) return null;
+  const reg = REGIONAL_DESTINATION_ALIASES[collapsed];
+  if (!reg) return null;
+  const ccHint = resolveCountryCodeHint(countryHint);
+  if (ccHint && reg.countryCode && ccHint !== reg.countryCode) return null;
+  return reg;
+}
+
 function expandExonymQuery(query = '') {
   const collapsed = collapseCityKey(query);
   if (!collapsed) return null;
-  return VIETNAMESE_CITY_EXONYMS[collapsed] || null;
+  return VIETNAMESE_CITY_EXONYMS[collapsed] || REGIONAL_DESTINATION_ALIASES[collapsed] || null;
 }
 
 function expandExonymPrefixMatches(query = '') {
@@ -255,9 +277,16 @@ function searchWorldCities({ query = '', countryHint = '', limit = 20 } = {}) {
   const searchTerms = [];
   const normQ = normalizeCityKey(cleanQ);
   const collapsedQ = collapseCityKey(cleanQ);
-  searchTerms.push({ norm: normQ, collapsed: collapsedQ, weight: 1 });
+  const regional = resolveRegionalDestination(cleanQ, countryHint);
+  searchTerms.push({ norm: normQ, collapsed: collapsedQ, weight: regional ? 0.5 : 1 });
 
-  if (exonym) {
+  if (regional) {
+    searchTerms.push({
+      norm: normalizeCityKey(regional.name),
+      collapsed: collapseCityKey(regional.name),
+      weight: 1.5,
+    });
+  } else if (exonym) {
     searchTerms.push({
       norm: normalizeCityKey(exonym.name),
       collapsed: collapseCityKey(exonym.name),
@@ -381,6 +410,7 @@ module.exports = {
   collapseCityKey,
   isoCodeToFlag,
   resolveCountryCodeHint,
+  resolveRegionalDestination,
   expandExonymQuery,
   expandExonymPrefixMatches,
   searchWorldCities,
@@ -388,4 +418,5 @@ module.exports = {
   getSupportedCountries,
   VIETNAMESE_CITY_EXONYMS,
   VIETNAMESE_COUNTRY_ALIASES,
+  REGIONAL_DESTINATION_ALIASES,
 };

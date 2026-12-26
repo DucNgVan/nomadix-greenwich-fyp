@@ -173,7 +173,51 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
     expect(callArg.linkedBookings?.hotelBooking?.voucherCode).toBe('HTL-VTE88');
   });
 
-  it('RED-TD180-WEB-02: Shows non-blocking Book Flight / Book Hotel actions in Wizard & PlanDetailPage checklist and prefills FlightsPage', async () => {
+  it('RED-TD180-WEB-02: Shows Editorial readiness question + In-Plan Quick Book actions without leaving /plan, and PlanDetailPage opens in-place Quick Book modal', async () => {
+    const searchFlightsMock = vi.fn().mockResolvedValue([
+      {
+        id: 'qf-vte-1',
+        airlineName: 'Vietnam Airlines',
+        flightNumber: 'VN 921',
+        origin: 'SGN',
+        destination: 'VTE',
+        departureTime: '2027-04-10T09:00:00+07:00',
+        arrivalTime: '2027-04-10T11:00:00+07:00',
+        durationMinutes: 120,
+        stops: 0,
+        price: { amount: 2750000, currency: 'VND' },
+      },
+    ]);
+    const searchHotelsMock = vi.fn().mockResolvedValue([
+      {
+        id: 'qh-vte-1',
+        name: 'Settha Palace Vientiane',
+        city: 'Vientiane',
+        address: '6 Pang Kham St, Vientiane',
+        pricePerNight: 2400000,
+        currency: 'VND',
+        breakfastIncluded: true,
+        lat: 17.9675,
+        lng: 102.6092,
+      },
+    ]);
+    useBookingStore.setState({
+      searchFlights: searchFlightsMock,
+      searchHotels: searchHotelsMock,
+    });
+    usePaymentStore.setState({
+      cards: [
+        {
+          id: 'card-quick-1',
+          last4: '4242',
+          brand: 'VISA',
+          holderName: 'Duc Nguyen',
+          expiry: '12/29',
+          isDefault: true,
+        },
+      ],
+    });
+
     const { container } = render(
       <MemoryRouter initialEntries={['/plan']}>
         <Routes>
@@ -202,14 +246,31 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
     // Non-blocking: Next step remains enabled even without bookings
     expect(screen.getByTestId('web-wizard-next-btn')).not.toBeDisabled();
 
-    // Clicking "Book Flight" stores planBookingFlow and navigates to prefilled FlightsPage
-    fireEvent.click(screen.getByTestId('web-wizard-book-flight-btn'));
+    // Clicking "Book Hotel" MUST open In-Plan Quick Book Modal WITHOUT leaving /plan or closing Wizard!
+    fireEvent.click(screen.getByTestId('web-wizard-book-hotel-btn'));
     await waitFor(() => {
-      expect(screen.getByTestId('web-flights-return-to-plan-banner')).toBeInTheDocument();
+      expect(screen.getByTestId('web-inplan-quickbook-modal')).toBeInTheDocument();
     });
-    expect(useBookingStore.getState().planBookingFlow?.destinationIata).toBe('VTE');
+    expect(screen.queryByTestId('web-flights-return-to-plan-banner')).not.toBeInTheDocument();
+    expect(screen.getByTestId('web-city-search-input')).toBeInTheDocument();
 
-    // PlanDetailPage also shows checklist for unbooked trips
+    // Selecting & booking the hotel inside Quick Book stays inside Wizard & auto-fills Step 2 Stay!
+    await waitFor(() => {
+      expect(screen.getByTestId('quickbook-select-qh-vte-1')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('quickbook-select-qh-vte-1'));
+    fireEvent.click(screen.getByTestId('quickbook-confirm-pay-btn'));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('web-inplan-quickbook-modal')).not.toBeInTheDocument();
+    });
+    expect(useBookingStore.getState().bookedHotels).toHaveLength(1);
+
+    fireEvent.click(screen.getByTestId('web-wizard-next-btn'));
+    expect((screen.getByTestId('web-stay-name-input') as HTMLInputElement).value).toBe('Settha Palace Vientiane');
+
+    // PlanDetailPage checklist also opens Quick Book modal right in-place without navigating out of /plan/:tripId
+    const linkSpy = vi.fn().mockResolvedValue(true);
     const tripNoBookings = {
       id: 'trip-vte-no-bk',
       title: 'Vientiane Unbooked Trip',
@@ -227,6 +288,7 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
       trips: [tripNoBookings],
       selectedTrip: tripNoBookings,
       selectTrip: vi.fn().mockResolvedValue(tripNoBookings),
+      linkBookingToTrip: linkSpy,
     });
 
     render(
@@ -240,5 +302,108 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
     expect(screen.getByTestId('web-plan-booking-checklist')).toBeInTheDocument();
     expect(screen.getByTestId('web-checklist-book-flight-btn')).toBeInTheDocument();
     expect(screen.getByTestId('web-checklist-book-hotel-btn')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('web-checklist-book-flight-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('web-inplan-quickbook-modal')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('quickbook-select-qf-vte-1')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('quickbook-select-qf-vte-1'));
+    fireEvent.click(screen.getByTestId('quickbook-confirm-pay-btn'));
+
+    await waitFor(() => {
+      expect(linkSpy).toHaveBeenCalledWith(
+        'trip-vte-no-bk',
+        expect.objectContaining({
+          arrivalFlight: expect.objectContaining({ flightNumber: 'VN 921' }),
+        })
+      );
+    });
+  });
+
+  it('RED-TD182-WEB-P3-FAILCLOSED: usePaymentStore fails closed on HTTP card decline and PaymentReturnPage preserves VNPay key until trip link succeeds', async () => {
+    const apiModule = await import('../../src/api/client');
+    const postSpy = vi.spyOn(apiModule.default, 'post').mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 402, data: { message: 'Card declined by issuer' } },
+    });
+
+    await expect(
+      usePaymentStore.getState().processCheckoutPayment({
+        bookingType: 'FLIGHT',
+        amount: 2500000,
+        currency: 'VND',
+        paymentMethod: 'STRIPE',
+        cardLast4: '4242',
+      })
+    ).rejects.toBeTruthy();
+
+    postSpy.mockRestore();
+
+    // PaymentReturnPage keeps PENDING_VNPAY_BOOKING_KEY if itinerary attachment fails, allowing retry!
+    const { PENDING_VNPAY_BOOKING_KEY } = await import('../../src/stores/payment.store');
+    const PaymentReturnPage = (await import('../../src/pages/booking/PaymentReturnPage')).default;
+    const failingLink = vi.fn().mockRejectedValueOnce(new Error('Network error linking trip')).mockResolvedValueOnce(true);
+    useItineraryStore.setState({ linkBookingToTrip: failingLink });
+
+    sessionStorage.setItem(
+      PENDING_VNPAY_BOOKING_KEY,
+      JSON.stringify({
+        kind: 'HOTEL',
+        tripId: 'trip-vnp-attach-1',
+        returnPath: '/plan/trip-vnp-attach-1',
+        payload: {
+          id: 'htl-vnp-1',
+          voucherCode: 'HTL-VNP99',
+          hotel: { id: 'h-vnp', name: 'Mérida Sanctuary', city: 'Mérida', pricePerNight: 2100000 },
+          checkIn: '2027-04-10',
+          checkOut: '2027-04-12',
+          guests: 2,
+          rooms: 1,
+          guestName: 'Duc Nguyen',
+          totalAmount: 4200000,
+          paymentRef: 'NX-VNP-PEND',
+          bookedAt: '2026-12-26T00:00:00Z',
+        },
+      })
+    );
+
+    const verifySpy = vi.spyOn(apiModule.default, 'post').mockResolvedValueOnce({
+      receipt: {
+        transactionReference: 'NX-PAY-VNP-LINK',
+        bookingType: 'HOTEL',
+        amount: 4200000,
+        currency: 'VND',
+        paymentMethod: 'VNPAY',
+        status: 'SUCCESS',
+        paidAt: '2026-12-26T01:00:00Z',
+      },
+    });
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/payment/return?vnp_TxnRef=NX-PAY-VNP-LINK&vnp_ResponseCode=00&vnp_SecureHash=validhash',
+        ]}
+      >
+        <Routes>
+          <Route path="/payment/return" element={<PaymentReturnPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('vnpay-link-retry-btn')).toBeInTheDocument();
+    });
+    expect(sessionStorage.getItem(PENDING_VNPAY_BOOKING_KEY)).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('vnpay-link-retry-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('vnpay-return-success')).toBeInTheDocument();
+    });
+    expect(sessionStorage.getItem(PENDING_VNPAY_BOOKING_KEY)).toBeNull();
+    verifySpy.mockRestore();
   });
 });

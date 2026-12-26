@@ -135,6 +135,10 @@ const flightSearchSchema = Joi.object({
 const hotelSearchSchema = Joi.object({
   city: Joi.string().min(2).optional(),
   destination: Joi.string().min(2).optional(),
+  countryCode: Joi.string().trim().min(2).max(3).optional(),
+  lat: Joi.number().min(-90).max(90).optional(),
+  lng: Joi.number().min(-180).max(180).optional(),
+  currency: Joi.string().trim().uppercase().length(3).optional(),
   checkIn: Joi.string()
     .isoDate()
     .required()

@@ -33,7 +33,7 @@ import {
   PENDING_VNPAY_BOOKING_KEY,
 } from '../../stores/payment.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { formatVND } from '../../utils/format';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
 import apiClient from '../../api/client';
 import FlightTicketCard from '../../components/booking/FlightTicketCard';
 
@@ -157,14 +157,13 @@ const formatDealDuration = (minutes?: number): string => {
 const formatDealPrice = (priceObj?: { amount: number; currency: string } | number): string => {
   if (!priceObj && priceObj !== 0) return '—';
   const amount = typeof priceObj === 'number' ? priceObj : priceObj.amount ?? 0;
-  const currency = typeof priceObj === 'object' ? priceObj?.currency : 'VND';
-  if (currency === 'USD' || (amount < 1000 && currency !== 'VND')) {
-    return `$${amount}`;
-  }
-  return formatVND(amount);
+  const currency = typeof priceObj === 'object' ? priceObj?.currency || 'VND' : 'VND';
+  return formatDisplayMoney(amount, currency);
 };
 
 export default function FlightsPage() {
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
   const navigate = useNavigate();
   const authUser = useAuthStore((s) => s.user);
   const {
@@ -735,7 +734,7 @@ export default function FlightsPage() {
                 onClick={() => setMaxPrice(null)}
                 className="px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800"
               >
-                Max {formatVND(maxPrice)} ×
+                Max {formatDisplayMoney(maxPrice, 'VND')} ×
               </button>
             )}
           </div>
@@ -1075,7 +1074,7 @@ export default function FlightsPage() {
                   </div>
                   <div className="flex justify-between text-xs text-slate-300 pt-2 border-t border-white/15">
                     <span>{passengerName || authUser?.fullName}</span>
-                    <span>Seat {selectedSeat} · {formatVND(computedTotal)}</span>
+                    <span>Seat {selectedSeat} · {formatDisplayMoney(computedTotal, selectedFlight.price?.currency || 'VND')}</span>
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -1158,7 +1157,7 @@ export default function FlightsPage() {
                           <div className="text-xs text-slate-500 mt-0.5">{tier.perks}</div>
                         </div>
                         <div className="font-mono text-sm font-extrabold text-[#0B7A75]">
-                          {formatVND(Number(selectedFlight.price?.amount || 0) * tier.multiplier)}
+                          {formatDisplayMoney(Number(selectedFlight.price?.amount || 0) * tier.multiplier, selectedFlight.price?.currency || 'VND')}
                         </div>
                       </button>
                     ))}
@@ -1197,7 +1196,7 @@ export default function FlightsPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span>Airbus A321 Cabin · Selected: <strong className="font-mono text-[#0B7A75]">{selectedSeat}</strong></span>
-                      <span className="text-slate-500">Seat Fee: {formatVND(seatFee)}</span>
+                      <span className="text-slate-500">Seat Fee: {formatDisplayMoney(seatFee, 'VND')}</span>
                     </div>
                     <div
                       data-testid="web-seat-map-grid"
@@ -1396,7 +1395,11 @@ export default function FlightsPage() {
                     <div className="rounded-xl bg-[#F5F6F2] dark:bg-[#121316] p-3.5 flex items-center justify-between text-xs font-bold">
                       <span>Total Due ({passengers}x · Seat {selectedSeat})</span>
                       <span className="font-mono text-base font-extrabold text-[#0B7A75]">
-                        {formatVND(computedTotal)}
+                        {formatDisplayMoney(
+                          computedTotal,
+                          selectedFlight.price?.currency || 'VND',
+                          paymentMethod === 'VNPAY' ? 'VND' : undefined
+                        )}
                       </span>
                     </div>
                   </div>
@@ -1407,7 +1410,11 @@ export default function FlightsPage() {
                   <div>
                     <div className="text-[10px] font-bold uppercase text-slate-500">Total</div>
                     <div className="font-mono text-base font-extrabold text-[#0B7A75]">
-                      {formatVND(computedTotal)}
+                      {formatDisplayMoney(
+                        computedTotal,
+                        selectedFlight.price?.currency || 'VND',
+                        paymentMethod === 'VNPAY' ? 'VND' : undefined
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

@@ -22,6 +22,8 @@ import LucideIcon from '../../components/common/LucideIcon';
 import { FlightIcon, SparkleIcon } from '../../components/common/NomadixIcons';
 import { useBookingStore } from '../../stores/booking.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 import {
   resolveAirportCode,
   searchAirports,
@@ -56,15 +58,15 @@ const formatDealPrice = (priceObj) => {
   if (!priceObj && priceObj !== 0) return '—';
   if (typeof priceObj === 'string') return priceObj;
   const amount = typeof priceObj === 'number' ? priceObj : (priceObj.amount ?? 0);
-  const currency = typeof priceObj === 'object' ? priceObj?.currency : 'VND';
-  if (currency === 'USD' || (amount < 1000 && currency !== 'VND')) {
-    return `$${amount}`;
-  }
-  return `${Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')} ₫`;
+  const currency = typeof priceObj === 'object' ? (priceObj?.currency || 'VND') : 'VND';
+  return formatDisplayMoney(amount, currency);
 };
 
 export default function FlightSearchScreen({ navigation }) {
   const { mode, colors: themeColors } = useThemeStore();
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
+  const { t } = useT();
   const isDark = mode === 'dark';
   const [tripType, setTripType] = useState('one_way'); // 'one_way' | 'round_trip'
   const [origin, setOrigin] = useState('');

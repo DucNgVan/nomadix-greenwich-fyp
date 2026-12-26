@@ -12,7 +12,7 @@ import {
 import { TripItinerary } from '../../stores/itinerary.store';
 import { useExpenseStore } from '../../stores/expense.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { formatVND } from '../../utils/format';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
 
 interface Props {
   trip: TripItinerary;
@@ -22,6 +22,8 @@ interface Props {
 type SplitMode = 'EQUAL' | 'EXACT' | 'ITEMIZED';
 
 export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
   const authUser = useAuthStore((s) => s.user);
   const {
     expensesByTrip,
@@ -161,7 +163,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
               Total Squad Spend
             </div>
             <div className="font-mono text-2xl font-extrabold text-[#0B7A75] dark:text-emerald-400">
-              {formatVND(summary.totalSpend)}
+              {formatDisplayMoney(summary.totalSpend, 'VND')}
             </div>
           </div>
         </div>
@@ -220,7 +222,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                       <span>{s.toName}</span>
                     </div>
                     <div className="font-mono text-sm font-black text-[#0B7A75] mt-0.5">
-                      {formatVND(s.amount)}
+                      {formatDisplayMoney(s.amount, 'VND')}
                     </div>
                   </div>
                   {!isViewerReadOnly && (
@@ -268,7 +270,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                     </div>
                   </div>
                   <div className="font-mono text-sm font-extrabold text-[#0E1B2C] dark:text-white shrink-0">
-                    {formatVND(exp.amount)}
+                    {formatDisplayMoney(exp.amount, 'VND')}
                   </div>
                 </div>
               ))}

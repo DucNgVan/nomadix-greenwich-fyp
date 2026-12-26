@@ -7,6 +7,7 @@ import HotelsPage from '../../src/pages/booking/HotelsPage';
 import { useBookingStore } from '../../src/stores/booking.store';
 import { usePaymentStore } from '../../src/stores/payment.store';
 import { useAuthStore } from '../../src/stores/auth.store';
+import { usePlacesStore } from '../../src/stores/places.store';
 
 describe('Phase W2 RED: Global Flights (186+ Airports, Multi-Leg, 4-Step Checkout) & Global Hotels (Gallery, Reviews & Voucher)', () => {
   beforeEach(() => {
@@ -216,6 +217,66 @@ describe('Phase W2 RED: Global Flights (186+ Airports, Multi-Leg, 4-Step Checkou
       expect.objectContaining({
         origin: 'HAN',
         destination: 'DAD',
+      })
+    );
+  });
+
+  it('RED-TD182-WEB-HOTEL-01: HotelsPage offers worldwide city autocomplete and forwards selected countryCode, lat, lng while ignoring stale search responses', async () => {
+    const searchHotelsMock = vi.fn().mockResolvedValue([]);
+    useBookingStore.setState({ searchHotels: searchHotelsMock });
+
+    let resolveOlder!: (v: unknown) => void;
+    const olderPromise = new Promise((r) => {
+      resolveOlder = r;
+    });
+    const newerResult = [
+      {
+        id: 'city-merida-mx',
+        name: 'Mérida',
+        country: 'Mexico',
+        countryCode: 'MX',
+        lat: 20.9754,
+        lng: -89.617,
+      },
+    ];
+    const searchGlobalCitiesMock = vi
+      .fn()
+      .mockImplementationOnce(() => olderPromise)
+      .mockResolvedValueOnce(newerResult);
+
+    usePlacesStore.setState({ searchGlobalCities: searchGlobalCitiesMock });
+
+    render(
+      <MemoryRouter>
+        <HotelsPage />
+      </MemoryRouter>
+    );
+
+    // Quick international chip London must exist cleanly
+    expect(screen.getByTestId('web-hotel-city-chip-London')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('web-hotel-summary-card').querySelector('button')!);
+    const cityInput = screen.getByTestId('web-hotel-city-input');
+    fireEvent.change(cityInput, { target: { value: 'Yuc' } });
+    fireEvent.change(cityInput, { target: { value: 'Yucatan' } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('web-hotel-city-option-city-merida-mx')).toBeInTheDocument();
+    });
+
+    // Resolve older stale query AFTER newer query settled — must NOT overwrite Mérida!
+    resolveOlder([{ id: 'stale-salmoral', name: 'Ejido Yucatán', country: 'Mexico', countryCode: 'MX', lat: 19.34, lng: -96.36 }]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/Ejido Yucatán/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('web-hotel-city-option-city-merida-mx'));
+
+    expect(searchHotelsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        city: 'Mérida',
+        countryCode: 'MX',
+        lat: 20.9754,
+        lng: -89.617,
       })
     );
   });

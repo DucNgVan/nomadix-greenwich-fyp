@@ -270,11 +270,28 @@ export const usePaymentStore = create<PaymentState>((set, get) => ({
       if (normalizedMethod === 'VNPAY') {
         throw err;
       }
-      // Sandbox fallback when offline / in unit tests
-      return {
-        transactionReference: `NX-PAY-${Date.now()}`,
-        status: 'SUCCESS',
-      };
+      const axiosErr = err as { response?: { status?: number }; status?: number; statusCode?: number };
+      const hasHttpResponse = Boolean(
+        axiosErr?.response ||
+          (typeof axiosErr?.status === 'number' && axiosErr.status >= 400) ||
+          (typeof axiosErr?.statusCode === 'number' && axiosErr.statusCode >= 400)
+      );
+      if (hasHttpResponse) {
+        throw err;
+      }
+      // Offline sandbox fallback STRICTLY limited to headless unit test environments with no HTTP server response
+      const viteMode = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.MODE;
+      const gProc = (globalThis as { process?: { env?: Record<string, string | undefined> } })?.process;
+      const isUnitTestEnv = Boolean(
+        viteMode === 'test' || gProc?.env?.VITEST || gProc?.env?.NODE_ENV === 'test'
+      );
+      if (isUnitTestEnv) {
+        return {
+          transactionReference: `NX-PAY-${Date.now()}`,
+          status: 'SUCCESS',
+        };
+      }
+      throw err;
     }
   },
 

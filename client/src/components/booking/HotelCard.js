@@ -3,16 +3,19 @@ import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
 
 const DEFAULT_HOTEL_IMG = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600';
 
-const formatCurrency = (amount) => {
-  if (typeof amount !== 'number') return '0 ₫';
-  return amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ₫';
+const formatCurrency = (amount, sourceCurrency = 'VND') => {
+  if (typeof amount !== 'number') return formatDisplayMoney(0, sourceCurrency);
+  return formatDisplayMoney(amount, sourceCurrency);
 };
 
 export default function HotelCard({ hotel, onSelect, testID }) {
   const { mode, colors: themeColors } = useThemeStore();
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
 
   if (!hotel) return null;
 
@@ -103,7 +106,7 @@ export default function HotelCard({ hotel, onSelect, testID }) {
         <View style={styles.footerRow}>
           <View style={styles.footerPriceCol}>
             <Text style={[styles.pricePerNightText, { color: themeColors.textMuted }]} numberOfLines={1}>
-              {formatCurrency(priceNight)} / night
+              {formatCurrency(priceNight, hotel.currency || 'VND')} / night
             </Text>
             <Text
               style={styles.totalPriceText}
@@ -111,7 +114,7 @@ export default function HotelCard({ hotel, onSelect, testID }) {
               adjustsFontSizeToFit
               minimumFontScale={0.78}
             >
-              {formatCurrency(totalPrice)} <Text style={{ fontSize: 13, fontWeight: '500', color: themeColors.textMuted }}>total</Text>
+              {formatCurrency(totalPrice, hotel.currency || 'VND')} <Text style={{ fontSize: 13, fontWeight: '500', color: themeColors.textMuted }}>total</Text>
             </Text>
           </View>
 

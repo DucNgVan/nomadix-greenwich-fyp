@@ -9,15 +9,18 @@ import {
   Alert,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 import { ChevronLeftIcon, CheckIcon } from '../../components/common/NomadixIcons';
 import { REDESIGN_THEME } from '../../theme/designTokens';
 
 export default function AppSettingsModal({ visible, onClose }) {
   const { mode, setThemeMode } = useThemeStore();
   const isDark = mode === 'dark';
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency || 'VND');
+  const setDisplayCurrency = useCurrencyStore((s) => s.setDisplayCurrency);
+  const { t, language, setLanguage } = useT();
 
-  const [selectedCurrency, setSelectedCurrency] = useState('VND');
-  const [selectedLanguage, setSelectedLanguage] = useState('vi');
   const [flightAlerts, setFlightAlerts] = useState(true);
   const [priceAlerts, setPriceAlerts] = useState(true);
   const [squadAlerts, setSquadAlerts] = useState(true);
@@ -37,11 +40,16 @@ export default function AppSettingsModal({ visible, onClose }) {
     { code: 'VND', label: 'VND (₫)', symbol: '₫' },
     { code: 'USD', label: 'USD ($)', symbol: '$' },
     { code: 'EUR', label: 'EUR (€)', symbol: '€' },
+    { code: 'GBP', label: 'GBP (£)', symbol: '£' },
+    { code: 'JPY', label: 'JPY (¥)', symbol: '¥' },
+    { code: 'KRW', label: 'KRW (₩)', symbol: '₩' },
+    { code: 'THB', label: 'THB (฿)', symbol: '฿' },
+    { code: 'SGD', label: 'SGD (S$)', symbol: 'S$' },
   ];
 
   const languages = [
-    { code: 'vi', label: 'Tiếng Việt', flag: '🇻🇳' },
-    { code: 'en', label: 'English', flag: '🇬🇧' },
+    { code: 'en', label: 'English', flag: 'EN' },
+    { code: 'vi', label: 'Tiếng Việt', flag: 'VI' },
   ];
 
   return (
@@ -63,7 +71,7 @@ export default function AppSettingsModal({ visible, onClose }) {
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Section: Appearance */}
-        <Text style={[styles.sectionTitle, { color: textMuted }]}>APPEARANCE & THEME</Text>
+        <Text style={[styles.sectionTitle, { color: textMuted }]}>{t('settings.appearance')}</Text>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
           <View style={[styles.segmentedWrapper, { backgroundColor: isDark ? '#1C1D21' : '#EAECEF' }]}>
             <TouchableOpacity
@@ -82,7 +90,7 @@ export default function AppSettingsModal({ visible, onClose }) {
                   mode === 'light' && styles.segmentTextActive,
                 ]}
               >
-                Light Mode
+                {t('settings.lightMode')}
               </Text>
             </TouchableOpacity>
 
@@ -102,23 +110,23 @@ export default function AppSettingsModal({ visible, onClose }) {
                   mode === 'dark' && styles.segmentTextActive,
                 ]}
               >
-                Dark Mode
+                {t('settings.darkMode')}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Section: Currency */}
-        <Text style={[styles.sectionTitle, { color: textMuted }]}>DISPLAY CURRENCY</Text>
+        <Text style={[styles.sectionTitle, { color: textMuted }]}>{t('settings.currency')}</Text>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
           {currencies.map((curr) => {
-            const isSelected = selectedCurrency === curr.code;
+            const isSelected = displayCurrency === curr.code;
             return (
               <TouchableOpacity
                 key={curr.code}
                 testID={`settings-currency-${curr.code}`}
                 style={styles.optionRow}
-                onPress={() => setSelectedCurrency(curr.code)}
+                onPress={() => setDisplayCurrency?.(curr.code, { manual: true })}
                 activeOpacity={0.7}
               >
                 <View style={styles.optionLeft}>
@@ -138,16 +146,16 @@ export default function AppSettingsModal({ visible, onClose }) {
         </View>
 
         {/* Section: Language */}
-        <Text style={[styles.sectionTitle, { color: textMuted }]}>APPLICATION LANGUAGE</Text>
+        <Text style={[styles.sectionTitle, { color: textMuted }]}>{t('settings.language')}</Text>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
           {languages.map((lang) => {
-            const isSelected = selectedLanguage === lang.code;
+            const isSelected = language === lang.code;
             return (
               <TouchableOpacity
                 key={lang.code}
                 testID={`settings-lang-${lang.code}`}
                 style={styles.optionRow}
-                onPress={() => setSelectedLanguage(lang.code)}
+                onPress={() => setLanguage?.(lang.code)}
                 activeOpacity={0.7}
               >
                 <View style={styles.optionLeft}>

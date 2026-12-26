@@ -123,12 +123,17 @@ class NormalizerService {
       name: raw.name,
       propertyType: raw.propertyType || 'hotel',
       city: raw.city,
+      countryCode: raw.countryCode || null,
       address: raw.address,
       starRating: raw.starRating || 3,
       reviewScore: raw.reviewScore || 8.0,
       reviewCount: raw.reviewCount || 100,
       pricePerNight,
-      currency: 'VND',
+      currency: raw.currency || 'VND',
+      isEstimateOnly: Boolean(raw.isEstimateOnly),
+      ...(typeof raw.breakfastIncluded === 'boolean'
+        ? { breakfastIncluded: raw.breakfastIncluded }
+        : {}),
       thumbnailUrl: raw.thumbnailUrl || raw.heroPhoto || null,
       heroPhoto: raw.heroPhoto || raw.thumbnailUrl || null,
       images: raw.images || (raw.thumbnailUrl ? [raw.thumbnailUrl] : []),

@@ -1,4 +1,25 @@
 const { calculateHaversineDistance, estimateTransitTime } = require('../../utils/geo.util');
+const { formatAirportLocalTime } = require('../../data/globalAirports');
+
+function inferMealType(timeSlot, startMinutes, item = {}) {
+  const slot = String(timeSlot || '').toUpperCase();
+  if (slot === 'BREAKFAST') return 'Breakfast';
+  if (slot === 'LUNCH') return 'Lunch';
+  if (slot === 'DINNER') return 'Dinner';
+  const isDining = Boolean(
+    item.isMeal ||
+      /food|restaurant|dining|cafe|bistro|bakery|eatery|noodle|phở|bún|cơm|quán/i.test(
+        String(item.category || item.categoryName || '')
+      )
+  );
+  if (!isDining && !item.mealType) return item.mealType;
+  if (typeof startMinutes === 'number') {
+    if (startMinutes < 11 * 60) return 'Breakfast';
+    if (startMinutes <= 15 * 60 + 30) return 'Lunch';
+    return 'Dinner';
+  }
+  return item.mealType || 'Lunch';
+}
 
 const SLOT_ORDER = {
   BREAKFAST: 0,
@@ -99,19 +120,26 @@ function parseClockMinutes(clockStr) {
   return h * 60 + min;
 }
 
-function extractIsoClockMinutes(rawTimestamp) {
+function extractIsoClockMinutes(rawTimestamp, airportOrCity = '') {
   if (!rawTimestamp) return null;
   const str = String(rawTimestamp).trim();
   const clock = parseClockMinutes(str);
   if (clock !== null) return clock;
-  const isoWall = str.match(/T(\d{2}):(\d{2})/);
-  if (isoWall) {
-    const hh = Number(isoWall[1]);
-    const mm = Number(isoWall[2]);
-    if (Number.isFinite(hh) && Number.isFinite(mm) && hh < 24 && mm < 60) {
-      return hh * 60 + mm;
+  // Preserve explicit non-UTC numeric timezone offsets (+07:00, -05:00) verbatim
+  if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?[+-]\d{2}:?\d{2}$/.test(str)) {
+    const isoWall = str.match(/T(\d{2}):(\d{2})/);
+    if (isoWall) {
+      const hh = Number(isoWall[1]);
+      const mm = Number(isoWall[2]);
+      if (Number.isFinite(hh) && Number.isFinite(mm) && hh < 24 && mm < 60) {
+        return hh * 60 + mm;
+      }
     }
   }
+  // Resolve UTC Z or Date instances to destination/origin airport IANA local wall clock
+  const localClock = formatAirportLocalTime(str, airportOrCity);
+  const localParsed = parseClockMinutes(localClock);
+  if (localParsed !== null) return localParsed;
   const parsed = new Date(str);
   if (!Number.isNaN(parsed.getTime())) {
     return parsed.getHours() * 60 + parsed.getMinutes();
@@ -119,22 +147,25 @@ function extractIsoClockMinutes(rawTimestamp) {
   return null;
 }
 
-function computeFlightWindowBounds(linkedBookings, dayNum, daysTotal) {
+function computeFlightWindowBounds(linkedBookings, dayNum, daysTotal, destinationCity = '') {
   const arrivalFlight = linkedBookings?.arrivalFlight || null;
   const returnFlight = linkedBookings?.returnFlight || null;
+  const arrivalLoc = arrivalFlight?.destination || destinationCity || '';
+  const departureLoc = returnFlight?.origin || destinationCity || '';
+
   const rawArrivalMins =
     dayNum === 1 && arrivalFlight?.arrivalTime
-      ? extractIsoClockMinutes(arrivalFlight.arrivalTime)
+      ? extractIsoClockMinutes(arrivalFlight.arrivalTime, arrivalLoc)
       : null;
   const arrivalFloorMins =
-    rawArrivalMins !== null ? Math.min(20 * 60 + 30, rawArrivalMins + 60) : null;
+    rawArrivalMins !== null ? Math.min(23 * 60 + 59, rawArrivalMins + 60) : null;
 
   const rawDepartureMins =
     dayNum === daysTotal && returnFlight?.departureTime
-      ? extractIsoClockMinutes(returnFlight.departureTime)
+      ? extractIsoClockMinutes(returnFlight.departureTime, departureLoc)
       : null;
   const departureCutoffMins =
-    rawDepartureMins !== null ? Math.max(8 * 60 + 30, rawDepartureMins - 120) : null;
+    rawDepartureMins !== null ? Math.max(0, rawDepartureMins - 120) : null;
 
   return {
     arrivalFlight,
@@ -594,7 +625,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       arrivalFloorMins,
       departureMins,
       departureCutoffMins,
-    } = computeFlightWindowBounds(linkedBookings, dayNum, balancedInputDays.length);
+    } = computeFlightWindowBounds(linkedBookings, dayNum, balancedInputDays.length, options.city);
 
     if (arrivalFloorMins !== null) {
       for (let i = rawItems.length - 1; i >= 0; i -= 1) {
@@ -603,6 +634,10 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
         if (slot === 'BREAKFAST' && arrivalFloorMins >= 10 * 60) rawItems.splice(i, 1);
         else if (slot === 'MORNING' && arrivalFloorMins >= 12 * 60) rawItems.splice(i, 1);
         else if (slot === 'LUNCH' && arrivalFloorMins >= 14 * 60 + 15) rawItems.splice(i, 1);
+        else if (slot === 'AFTERNOON' && arrivalFloorMins >= 17 * 60 + 30) rawItems.splice(i, 1);
+        else if (slot === 'SUNSET' && arrivalFloorMins >= 18 * 60 + 30) rawItems.splice(i, 1);
+        else if (slot === 'DINNER' && arrivalFloorMins >= 20 * 60 + 45) rawItems.splice(i, 1);
+        else if (slot === 'EVENING' && arrivalFloorMins >= 22 * 60) rawItems.splice(i, 1);
       }
     }
 
@@ -610,13 +645,17 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       for (let i = rawItems.length - 1; i >= 0; i -= 1) {
         if (rawItems[i].isAnchor || rawItems[i].activityType === 'FLIGHT_DEPARTURE') continue;
         const slot = String(rawItems[i].timeSlot || 'MORNING').toUpperCase();
-        if ((slot === 'DINNER' || slot === 'EVENING') && departureCutoffMins <= 17 * 60 + 30) {
+        if ((slot === 'DINNER' || slot === 'EVENING') && departureCutoffMins <= 18 * 60) {
           rawItems.splice(i, 1);
-        } else if (slot === 'SUNSET' && departureCutoffMins <= 15 * 60 + 30) {
+        } else if (slot === 'SUNSET' && departureCutoffMins <= 16 * 60 + 30) {
           rawItems.splice(i, 1);
-        } else if (slot === 'AFTERNOON' && departureCutoffMins <= 13 * 60 + 30) {
+        } else if (slot === 'AFTERNOON' && departureCutoffMins <= 14 * 60) {
           rawItems.splice(i, 1);
-        } else if (slot === 'LUNCH' && departureCutoffMins <= 11 * 60 + 30) {
+        } else if (slot === 'LUNCH' && departureCutoffMins <= 12 * 60) {
+          rawItems.splice(i, 1);
+        } else if (slot === 'MORNING' && departureCutoffMins <= 10 * 60) {
+          rawItems.splice(i, 1);
+        } else if (slot === 'BREAKFAST' && departureCutoffMins <= 8 * 60 + 30) {
           rawItems.splice(i, 1);
         }
       }
@@ -754,16 +793,6 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
         : firstSlotFloor;
     let cursorMins =
       arrivalFloorMins !== null ? Math.max(baseStartCursor, arrivalFloorMins) : baseStartCursor;
-    let totalTourDistanceKm = 0;
-    let totalLoopDistanceKm = 0;
-
-    // First leg: Base Hub -> Stop 1
-    const baseDepartureLeg = finalItems[0]
-      ? buildTransitLeg(baseHub, finalItems[0], Math.max(0, cursorMins - 20))
-      : null;
-    if (baseDepartureLeg) {
-      totalLoopDistanceKm += baseDepartureLeg.distanceKm;
-    }
 
     let scheduledItems = finalItems.map((item, idx) => {
       const floor =
@@ -779,6 +808,12 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       if (arrivalFloorMins !== null && !item.isAnchor && cursorMins < arrivalFloorMins) {
         cursorMins = arrivalFloorMins;
       }
+      // Keep meal clocks realistic if previous stop finished slightly late/early
+      if (!item.isAnchor) {
+        if (item.timeSlot === 'LUNCH' && cursorMins < 11 * 60) cursorMins = 11 * 60;
+        if (item.timeSlot === 'DINNER' && cursorMins < 17 * 60 + 30) cursorMins = 17 * 60 + 30;
+        if (item.timeSlot === 'DINNER' && cursorMins > 21 * 60 + 30) cursorMins = 21 * 60 + 30;
+      }
 
       const rawDurMins = parseDurationMinutes(item);
       const durMins =
@@ -789,33 +824,14 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       const endMins = startMins + durMins;
 
       const bufferMinutes = idx < finalItems.length - 1 ? pace.bufferMinutes : 0;
-      let transitToNext = null;
       const nextItem = finalItems[idx + 1];
 
       if (nextItem) {
         const leg = buildTransitLeg(item, nextItem, endMins);
         if (leg) {
-          totalTourDistanceKm += leg.distanceKm;
-          totalLoopDistanceKm += leg.distanceKm;
-          transitToNext = leg;
           cursorMins = endMins + leg.durationMinutes + bufferMinutes;
         } else {
           cursorMins = endMins + 15 + bufferMinutes;
-        }
-      }
-
-      const isFirst = idx === 0;
-      const isLast = idx === finalItems.length - 1;
-      let returnToBase = null;
-      if (isLast) {
-        const returnLeg = buildTransitLeg(item, baseHub, endMins);
-        if (returnLeg) {
-          totalLoopDistanceKm += returnLeg.distanceKm;
-          returnToBase = {
-            toName: baseHub.name,
-            isHotel: baseHub.isHotel,
-            ...returnLeg,
-          };
         }
       }
 
@@ -825,9 +841,11 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       const stopLat = Number(cleanItem.lat ?? cleanItem.coordinates?.lat ?? baseHub.lat);
       const stopLng = Number(cleanItem.lng ?? cleanItem.coordinates?.lng ?? baseHub.lng);
       const validCoord = Number.isFinite(stopLat) && Number.isFinite(stopLng) && !(stopLat === 0 && stopLng === 0);
+      const computedMealType = inferMealType(cleanItem.timeSlot, startMins, cleanItem);
 
       return {
         ...cleanItem,
+        ...(computedMealType ? { mealType: computedMealType, isMeal: true } : {}),
         ...(validCoord
           ? {
               lat: stopLat,
@@ -847,27 +865,80 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
         endTime: formatClock(endMins),
         time: formatClock(startMins),
         arrivalTime: formatClock(startMins),
-        ...(isFirst && baseDepartureLeg
-          ? {
-              transitFromBase: {
-                fromName: baseHub.name,
-                isHotel: baseHub.isHotel,
-                ...baseDepartureLeg,
-              },
-            }
-          : {}),
-        ...(transitToNext ? { transitToNext } : {}),
-        ...(returnToBase ? { returnToBase } : {}),
+        _startMins: startMins,
+        _endMins: endMins,
       };
     });
 
-    if (departureCutoffMins !== null) {
-      scheduledItems = scheduledItems.filter((st) => {
-        if (st.isAnchor) return true;
-        const endM = parseClockMinutes(st.endTime);
-        return endM === null || endM <= departureCutoffMins;
-      });
-    }
+    // Enforce hard time bounds & meal windows BEFORE computing legs/distances
+    const anchorConflicts = [];
+    scheduledItems = scheduledItems.filter((st) => {
+      if (st.isAnchor) {
+        if (arrivalFloorMins !== null && st._startMins < arrivalFloorMins && st.activityType !== 'FLIGHT_ARRIVAL') {
+          anchorConflicts.push(`Anchor "${st.title || st.name}" at ${st.startTime} is before flight arrival transfer (${formatClock(arrivalFloorMins)}).`);
+        }
+        if (departureCutoffMins !== null && st._endMins > departureCutoffMins && st.activityType !== 'FLIGHT_DEPARTURE') {
+          anchorConflicts.push(`Anchor "${st.title || st.name}" ends at ${st.endTime} after airport departure cutoff (${formatClock(departureCutoffMins)}).`);
+        }
+        return true;
+      }
+      if (arrivalFloorMins !== null && st._startMins < arrivalFloorMins) return false;
+      if (arrivalFloorMins !== null && arrivalFloorMins >= 22 * 60 + 30 && st._endMins > 23 * 60 + 45) return false;
+      if (st._endMins > 23 * 60 + 55) return false;
+      if (departureCutoffMins !== null && st._endMins > departureCutoffMins) return false;
+      if (st.timeSlot === 'BREAKFAST' && st._startMins > 10 * 60 + 30) return false;
+      if (st.timeSlot === 'LUNCH' && (st._startMins < 11 * 60 || st._startMins > 14 * 60 + 30)) return false;
+      if (st.timeSlot === 'DINNER' && (st._startMins < 17 * 60 + 30 || st._startMins > 21 * 60 + 30)) return false;
+      return true;
+    });
+
+    // Recompute transit legs & day distance totals strictly from surviving sightseeing stops
+    let totalTourDistanceKm = 0;
+    let totalLoopDistanceKm = 0;
+    scheduledItems = scheduledItems.map((st, idx) => {
+      const cleaned = { ...st };
+      const startM = cleaned._startMins ?? parseClockMinutes(cleaned.startTime) ?? 540;
+      const endM = cleaned._endMins ?? parseClockMinutes(cleaned.endTime) ?? (startM + 60);
+      delete cleaned._startMins;
+      delete cleaned._endMins;
+      delete cleaned.transitFromBase;
+      delete cleaned.transitToNext;
+      delete cleaned.returnToBase;
+
+      const isFirst = idx === 0;
+      const isLast = idx === scheduledItems.length - 1;
+      if (isFirst) {
+        const depLeg = buildTransitLeg(baseHub, cleaned, Math.max(0, startM - 20));
+        if (depLeg) {
+          totalLoopDistanceKm += depLeg.distanceKm;
+          cleaned.transitFromBase = {
+            fromName: baseHub.name,
+            isHotel: baseHub.isHotel,
+            ...depLeg,
+          };
+        }
+      }
+      if (!isLast) {
+        const nextStop = scheduledItems[idx + 1];
+        const leg = buildTransitLeg(cleaned, nextStop, endM);
+        if (leg) {
+          totalTourDistanceKm += leg.distanceKm;
+          totalLoopDistanceKm += leg.distanceKm;
+          cleaned.transitToNext = leg;
+        }
+      } else {
+        const retLeg = buildTransitLeg(cleaned, baseHub, endM);
+        if (retLeg) {
+          totalLoopDistanceKm += retLeg.distanceKm;
+          cleaned.returnToBase = {
+            toName: baseHub.name,
+            isHotel: baseHub.isHotel,
+            ...retLeg,
+          };
+        }
+      }
+      return cleaned;
+    });
 
     if (arrivalMins !== null && arrivalFlight) {
       const hasArrival = scheduledItems.some((s) => s.activityType === 'FLIGHT_ARRIVAL');
@@ -948,6 +1019,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       endPoint: baseHub,
       distanceKm: Number(totalTourDistanceKm.toFixed(1)),
       closedLoopDistanceKm: Number(totalLoopDistanceKm.toFixed(1)),
+      ...(anchorConflicts.length > 0 ? { conflictWarnings: anchorConflicts } : {}),
       items: scheduledItems,
     };
   });

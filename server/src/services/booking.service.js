@@ -243,6 +243,10 @@ class BookingService {
     const {
       city: rawCity,
       destination: rawDestination,
+      countryCode,
+      lat,
+      lng,
+      currency = 'VND',
       checkIn,
       checkOut,
       guests = 2,
@@ -261,6 +265,10 @@ class BookingService {
 
     const cacheKey = cacheService.getHotelKey({
       city,
+      countryCode,
+      lat,
+      lng,
+      currency,
       checkIn,
       checkOut,
       guests,
@@ -281,7 +289,7 @@ class BookingService {
       };
     }
 
-    // 2. Fetch from Live Nuitée Connect, StayingAPI, or Duffel Stays API with Resilient Mock Fallback
+    // 2. Fetch from Live Nuitée Connect, StayingAPI, Duffel Stays API, then Resilient Global Mock Fallback
     let rawHotels = [];
     let dataSource = 'MOCK_HOTEL_PROVIDER';
 
@@ -290,16 +298,21 @@ class BookingService {
       process.env.STAYINGAPI_KEY ||
       (process.env.DUFFEL_STAYS_API_TOKEN && process.env.DUFFEL_STAYS_API_TOKEN.startsWith('stay_'))
     );
+    const hotelQueryParams = {
+      city,
+      countryCode,
+      lat,
+      lng,
+      currency,
+      checkIn,
+      checkOut,
+      guests: parseInt(guests, 10),
+      rooms: parseInt(rooms, 10),
+    };
 
     if (hasNuiteeKey) {
       try {
-        rawHotels = await nuiteeProvider.searchHotels({
-          city,
-          checkIn,
-          checkOut,
-          guests: parseInt(guests, 10),
-          rooms: parseInt(rooms, 10),
-        });
+        rawHotels = await nuiteeProvider.searchHotels(hotelQueryParams);
         if (rawHotels && rawHotels.length > 0) {
           dataSource = 'NUITEE_LIVE';
         }
@@ -308,48 +321,30 @@ class BookingService {
       }
     }
 
-    if (!rawHotels || rawHotels.length === 0) {
-      if (hasStayingApiKey) {
-        try {
-          rawHotels = await stayingApiProvider.searchHotels({
-            city,
-            checkIn,
-            checkOut,
-            guests: parseInt(guests, 10),
-            rooms: parseInt(rooms, 10),
-          });
-          if (rawHotels && rawHotels.length > 0) {
-            dataSource = 'STAYING_API_LIVE';
-          }
-        } catch {
-          // Fallback gracefully
+    if ((!rawHotels || rawHotels.length === 0) && hasStayingApiKey) {
+      try {
+        rawHotels = await stayingApiProvider.searchHotels(hotelQueryParams);
+        if (rawHotels && rawHotels.length > 0) {
+          dataSource = 'STAYING_API_LIVE';
         }
-      } else {
-        try {
-          rawHotels = await duffelProvider.searchHotels({
-            city,
-            checkIn,
-            checkOut,
-            guests: parseInt(guests, 10),
-            rooms: parseInt(rooms, 10),
-          });
-          if (rawHotels && rawHotels.length > 0) {
-            dataSource = 'DUFFEL_STAYS_LIVE';
-          }
-        } catch {
-          // Fallback gracefully
-        }
+      } catch {
+        // Fallback gracefully
       }
     }
 
     if (!rawHotels || rawHotels.length === 0) {
-      rawHotels = await mockProvider.searchHotels({
-        city,
-        checkIn,
-        checkOut,
-        guests: parseInt(guests, 10),
-        rooms: parseInt(rooms, 10),
-      });
+      try {
+        rawHotels = await duffelProvider.searchHotels(hotelQueryParams);
+        if (rawHotels && rawHotels.length > 0) {
+          dataSource = 'DUFFEL_STAYS_LIVE';
+        }
+      } catch {
+        // Fallback gracefully
+      }
+    }
+
+    if (!rawHotels || rawHotels.length === 0) {
+      rawHotels = await mockProvider.searchHotels(hotelQueryParams);
       dataSource = 'MOCK_HOTEL_PROVIDER';
     }
 

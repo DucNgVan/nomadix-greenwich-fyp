@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { colors } from '../../theme/colors';
 import { getCityNameByIata } from '../../utils/airport.util';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
 
 const CITY_LOOKUP = {
   DPS: 'Denpasar',
@@ -33,13 +34,10 @@ const formatDuration = (minutes) => {
 };
 
 const formatCurrency = (priceObj) => {
-  if (!priceObj && priceObj !== 0) return '0 ₫';
+  if (!priceObj && priceObj !== 0) return formatDisplayMoney(0, 'VND');
   const amount = typeof priceObj === 'number' ? priceObj : (priceObj.amount ?? 0);
-  const currency = typeof priceObj === 'object' ? priceObj?.currency : null;
-  if (currency === 'USD' || (amount < 1000 && currency !== 'VND')) {
-    return `$${amount}`;
-  }
-  return amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ₫';
+  const currency = typeof priceObj === 'object' ? (priceObj?.currency || 'VND') : 'VND';
+  return formatDisplayMoney(amount, currency);
 };
 
 const normalizeEnglishFlightCopy = (text) => {
@@ -55,6 +53,8 @@ const normalizeEnglishFlightCopy = (text) => {
 
 export default function FlightCard({ flight, onSelect, testID }) {
   const { mode, colors: themeColors } = useThemeStore();
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
   const isDark = mode === 'dark';
   const [imageError, setImageError] = useState(false);
 

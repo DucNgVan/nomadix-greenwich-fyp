@@ -16,11 +16,13 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { UnifiedHotel, useBookingStore } from '../../stores/booking.store';
+import { GlobalCity, usePlacesStore } from '../../stores/places.store';
 import { usePaymentStore, PENDING_VNPAY_BOOKING_KEY } from '../../stores/payment.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { formatVND } from '../../utils/format';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 
-const QUICK_CITIES = ['Da Nang', 'Hoi An', 'Hanoi', 'Da Lat', 'Ho Chi Minh', 'Tokyo', 'Paris'];
+const QUICK_CITIES = ['Da Nang', 'Hoi An', 'Hanoi', 'Da Lat', 'Ho Chi Minh', 'London', 'Tokyo', 'Paris', 'Seoul', 'Bangkok', 'Singapore', 'Vientiane'];
 
 const STAY_VIBES = [
   { id: 'vibe-1', label: 'Beachfront', destination: 'Da Nang' },
@@ -118,6 +120,10 @@ export default function HotelsPage() {
     recordBookedHotel,
     markPlanBookingCompleted,
   } = useBookingStore();
+  const searchGlobalCities = usePlacesStore((s) => s.searchGlobalCities);
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
+  const { t } = useT();
   const { cards, fetchCards, processCheckoutPayment, isProcessing } = usePaymentStore();
 
   useEffect(() => {
@@ -125,6 +131,14 @@ export default function HotelsPage() {
   }, [fetchCards]);
 
   const [cityQuery, setCityQuery] = useState('Da Nang');
+  const [selectedCityMeta, setSelectedCityMeta] = useState<{
+    name: string;
+    countryCode?: string;
+    lat?: number;
+    lng?: number;
+  } | null>(null);
+  const [citySuggestions, setCitySuggestions] = useState<GlobalCity[]>([]);
+  const cityReqSeqRef = React.useRef(0);
   const [checkIn, setCheckIn] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 14);
@@ -138,6 +152,25 @@ export default function HotelsPage() {
   const [guests, setGuests] = useState(2);
   const [rooms, setRooms] = useState(1);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+
+  const handleCityQueryChange = (val: string) => {
+    setCityQuery(val);
+    setSelectedCityMeta(null);
+    const trimmed = val.trim();
+    const seq = ++cityReqSeqRef.current;
+    if (trimmed.length < 2 || typeof searchGlobalCities !== 'function') {
+      setCitySuggestions([]);
+      return;
+    }
+    Promise.resolve(searchGlobalCities(trimmed, 8))
+      .then((res) => {
+        if (seq !== cityReqSeqRef.current) return;
+        setCitySuggestions(Array.isArray(res) ? res : []);
+      })
+      .catch(() => {
+        if (seq === cityReqSeqRef.current) setCitySuggestions([]);
+      });
+  };
 
   useEffect(() => {
     if (!planBookingFlow || planBookingFlow.type !== 'HOTEL') return;
@@ -174,11 +207,22 @@ export default function HotelsPage() {
     ) || 1
   );
 
-  const triggerSearch = (cityOverride?: string) => {
+  const triggerSearch = (
+    cityOverride?: string,
+    metaOverride?: { countryCode?: string; lat?: number; lng?: number } | null
+  ) => {
     const targetCity = (cityOverride ?? cityQuery).trim() || 'Da Nang';
+    const meta = metaOverride !== undefined ? metaOverride : selectedCityMeta;
     setCityQuery(targetCity);
+    if (cityOverride && metaOverride === undefined) {
+      setSelectedCityMeta(null);
+    }
+    setCitySuggestions([]);
     searchHotels({
       city: targetCity,
+      ...(meta?.countryCode ? { countryCode: meta.countryCode } : {}),
+      ...(typeof meta?.lat === 'number' ? { lat: meta.lat } : {}),
+      ...(typeof meta?.lng === 'number' ? { lng: meta.lng } : {}),
       checkIn,
       checkOut,
       guests,
@@ -219,8 +263,17 @@ export default function HotelsPage() {
   };
 
   const activeRoom = ROOM_TIERS.find((r) => r.id === roomTier) || ROOM_TIERS[0];
+  const roundByCurrency = (val: number, cur = 'VND') => {
+    const up = String(cur || 'VND').toUpperCase();
+    return up === 'VND' || up === 'JPY' || up === 'KRW'
+      ? Math.round(val)
+      : Math.round(val * 100) / 100;
+  };
   const computedStayTotal = selectedHotel
-    ? Math.round((selectedHotel.pricePerNight || 0) * nights * rooms * activeRoom.multiplier)
+    ? roundByCurrency(
+        (selectedHotel.pricePerNight || 0) * nights * rooms * activeRoom.multiplier,
+        selectedHotel.currency || 'VND'
+      )
     : 0;
 
   const handleConfirmHotelPay = async () => {
@@ -396,17 +449,51 @@ export default function HotelsPage() {
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 relative">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                 Destination City
               </label>
               <input
                 type="text"
+                data-testid="web-hotel-city-input"
                 value={cityQuery}
-                onChange={(e) => setCityQuery(e.target.value)}
-                placeholder="Da Nang, Tokyo, Paris, Zurich..."
+                onChange={(e) => handleCityQueryChange(e.target.value)}
+                placeholder="London, Tokyo, Mérida, Vientiane..."
                 className="w-full h-11 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-sm font-bold"
               />
+              {citySuggestions.length > 0 && (
+                <div
+                  data-testid="web-hotel-city-dropdown"
+                  className="absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] shadow-lg divide-y divide-[#EEF0EB] dark:divide-[#2A2D35]"
+                >
+                  {citySuggestions.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      data-testid={`web-hotel-city-option-${c.id}`}
+                      onClick={() => {
+                        const meta = {
+                          name: c.name,
+                          countryCode: c.countryCode,
+                          lat: c.lat,
+                          lng: c.lng,
+                        };
+                        setSelectedCityMeta(meta);
+                        setCitySuggestions([]);
+                        triggerSearch(c.name, meta);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-[#24262C] flex items-center justify-between gap-2"
+                    >
+                      <span className="font-extrabold text-[#0E1B2C] dark:text-white truncate">
+                        {c.flag ? `${c.flag} ` : ''}{c.name}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500 shrink-0">
+                        {c.country} ({c.countryCode})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
@@ -528,7 +615,7 @@ export default function HotelsPage() {
                   <div className="flex items-end justify-between border-t border-[#E3E6E0] dark:border-[#2A2D35] pt-3">
                     <div>
                       <div className="font-mono text-base font-extrabold text-[#0B7A75]">
-                        {formatVND(hotel.pricePerNight)}
+                        {formatDisplayMoney(hotel.pricePerNight, hotel.currency || 'VND')}
                       </div>
                       <div className="text-[10px] text-slate-500">
                         per night · {nights} nights stay
@@ -604,7 +691,7 @@ export default function HotelsPage() {
                 <div className="text-sm font-extrabold line-clamp-1">{stay.name}</div>
                 <div className="text-xs text-slate-500">{stay.address}</div>
                 <div className="font-mono text-sm font-extrabold text-[#0E1B2C] dark:text-white pt-1">
-                  {formatVND(stay.pricePerNight)}{' '}
+                  {formatDisplayMoney(stay.pricePerNight, stay.currency || 'VND')}{' '}
                   <span className="font-sans text-xs font-normal text-slate-500">/ night</span>
                 </div>
               </div>
@@ -643,7 +730,7 @@ export default function HotelsPage() {
                 </p>
                 <div className="flex items-center justify-between pt-1">
                   <div className="font-mono text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                    {formatVND(stay.pricePerNight)}{' '}
+                    {formatDisplayMoney(stay.pricePerNight, stay.currency || 'VND')}{' '}
                     <span className="font-sans text-[11px] font-normal text-slate-500">/ night</span>
                   </div>
                   <button
@@ -727,7 +814,7 @@ export default function HotelsPage() {
                   <div className="pt-2 border-t border-white/15 flex items-center justify-between text-xs">
                     <span>Guest: {guestName}</span>
                     <span className="font-mono font-bold text-white">
-                      {formatVND(computedStayTotal)}
+                      {formatDisplayMoney(computedStayTotal, selectedHotel.currency || 'VND')}
                     </span>
                   </div>
                 </div>
@@ -848,8 +935,12 @@ export default function HotelsPage() {
                         <div className="text-xs font-extrabold">{tier.label}</div>
                         <div className="text-[11px] text-slate-500 mt-0.5">{tier.perks}</div>
                         <div className="font-mono text-xs font-extrabold text-[#0B7A75] mt-1.5">
-                          {formatVND(
-                            Math.round(selectedHotel.pricePerNight * nights * rooms * tier.multiplier)
+                          {formatDisplayMoney(
+                            roundByCurrency(
+                              selectedHotel.pricePerNight * nights * rooms * tier.multiplier,
+                              selectedHotel.currency || 'VND'
+                            ),
+                            selectedHotel.currency || 'VND'
                           )}
                         </div>
                       </button>
@@ -911,8 +1002,17 @@ export default function HotelsPage() {
                   <div>
                     <div className="text-[11px] text-slate-500">Total Stay ({nights} nights)</div>
                     <div className="font-mono text-lg font-extrabold text-[#0B7A75]">
-                      {formatVND(computedStayTotal)}
+                      {formatDisplayMoney(
+                        computedStayTotal,
+                        selectedHotel.currency || 'VND',
+                        paymentMethod === 'VNPAY' ? 'VND' : undefined
+                      )}
                     </div>
+                    {paymentMethod === 'VNPAY' && (selectedHotel.currency || 'VND') !== 'VND' && (
+                      <div className="text-[10px] text-slate-500">
+                        VNPay settles in VND
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"

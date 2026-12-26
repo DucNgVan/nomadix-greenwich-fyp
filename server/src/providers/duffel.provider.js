@@ -4,6 +4,8 @@ const crypto = require('crypto');
  * Duffel Travel API Provider (Flights & Stays)
  * Next-Gen Travel Tech API Integration
  */
+const { searchWorldCities, resolveRegionalDestination } = require('../data/globalCitiesIndex');
+
 const CITY_COORDINATES = {
   danang: { latitude: 16.0544, longitude: 108.2022 },
   hanoi: { latitude: 21.0285, longitude: 105.8542 },
@@ -29,7 +31,7 @@ class DuffelProvider {
   /**
    * Search accommodations via Duffel Stays API
    */
-  async searchHotels({ city, checkIn, checkOut, guests = 2, rooms = 1 }) {
+  async searchHotels({ city, countryCode, lat, lng, checkIn, checkOut, guests = 2, rooms = 1 }) {
     const activeToken = process.env.DUFFEL_STAYS_API_TOKEN || this.apiToken;
     if (!activeToken) {
       throw new Error('DUFFEL_API_TOKEN or DUFFEL_STAYS_API_TOKEN is not configured');
@@ -41,7 +43,20 @@ class DuffelProvider {
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/\s+/g, '');
 
-    const coords = CITY_COORDINATES[cleanCityKey] || CITY_COORDINATES.danang;
+    let coords = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
+      ? { latitude: Number(lat), longitude: Number(lng) }
+      : CITY_COORDINATES[cleanCityKey] || null;
+    if (!coords) {
+      const reg = resolveRegionalDestination(city, countryCode);
+      if (reg && Number.isFinite(reg.lat)) {
+        coords = { latitude: reg.lat, longitude: reg.lng };
+      } else {
+        const hits = searchWorldCities({ query: city, countryHint: countryCode, limit: 1 });
+        coords = hits[0]
+          ? { latitude: hits[0].lat, longitude: hits[0].lng }
+          : CITY_COORDINATES.danang;
+      }
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
 
@@ -94,7 +109,7 @@ class DuffelProvider {
     return results.map((item, idx) => {
       const acc = item.accommodation || {};
       const loc = acc.location || {};
-      const address = loc.address?.line_one || `${city}, Vietnam`;
+      const address = loc.address?.line_one || [loc.address?.city_name || city, loc.address?.country_code].filter(Boolean).join(', ');
       const rating = acc.rating || 4;
       const reviewScore = acc.review_score ? parseFloat((acc.review_score * 2).toFixed(1)) : 9.0;
 

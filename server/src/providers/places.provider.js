@@ -5,6 +5,7 @@ const {
   getWorldCitiesStats,
   getSupportedCountries,
   resolveCountryCodeHint: resolveGlobalCountryCode,
+  resolveRegionalDestination,
   expandExonymQuery,
 } = require('../data/globalCitiesIndex');
 
@@ -138,6 +139,18 @@ const GLOBAL_CURATED_CITIES = [
     population: 103000,
     spotsCount: 18,
     aliases: ['Luông Pha Băng', 'Luang Phrabang', 'Louangphabang'],
+  },
+  {
+    id: 'city-merida-mx',
+    name: 'Mérida',
+    country: 'Mexico',
+    countryCode: 'MX',
+    region: 'Yucatán',
+    lat: 20.97537,
+    lng: -89.61696,
+    population: 777615,
+    spotsCount: 22,
+    aliases: ['Merida', 'Yucatán', 'Yucatan'],
   },
 ].map((c) => ({ ...c, code: c.countryCode, flag: isoCodeToFlag(c.countryCode) }));
 
@@ -276,7 +289,8 @@ class PlacesProvider {
 
     const normQ = normalizeCitySearchKey(cleanQ);
     const collapsedQ = collapseCityKey(cleanQ);
-    const exonym = expandExonymQuery(cleanQ);
+    const regional = resolveRegionalDestination(cleanQ, countryHint);
+    const exonym = regional || expandExonymQuery(cleanQ);
     const queryAsCountry = resolveCountryCodeHint(cleanQ);
     const omQueryTerm = exonym?.name || cleanQ;
     const candidateMap = new Map();
@@ -297,6 +311,9 @@ class PlacesProvider {
         score += 220;
       }
 
+      if (regional && collapseCityKey(entry.name) === collapseCityKey(regional.name) && entry.countryCode === regional.countryCode) {
+        score += 450;
+      }
       if (ccHint && entry.countryCode === ccHint) score += 400;
       if (queryAsCountry && entry.countryCode === queryAsCountry) {
         score += 360;
@@ -308,7 +325,9 @@ class PlacesProvider {
       else if (entry.source === 'MAPBOX_GEOCODING') score += 50;
 
       const pop = Number(entry.population || 0);
-      if (pop > 0) {
+      if (regional && pop > 0 && pop < 20000 && collapseCityKey(entry.name) !== collapseCityKey(regional.name)) {
+        score -= 650; // Regional queries (e.g. Yucatán) must favor regional capital over tiny namesake villages
+      } else if (pop > 0) {
         score += Math.min(240, Math.log10(pop + 1) * 35);
       } else if (entry.source === 'OPEN_METEO_GEOCODING') {
         score -= 250; // Penalize 0-population villages/hamlets over real populated cities
@@ -353,6 +372,29 @@ class PlacesProvider {
         candidateMap.set(dedupKey, normalizedItem);
       }
     };
+
+    // 0. If query names a known regional destination (e.g. Yucatán -> Mérida), inject canonical gateway first
+    if (regional) {
+      const regHits = searchWorldCities({
+        query: regional.name,
+        countryHint: regional.countryCode || ccHint,
+        limit: 3,
+      });
+      if (regHits.length > 0) {
+        regHits.forEach((wc) => pushCity({ ...wc, source: 'CURATED_GLOBAL' }));
+      } else {
+        pushCity({
+          name: regional.name,
+          country: regional.country || regional.countryCode,
+          region: regional.region || cleanQ,
+          countryCode: regional.countryCode,
+          lat: regional.lat,
+          lng: regional.lng,
+          population: regional.population || 500000,
+          source: 'CURATED_GLOBAL',
+        });
+      }
+    }
 
     // 1. Offline 135k+ GeoNames Global Cities Index (instant, supports country names & Vietnamese exonyms)
     const worldHits = searchWorldCities({
@@ -489,13 +531,42 @@ class PlacesProvider {
       try {
         const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${encodeURIComponent(
           `${cityGeo.lat}|${cityGeo.lng}`
-        )}&ggsradius=10000&ggslimit=20&prop=coordinates|pageimages|extracts&pithumbsize=640&exintro=1&explaintext=1&exsentences=2&format=json`;
+        )}&ggsradius=15000&ggslimit=25&prop=coordinates|pageimages|extracts&pithumbsize=640&exintro=1&explaintext=1&exsentences=2&format=json`;
         const res = await fetch(wikiUrl, { signal: controller.signal });
         if (!res || !res.ok) return [];
         const data = await res.json();
-        const pagesRaw = data?.query?.pages
+        let pagesRaw = data?.query?.pages
           ? Object.values(data.query.pages)
           : data?.query?.geosearch || [];
+        if (pagesRaw.length < 4 && cityGeo.name) {
+          try {
+            const textUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+              `${cityGeo.name} attractions landmarks`
+            )}&gsrlimit=12&prop=coordinates|pageimages|extracts&pithumbsize=640&exintro=1&explaintext=1&exsentences=2&format=json`;
+            const textRes = await fetch(textUrl, { signal: controller.signal });
+            if (textRes && textRes.ok) {
+              const textJson = await textRes.json();
+              const extraPages = Object.values(textJson?.query?.pages || {}).filter((item) => {
+                const iLat = Number(item?.coordinates?.[0]?.lat ?? item?.lat);
+                const iLng = Number(item?.coordinates?.[0]?.lon ?? item?.lon);
+                if (!Number.isFinite(iLat) || !Number.isFinite(iLng)) return false;
+                return (
+                  calculateHaversineDistance(
+                    { lat: Number(cityGeo.lat), lng: Number(cityGeo.lng) },
+                    { lat: iLat, lng: iLng }
+                  ) <= 65
+                );
+              });
+              const seenPageIds = new Set(pagesRaw.map((p) => p.pageid).filter(Boolean));
+              for (const ep of extraPages) {
+                if (ep.pageid && !seenPageIds.has(ep.pageid)) {
+                  seenPageIds.add(ep.pageid);
+                  pagesRaw.push(ep);
+                }
+              }
+            }
+          } catch (_) {}
+        }
         const noisePattern = /(^(list of|embassy of|consulate|municipality|district of|history of|economy of|province of|commune of|ward of)|\b(airport|airfield|airbase|helipad|military base|landing strip)\b)/i;
         return pagesRaw
           .map((item) => ({

@@ -20,11 +20,20 @@ import HotelBookingModal from '../../components/booking/HotelBookingModal';
 import CalendarPickerModal from '../../components/common/CalendarPickerModal';
 import LucideIcon from '../../components/common/LucideIcon';
 import { useBookingStore } from '../../stores/booking.store';
+import { usePlacesStore } from '../../stores/places.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
-const QUICK_CITIES = ['Da Nang', 'Hoi An', 'Hanoi', 'Da Lat', 'Ho Chi Minh', 'Tokyo', 'Paris'];
+const QUICK_CITIES = ['Da Nang', 'Hoi An', 'Hanoi', 'Da Lat', 'Ho Chi Minh', 'London', 'Tokyo', 'Paris', 'Seoul', 'Bangkok', 'Singapore', 'Vientiane'];
+
+const getDefaultFutureHotelDates = () => {
+  const inDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  const outDate = new Date(Date.now() + 17 * 86400000).toISOString().slice(0, 10);
+  return { inDate, outDate };
+};
 
 const STAY_VIBES = [
   { id: 'vibe-1', label: 'Beachfront', destination: 'Da Nang' },
@@ -98,6 +107,9 @@ const NEARBY_GPS_STAYS = [
 
 export default function HotelSearchScreen({ navigation }) {
   const { mode, colors: themeColors } = useThemeStore();
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
+  const { t } = useT();
   const [destination, setDestination] = useState('');
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
@@ -116,6 +128,11 @@ export default function HotelSearchScreen({ navigation }) {
   const [isCheckInPickerVisible, setIsCheckInPickerVisible] = useState(false);
   const [isCheckOutPickerVisible, setIsCheckOutPickerVisible] = useState(false);
 
+  const [selectedCityMeta, setSelectedCityMeta] = useState(null);
+  const [citySuggestions, setCitySuggestions] = useState([]);
+  const cityReqSeqRef = React.useRef(0);
+  const { searchGlobalCities } = usePlacesStore();
+
   const {
     hotels,
     isLoadingHotels,
@@ -126,11 +143,32 @@ export default function HotelSearchScreen({ navigation }) {
     requestReturnToPlan,
   } = useBookingStore();
 
+  const handleCityTextChange = (text) => {
+    setDestination(text);
+    setSelectedCityMeta(null);
+    setValidationError('');
+    const trimmed = String(text || '').trim();
+    const seq = ++cityReqSeqRef.current;
+    if (trimmed.length < 2 || typeof searchGlobalCities !== 'function') {
+      setCitySuggestions([]);
+      return;
+    }
+    Promise.resolve(searchGlobalCities(trimmed, 8))
+      .then((res) => {
+        if (seq !== cityReqSeqRef.current) return;
+        setCitySuggestions(Array.isArray(res) ? res : []);
+      })
+      .catch(() => {
+        if (seq === cityReqSeqRef.current) setCitySuggestions([]);
+      });
+  };
+
   React.useEffect(() => {
     if (!planBookingFlow || planBookingFlow.type !== 'HOTEL') return;
     const targetCity = planBookingFlow.destinationCity || 'Da Nang';
-    const inDate = planBookingFlow.startDate || '2026-11-14';
-    const outDate = planBookingFlow.endDate || '2026-11-17';
+    const { inDate: defIn, outDate: defOut } = getDefaultFutureHotelDates();
+    const inDate = planBookingFlow.startDate || defIn;
+    const outDate = planBookingFlow.endDate || defOut;
     setDestination(targetCity);
     setCheckIn(inDate);
     setCheckOut(outDate);
@@ -148,14 +186,24 @@ export default function HotelSearchScreen({ navigation }) {
     } catch (_) {}
   }, [planBookingFlow?.destinationCity, planBookingFlow?.startDate, planBookingFlow?.endDate]);
 
-  const handleSelectCity = (city) => {
+  const handleSelectCity = (city, cityMeta = null) => {
     setDestination(city);
+    setSelectedCityMeta(cityMeta);
+    setCitySuggestions([]);
     setIsCollapsed(true);
     setValidationError('');
+    const { inDate: defIn, outDate: defOut } = getDefaultFutureHotelDates();
+    const targetCheckIn = normalizeDateInput(checkIn) || defIn;
+    const targetCheckOut = normalizeDateInput(checkOut) || defOut;
+    setCheckIn(targetCheckIn);
+    setCheckOut(targetCheckOut);
     searchHotels?.({
       city,
-      checkIn: checkIn || '2026-11-14',
-      checkOut: checkOut || '2026-11-17',
+      ...(cityMeta?.countryCode ? { countryCode: cityMeta.countryCode } : {}),
+      ...(typeof cityMeta?.lat === 'number' ? { lat: cityMeta.lat } : {}),
+      ...(typeof cityMeta?.lng === 'number' ? { lng: cityMeta.lng } : {}),
+      checkIn: targetCheckIn,
+      checkOut: targetCheckOut,
       guests: adults || 2,
       rooms: rooms || 1,
     })?.catch?.(() => {});
@@ -232,9 +280,13 @@ export default function HotelSearchScreen({ navigation }) {
       await searchHotels({
         city: cleanDest,
         destination: cleanDest,
+        ...(selectedCityMeta?.countryCode ? { countryCode: selectedCityMeta.countryCode } : {}),
+        ...(typeof selectedCityMeta?.lat === 'number' ? { lat: selectedCityMeta.lat } : {}),
+        ...(typeof selectedCityMeta?.lng === 'number' ? { lng: selectedCityMeta.lng } : {}),
         checkIn: cleanCheckIn,
         checkOut: cleanCheckOut,
-        guests: 2,
+        guests: adults || 2,
+        rooms: rooms || 1,
       });
       setIsCollapsed(true);
     } catch {
@@ -367,7 +419,11 @@ export default function HotelSearchScreen({ navigation }) {
                     {stay.location}
                   </Text>
                   <Text style={[styles.featuredPrice, { color: themeColors.primary }]}>
-                    {stay.price} <Text style={[styles.perNight, { color: themeColors.textMuted }]}>/ night</Text>
+                    {formatDisplayMoney(
+                      stay.pricePerNight ?? Number(String(stay.price || '0').replace(/[^\d.]/g, '')),
+                      stay.currency || 'VND'
+                    )}{' '}
+                    <Text style={[styles.perNight, { color: themeColors.textMuted }]}>/ night</Text>
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -422,7 +478,11 @@ export default function HotelSearchScreen({ navigation }) {
                   </Text>
                   <View style={styles.nearbyBottomRow}>
                     <Text style={[styles.nearbyPrice, { color: themeColors.primary }]}>
-                      {stay.price} <Text style={[styles.perNight, { color: themeColors.textMuted }]}>/ night</Text>
+                      {formatDisplayMoney(
+                        stay.pricePerNight ?? Number(String(stay.price || '0').replace(/[^\d.]/g, '')),
+                        stay.currency || 'VND'
+                      )}{' '}
+                      <Text style={[styles.perNight, { color: themeColors.textMuted }]}>/ night</Text>
                     </Text>
                     <View style={[styles.bookMiniBtn, { backgroundColor: themeColors.primary }]}>
                       <Text style={styles.bookMiniBtnText}>Book Now</Text>
@@ -634,14 +694,49 @@ export default function HotelSearchScreen({ navigation }) {
             ]}
           >
             <Input
+              testID="hotel-city-search-input"
               label="Destination City"
-              placeholder="e.g. Da Nang, Tokyo (Destination city)"
+              placeholder="e.g. Da Nang, London, Mérida (Destination city)"
               value={destination}
-              onChangeText={(text) => {
-                setDestination(text);
-                setValidationError('');
-              }}
+              onChangeText={handleCityTextChange}
             />
+            {citySuggestions.length > 0 && (
+              <View
+                testID="hotel-city-suggestions-list"
+                style={{
+                  borderWidth: 1,
+                  borderColor: themeColors.border,
+                  borderRadius: 12,
+                  backgroundColor: mode === 'dark' ? '#16181D' : '#FFFFFF',
+                  marginBottom: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                {citySuggestions.map((c) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    testID={`hotel-city-option-${c.id}`}
+                    onPress={() => handleSelectCity(c.name, c)}
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderBottomWidth: 1,
+                      borderBottomColor: themeColors.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.text }}>
+                      {c.flag ? `${c.flag} ` : ''}{c.name}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: themeColors.textMuted }}>
+                      {c.country} ({c.countryCode})
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
 
             <View style={styles.dateInputsRow}>
               <View style={styles.dateCol}>

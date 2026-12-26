@@ -21,6 +21,8 @@ import {
   resolveCityIataCode,
 } from '../../utils/tripBookings.util';
 import { MOCK_COUNTRIES, MOCK_CITIES, MOCK_SPOTS_BY_CITY, getCitySpotsCatalog, getSpotGalleryImages } from '../../data/mockPlanData';
+import LucideIcon from '../common/LucideIcon';
+import InPlanQuickBookModal from './InPlanQuickBookModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -36,9 +38,11 @@ const INTEREST_TAGS = [
 export default function AccordionTripWizardModal({
   visible = false,
   inline = false,
+  startDate = null,
   onClose,
   onComplete,
 }) {
+  const normalizedInitialStartDate = startDate ? String(startDate).slice(0, 10) : null;
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
   const styles = useMemo(() => getStyles(themeColors, isDark), [themeColors, isDark]);
@@ -51,6 +55,7 @@ export default function AccordionTripWizardModal({
   const clearPlanBookingFlow = useBookingStore((s) => s?.clearPlanBookingFlow);
   const [originAirport, setOriginAirport] = useState('SGN');
   const [includeMatchedBookings, setIncludeMatchedBookings] = useState(true);
+  const [quickBookKind, setQuickBookKind] = useState(null);
 
   // Current Active Step:
   // 1 = Where, 2 = When, 3 = Preferences, 4 = Spots, 5 = Stay, 6 = Invite
@@ -429,16 +434,17 @@ export default function AccordionTripWizardModal({
   }, [selectedCity, apiPlaces, favoritePlaces]);
 
   // Synchronize assigned hotel with selected destination OR matched confirmed hotel booking
+  const effectiveMatchStartDate = normalizedInitialStartDate || null;
   const bookingMatch = useMemo(
     () =>
       matchBookingsForTrip({
         city: selectedCity?.name || '',
-        startDate: null,
+        startDate: effectiveMatchStartDate,
         daysCount,
         bookedTickets,
         bookedHotels,
       }),
-    [selectedCity?.name, daysCount, bookedTickets, bookedHotels]
+    [selectedCity?.name, effectiveMatchStartDate, daysCount, bookedTickets, bookedHotels]
   );
 
   React.useEffect(() => {
@@ -482,26 +488,7 @@ export default function AccordionTripWizardModal({
   }, [cityData, includeMatchedBookings, bookingMatch?.hotelBooking?.id]);
 
   const handleBookFromWizard = (kind) => {
-    const cleanCity = selectedCity?.name || 'Đà Nẵng';
-    const startStr = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
-    const endStr = computeTripEndDate(startStr, daysCount);
-    startBookingFromPlan?.({
-      mode: 'WIZARD',
-      type: kind,
-      destinationCity: cleanCity,
-      destinationIata: resolveCityIataCode(cleanCity),
-      originIata: originAirport || 'SGN',
-      startDate: startStr,
-      endDate: endStr,
-      passengers: travelMode === 'solo' ? 1 : Math.max(1, travelersCount),
-      guests: travelMode === 'solo' ? 1 : Math.max(1, travelersCount),
-      wizardDraft: {
-        selectedCity,
-        daysCount,
-        originAirport,
-      },
-    });
-    onClose?.();
+    setQuickBookKind(kind);
   };
 
   // Filtered suggested hotels for Stay step search
@@ -628,6 +615,10 @@ export default function AccordionTripWizardModal({
         customTitle: tripTitle.trim() || '',
         destination: selectedCity?.name || 'Da Nang',
         country: selectedCity?.country || 'Vietnam',
+        startDate:
+          effectiveMatchStartDate ||
+          (bookingMatch.arrivalFlight?.arrivalTime || bookingMatch.arrivalFlight?.departureTime || '').slice(0, 10) ||
+          new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
         cityCoords:
           Number.isFinite(Number(selectedCity?.lat)) && Number.isFinite(Number(selectedCity?.lng))
             ? { lat: Number(selectedCity.lat), lng: Number(selectedCity.lng) }
@@ -1195,8 +1186,11 @@ export default function AccordionTripWizardModal({
                   gap: 8,
                 }}
               >
-                <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
-                  Need flights or stay for {selectedCity?.name || 'your trip'}? (Optional)
+                <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: '#0B7A75' }}>
+                  TRAVEL READINESS
+                </Text>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }}>
+                  Booked your {(!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking) ? 'flights & hotel' : !bookingMatch.arrivalFlight ? 'flight' : 'hotel'} for {selectedCity?.name || 'your trip'} yet?
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {!bookingMatch.arrivalFlight && (
@@ -1208,10 +1202,14 @@ export default function AccordionTripWizardModal({
                         paddingHorizontal: 12,
                         paddingVertical: 8,
                         borderRadius: 10,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
                       }}
                     >
+                      <LucideIcon name="plane" size={13} color="#FFFFFF" />
                       <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
-                        ✈ Book Flight ({originAirport} → {resolveCityIataCode(selectedCity?.name || '')})
+                        Quick Book Flight ({originAirport} → {resolveCityIataCode(selectedCity?.name || '')})
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -1222,13 +1220,18 @@ export default function AccordionTripWizardModal({
                       style={{
                         borderWidth: 1,
                         borderColor: '#0B7A75',
+                        backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
                         paddingHorizontal: 12,
                         paddingVertical: 8,
                         borderRadius: 10,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
                       }}
                     >
+                      <LucideIcon name="hotel" size={13} color="#0B7A75" />
                       <Text style={{ color: '#0B7A75', fontSize: 11.5, fontWeight: '800' }}>
-                        🏨 Find Hotel
+                        Quick Book Hotel
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -2240,6 +2243,49 @@ export default function AccordionTripWizardModal({
           </View>
         </Modal>
       )}
+
+      <InPlanQuickBookModal
+        visible={Boolean(quickBookKind)}
+        initialKind={quickBookKind || 'HOTEL'}
+        destinationCity={selectedCity?.name || 'Đà Nẵng'}
+        countryCode={selectedCity?.countryCode || null}
+        lat={Number.isFinite(Number(selectedCity?.lat)) ? Number(selectedCity.lat) : null}
+        lng={Number.isFinite(Number(selectedCity?.lng)) ? Number(selectedCity.lng) : null}
+        originIata={originAirport || 'SGN'}
+        startDate={
+          effectiveMatchStartDate || new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10)
+        }
+        endDate={computeTripEndDate(
+          effectiveMatchStartDate || new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
+          daysCount
+        )}
+        passengers={travelMode === 'solo' ? 1 : Math.max(1, travelersCount)}
+        onClose={() => setQuickBookKind(null)}
+        onBookedFlight={() => {
+          setIncludeMatchedBookings(true);
+          setQuickBookKind(null);
+        }}
+        onBookedHotel={(stay, rawHotel) => {
+          setIncludeMatchedBookings(true);
+          const resolvedName = stay?.hotelName || rawHotel?.name || selectedCity?.name;
+          setStayType('hotel');
+          setAssignedHotel({
+            id: stay?.hotelId || stay?.id || rawHotel?.id,
+            name: resolvedName,
+            address: stay?.address || rawHotel?.address || selectedCity?.name,
+            rating: stay?.starRating || rawHotel?.starRating || 4.8,
+            voucherNumber: stay?.voucherNumber || stay?.voucherCode,
+            lat: stay?.lat ?? rawHotel?.lat,
+            lng: stay?.lng ?? rawHotel?.lng,
+          });
+          if (typeof rawHotel?.breakfastIncluded === 'boolean') {
+            setHotelBreakfastIncluded(rawHotel.breakfastIncluded);
+          } else if (typeof stay?.breakfastIncluded === 'boolean') {
+            setHotelBreakfastIncluded(stay.breakfastIncluded);
+          }
+          setQuickBookKind(null);
+        }}
+      />
     </View>
   );
 

@@ -334,6 +334,11 @@ export const useBookingStore = create((set, get) => ({
       currency: hotel.currency || 'VND',
       thumbnailUrl: hotel.thumbnailUrl,
       provider: hotel.provider || 'DUFFEL_STAYS',
+      ...(typeof hotel.lat === 'number' ? { lat: hotel.lat } : {}),
+      ...(typeof hotel.lng === 'number' ? { lng: hotel.lng } : {}),
+      ...(typeof hotel.breakfastIncluded === 'boolean'
+        ? { breakfastIncluded: hotel.breakfastIncluded }
+        : {}),
       guest: {
         fullName: guestDetails.fullName || 'Guest Traveler',
         email: guestDetails.email || '',

@@ -30,6 +30,7 @@ import {
 } from './src/components/common/NomadixIcons';
 import { useAuthStore } from './src/stores/auth.store';
 import { useThemeStore } from './src/stores/theme.store';
+import { useT } from './src/stores/language.store';
 import { useConnectivityStore } from './src/stores/connectivity.store';
 import { useBlueprintStore } from './src/stores/blueprint.store';
 import { useItineraryStore } from './src/stores/itinerary.store';
@@ -53,6 +54,7 @@ import { requestExpoPushTokenSafe } from './src/utils/pushNotifications.util';
 export default function App({ initialHasCompletedOnboarding = false, initialTab = null }) {
   const { isAuthenticated, isGuest, accessToken } = useAuthStore();
   const { mode, colors: themeColors } = useThemeStore();
+  const { t } = useT();
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(initialHasCompletedOnboarding);
   const [activeTab, setActiveTab] = useState(initialTab || (isGuest ? 'flights' : 'home'));
   const [authScreen, setAuthScreen] = useState('login'); // 'login' | 'register' | 'forgot-password'
@@ -492,7 +494,7 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
                 isFlightsActive && styles.tabLabelActive,
               ]}
             >
-              Flights
+              {t('nav.flights')}
             </Text>
           </TouchableOpacity>
 
@@ -520,7 +522,7 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
                 isHotelsActive && styles.tabLabelActive,
               ]}
             >
-              Hotels
+              {t('nav.hotels')}
             </Text>
           </TouchableOpacity>
 
@@ -568,7 +570,7 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
                   isExploreActive && styles.tabLabelActive,
                 ]}
               >
-                Explore
+                {t('nav.explore')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -602,7 +604,7 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
                 isPlanActive && styles.tabLabelActive,
               ]}
             >
-              Plan
+              {t('nav.plan')}
             </Text>
           </TouchableOpacity>
 
@@ -630,7 +632,7 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
                 isProfileActive && styles.tabLabelActive,
               ]}
             >
-              Profile
+              {t('nav.profile')}
             </Text>
           </TouchableOpacity>
         </View>

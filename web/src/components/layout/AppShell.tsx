@@ -18,17 +18,18 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useNotificationStore, NotificationItem } from '../../stores/notification.store';
 import { usePlacesStore } from '../../stores/places.store';
+import { useT, TranslationKey } from '../../stores/language.store';
 import { getInitials, getLevelFrameSpec } from '../../utils/format';
 import ServerStatusBanner from '../common/ServerStatusBanner';
 import NotificationToastBanner from '../common/NotificationToastBanner';
 import NotificationModal from '../common/NotificationModal';
 
-const NAV_ITEMS = [
-  { to: '/flights', label: 'Flights', Icon: Plane },
-  { to: '/hotels', label: 'Hotels', Icon: Hotel },
-  { to: '/explore', label: 'Explore', Icon: Compass, isCenterBrand: true },
-  { to: '/plan', label: 'Plan', Icon: Map },
-  { to: '/profile', label: 'Profile', Icon: User },
+const NAV_ITEMS: Array<{ to: string; key: TranslationKey; Icon: typeof Plane; isCenterBrand?: boolean }> = [
+  { to: '/flights', key: 'nav.flights', Icon: Plane },
+  { to: '/hotels', key: 'nav.hotels', Icon: Hotel },
+  { to: '/explore', key: 'nav.explore', Icon: Compass, isCenterBrand: true },
+  { to: '/plan', key: 'nav.plan', Icon: Map },
+  { to: '/profile', key: 'nav.profile', Icon: User },
 ];
 
 export const InsideAppShellContext = createContext(false);
@@ -40,6 +41,7 @@ interface Props {
 
 export default function AppShell({ children, onSelectNotification }: Props) {
   const { mode, toggleTheme } = useThemeStore();
+  const { t } = useT();
   const { user, isGuest, logout } = useAuthStore();
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const isPlanningAi = usePlacesStore((s) => Boolean(s.isPlanningAi));
@@ -76,7 +78,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1.5" aria-label="Main navigation">
-          {NAV_ITEMS.map(({ to, label, Icon }) => {
+          {NAV_ITEMS.map(({ to, key, Icon }) => {
             const active = location.pathname.startsWith(to);
             return (
               <NavLink
@@ -89,7 +91,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                <span>{label}</span>
+                <span>{t(key)}</span>
                 {to === '/plan' && isPlanningAi && (
                   <span
                     data-testid="web-plan-generating-dot"
@@ -260,7 +262,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[26px] border border-[#E3E6E0] dark:border-[#2A2D35] bg-white/95 dark:bg-[#1C1D21]/95 backdrop-blur-md shadow-nav px-2 py-2 flex items-center justify-around"
       >
-        {NAV_ITEMS.map(({ to, label, Icon, isCenterBrand }) => {
+        {NAV_ITEMS.map(({ to, key, Icon, isCenterBrand }) => {
           const active = location.pathname.startsWith(to);
           return (
             <NavLink
@@ -293,7 +295,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                   )}
                 </span>
               )}
-              <span>{label}</span>
+              <span>{t(key)}</span>
             </NavLink>
           );
         })}

@@ -83,12 +83,24 @@ function serializeFlightBooking(bookingRow, flightRow, passengerRows = [], payme
   const flightNumber = flightRow?.flight_number || meta.flightNumber || 'VN-0240';
   const origin = String(flightRow?.departure_airport || meta.origin || 'SGN').trim();
   const destination = String(flightRow?.arrival_airport || meta.destination || 'DAD').trim();
-  const departureTime = flightRow?.departure_time
-    ? new Date(flightRow.departure_time).toISOString()
-    : meta.departureTime || new Date().toISOString();
-  const arrivalTime = flightRow?.arrival_time
-    ? new Date(flightRow.arrival_time).toISOString()
-    : meta.arrivalTime || new Date().toISOString();
+  const { formatIsoInAirportTimezone } = require('../data/globalAirports');
+  const resolveStoredFlightIso = (dbValue, metaValue, airportCode) => {
+    if (dbValue) {
+      const dbDate = new Date(dbValue);
+      if (!Number.isNaN(dbDate.getTime())) {
+        if (metaValue) {
+          const metaDate = new Date(metaValue);
+          if (!Number.isNaN(metaDate.getTime()) && Math.abs(metaDate.getTime() - dbDate.getTime()) < 60000) {
+            return formatIsoInAirportTimezone(String(metaValue), airportCode);
+          }
+        }
+        return formatIsoInAirportTimezone(dbDate, airportCode);
+      }
+    }
+    return metaValue || new Date().toISOString();
+  };
+  const departureTime = resolveStoredFlightIso(flightRow?.departure_time, meta.departureTime, origin);
+  const arrivalTime = resolveStoredFlightIso(flightRow?.arrival_time, meta.arrivalTime, destination);
   const durationMinutes = Number(flightRow?.duration_minutes || meta.durationMinutes || 90);
   const stops = Number(flightRow?.stops_count ?? meta.stops ?? 0);
   const cabinClass = flightRow?.cabin_class || meta.cabinClass || 'ECONOMY';

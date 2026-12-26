@@ -192,4 +192,49 @@ describe('TDD RED Phase: PlanScreen Image 2 Exact Match Verification', () => {
     expect(queryByTestId('itinerary-start-trip-btn')).toBeNull();
     expect(getByTestId('plan-privacy-consent-btn')).toBeTruthy();
   });
+
+  test('RED-TD182-MOB-P2-MEAL: Evening meal at 19:17 without pre-populated mealType renders Dinner (never Lunch)', () => {
+    const tripWithEveningDinner = {
+      ...mockDaNangTrip,
+      days: [
+        {
+          dayIndex: 1,
+          dayNumber: 1,
+          distanceKm: 4.5,
+          items: [
+            {
+              id: 'stop-1',
+              name: 'Khai Tri Boutique Hotel',
+              arrivalTime: '09:00',
+              departureTime: '09:30',
+              categoryName: 'Basecamp',
+              isBasecamp: true,
+            },
+            {
+              id: 'dinner-1917',
+              isMeal: true,
+              name: 'La Habana Mérida Evening Kitchen',
+              timeSlot: 'DINNER',
+              durationMinutes: 90,
+              arrivalTime: '19:17',
+            },
+          ],
+        },
+        mockDaNangTrip.days[1],
+        mockDaNangTrip.days[2],
+      ],
+    };
+
+    useItineraryStore.mockReturnValue({
+      currentTrip: tripWithEveningDinner,
+      isLoading: false,
+      error: null,
+      fetchTripDetails: jest.fn(),
+      inviteCompanion: jest.fn(),
+    });
+
+    const { getByText, queryByText } = render(<PlanScreen />);
+    expect(getByText(/Dinner · 90 min/i)).toBeTruthy();
+    expect(queryByText(/Lunch · 90 min/i)).toBeNull();
+  });
 });

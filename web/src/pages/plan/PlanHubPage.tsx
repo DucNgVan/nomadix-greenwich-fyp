@@ -22,8 +22,10 @@ import { InsideAppShellContext } from '../../components/layout/AppShell';
 import TripWizardModal from '../../components/plan/TripWizardModal';
 import MultiAgentLoadingOverlay from '../../components/plan/MultiAgentLoadingOverlay';
 import { useBookingStore } from '../../stores/booking.store';
+import { useT } from '../../stores/language.store';
 
 export default function PlanHubPage() {
+  const { t } = useT();
   const navigate = useNavigate();
   const insideAppShell = useContext(InsideAppShellContext);
   const authUser = useAuthStore((s) => s.user);
@@ -196,10 +198,10 @@ export default function PlanHubPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            YOUR ITINERARIES
+            {t('plan.eyebrow')}
           </p>
           <h1 className="text-2xl font-black tracking-tight text-[#0E1B2C] dark:text-white">
-            Plan
+            {t('plan.title')}
           </h1>
         </div>
 

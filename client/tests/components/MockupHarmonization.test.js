@@ -37,14 +37,14 @@ describe('Component Test: Mockup Harmonization (Matching nomadix_app_mockup.html
     const mockNavigate = jest.fn();
     const mockProfile = jest.fn();
 
-    const { getByText, getAllByText, getByTestId, getByDisplayValue } = render(
+    const { getByText, getAllByText, getByTestId, getByDisplayValue, queryByText } = render(
       <HomeScreen onNavigateTab={mockNavigate} onOpenProfile={mockProfile} />
     );
 
-    // 1. Header with [N] logo, NOMADIX, Smart Squad Travel, Bell
-    expect(getAllByText('N').length).toBeGreaterThan(0);
-    expect(getByText(/NOMADIX/i)).toBeTruthy();
-    expect(getByText(/Privacy-First Travel Planner|Privacy-First Trip Blueprints|Smart Squad Travel/i)).toBeTruthy();
+    // 1. Clean uniform Header matching Flights/Hotels (DISCOVER WORLDWIDE · Explore + Bell)
+    expect(getByText(/DISCOVER WORLDWIDE/i)).toBeTruthy();
+    expect(getByText('Explore')).toBeTruthy();
+    expect(queryByText('NOMADIX')).toBeNull();
     expect(getByTestId('home-bell-btn')).toBeTruthy();
 
     // 2. Hero Card (Berlin 2026 or Suggested Expedition)

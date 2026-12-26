@@ -15,6 +15,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useItineraryStore } from '../../stores/itinerary.store';
 import { useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
 import { usePlacesStore } from '../../stores/places.store';
 import { useNotificationStore } from '../../stores/notification.store';
@@ -107,6 +108,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
   const addLocalNotification = useNotificationStore((state) => state.addNotification);
 
   const placesStore = usePlacesStore();
+  const { t } = useT();
   const locatePlaces = placesStore?.places || [];
   const favoritePlaces = placesStore?.favoritePlaces || [];
   const isLoadingLocate = Boolean(placesStore?.isLoading);
@@ -368,16 +370,31 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           />
         }
       >
-      {/* 1. Executive Clean Header: Brand Lockup + Notifications */}
+      {/* 1. Standardized Header matching Flights & Hotels (No NOMADIX Logo Lockup) */}
       <View style={styles.headerRow}>
-        <View style={styles.brandContainer}>
-          <View style={[styles.brandLogoIcon, { backgroundColor: isDark ? '#FFFFFF' : '#0E1B2C' }]}>
-            <Text style={[styles.brandLogoGlyph, { color: isDark ? '#0E1B2C' : '#FFFFFF' }]}>N</Text>
-          </View>
-          <View>
-            <Text style={[styles.brandTitle, { color: textColor }]}>NOMADIX</Text>
-            <Text style={[styles.brandSubtitle, { color: textMuted }]}>Privacy-First Travel Planner</Text>
-          </View>
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: '800',
+              letterSpacing: 1.0,
+              color: '#0B7A75',
+              textTransform: 'uppercase',
+            }}
+          >
+            {t('explore.eyebrow')}
+          </Text>
+          <Text
+            style={{
+              fontSize: 28,
+              fontWeight: '900',
+              color: textColor,
+              letterSpacing: -0.6,
+              marginTop: 2,
+            }}
+          >
+            {t('explore.title')}
+          </Text>
         </View>
 
         <View style={styles.headerActions}>
@@ -420,11 +437,8 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
 
       {/* VISIBLE EXPLORE VIEW: Clean Privacy-First Blueprint Library & Worldwide Locate */}
       <View testID="home-blueprint-library" style={{ marginTop: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: textColor, letterSpacing: -0.3 }}>
-            Explore
-          </Text>
-          {favoritePlaces.length > 0 ? (
+        {favoritePlaces.length > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 8 }}>
             <View
               style={{
                 flexDirection: 'row',
@@ -441,8 +455,8 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                 {favoritePlaces.length} saved places
               </Text>
             </View>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
 
         {/* Segmented Capsule: Plans | Locate */}
         <View
@@ -453,8 +467,8 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           ]}
         >
           {[
-            { id: 'plans', label: 'Plans' },
-            { id: 'locate', label: 'Locate' },
+            { id: 'plans', label: t('explore.tab.plans') },
+            { id: 'locate', label: t('explore.tab.locate') },
           ].map((tab) => {
             const active = activeBlueprintTab === tab.id;
             return (

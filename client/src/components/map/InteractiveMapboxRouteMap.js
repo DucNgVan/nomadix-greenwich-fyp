@@ -667,7 +667,9 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
               category: stop.category,
               color: stop.color,
               completed: Boolean(stop.completed),
-              dayNum: stop.dayNum
+              dayNum: stop.dayNum,
+              rawLng: stop.lng,
+              rawLat: stop.lat
             },
             geometry: {
               type: 'Point',
@@ -676,6 +678,55 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
           };
         });
         routeBounds = bounds;
+
+        function deoverlapPixelPoints(points, minDistPx) {
+          const gap = minDistPx || 28;
+          const placed = points.map(function(pt) { return { idx: pt.idx, x: pt.x, y: pt.y }; });
+          for (let iter = 0; iter < 18; iter += 1) {
+            let moved = false;
+            for (let i = 0; i < placed.length; i += 1) {
+              for (let j = i + 1; j < placed.length; j += 1) {
+                const dx = placed[j].x - placed[i].x;
+                const dy = placed[j].y - placed[i].y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < gap) {
+                  moved = true;
+                  const angle = dist > 0.5 ? Math.atan2(dy, dx) : (j * 2.3999632);
+                  const push = (gap - dist) * 0.55 + 1.5;
+                  const cos = Math.cos(angle);
+                  const sin = Math.sin(angle);
+                  placed[j].x += cos * push;
+                  placed[j].y += sin * push;
+                  placed[i].x -= cos * push;
+                  placed[i].y -= sin * push;
+                }
+              }
+            }
+            if (!moved) break;
+          }
+          return placed;
+        }
+
+        function refreshPinPositions() {
+          const src = map.getSource('nx-stops-source');
+          if (!src || !src.setData || stopFeatures.length < 2 || typeof map.project !== 'function') return;
+          const projected = stopFeatures.map(function(feat, idx) {
+            const p = map.project([feat.properties.rawLng, feat.properties.rawLat]);
+            return { idx: idx, x: p.x, y: p.y };
+          });
+          const separated = deoverlapPixelPoints(projected, 28);
+          src.setData({
+            type: 'FeatureCollection',
+            features: stopFeatures.map(function(feat, idx) {
+              const ll = map.unproject([separated[idx].x, separated[idx].y]);
+              return {
+                type: 'Feature',
+                properties: feat.properties,
+                geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] }
+              };
+            })
+          });
+        }
 
         map.addSource('nx-stops-source', {
           type: 'geojson',
@@ -748,7 +799,9 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
 
         // 2. Fit camera safely once immediately, on layout settle, and on ANY WebView resize!
         fitRouteCamera(bounds);
-        setTimeout(function() { fitRouteCamera(bounds); }, 250);
+        refreshPinPositions();
+        map.on('zoomend', refreshPinPositions);
+        setTimeout(function() { fitRouteCamera(bounds); refreshPinPositions(); }, 250);
         window.addEventListener('resize', function() {
           window.handleMapResize();
         });

@@ -22,12 +22,14 @@ describe('Component Test: HomeScreen (TREK-Inspired Central Hub)', () => {
     });
   });
 
-  test('RED-FE-HOME-01: should render brand header with logo and notification bell (avatar removed per concept)', () => {
-    const { getByTestId, getByText, queryByTestId } = render(
+  test('RED-FE-HOME-01: should render clean standardized Explore header with DISCOVER WORLDWIDE eyebrow and notification bell (without NOMADIX brand lockup)', () => {
+    const { getByTestId, getByText, queryByTestId, queryByText } = render(
       <HomeScreen onNavigateTab={mockOnNavigateTab} onOpenProfile={mockOnOpenProfile} />
     );
 
-    expect(getByText(/NOMADIX/i)).toBeTruthy();
+    expect(getByText(/DISCOVER WORLDWIDE/i)).toBeTruthy();
+    expect(getByText('Explore')).toBeTruthy();
+    expect(queryByText('NOMADIX')).toBeNull();
     expect(getByTestId('home-bell-btn')).toBeTruthy();
     expect(queryByTestId('home-avatar-btn')).toBeNull();
   });

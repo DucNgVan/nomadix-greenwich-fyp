@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Briefcase, Plane } from 'lucide-react';
 import { UnifiedFlight } from '../../stores/booking.store';
 import { getCityNameByIata } from '../../data/airports';
-import { formatVND } from '../../utils/format';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
 
 export function normalizeEnglishFlightCopy(text?: string | null): string {
   if (!text || typeof text !== 'string') return '';
@@ -37,6 +37,12 @@ function formatStubDate(iso = ''): string {
   const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+}
+
+function FlightFareAmount({ amount, currency }: { amount?: number; currency?: string }) {
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
+  return <>{formatDisplayMoney(amount || 0, currency || 'VND')}</>;
 }
 
 const BARCODE_WEIGHTS = [2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 3, 1, 2, 1, 1, 2, 3, 1, 2, 1, 3, 1, 2];
@@ -229,7 +235,7 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
               FARE
             </div>
             <div className="font-mono text-lg sm:text-[19px] font-black text-[#0E1B2C] dark:text-white mt-1 leading-tight">
-              {formatVND(flight.price?.amount)}
+              <FlightFareAmount amount={flight.price?.amount} currency={flight.price?.currency || 'VND'} />
             </div>
             <div className="text-[11px] font-medium text-slate-400 mt-0.5">per person</div>
           </div>

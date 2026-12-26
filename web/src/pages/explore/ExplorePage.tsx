@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useBlueprintStore, PublicBlueprint } from '../../stores/blueprint.store';
 import { usePlacesStore, DiscoveredSpot } from '../../stores/places.store';
+import { useT } from '../../stores/language.store';
 import {
   EXACT_EMAIL_REGEX,
   getInitials,
@@ -27,6 +28,25 @@ import TravelerProfileModal, { PublicTravelerSeed } from '../../components/commo
 import ReportSafetyModal from '../../components/common/ReportSafetyModal';
 import HorizontalDragScroll from '../../components/common/HorizontalDragScroll';
 import LocationDetailModal, { LocationCardTarget } from '../../components/explore/LocationDetailModal';
+
+function ExploreHeaderBar() {
+  const { t } = useT();
+  return (
+    <div className="pt-1 pb-1">
+      <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#0B7A75]">
+        {t('explore.eyebrow')}
+      </div>
+      <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0E1B2C] dark:text-white mt-0.5">
+        {t('explore.title')}
+      </h1>
+    </div>
+  );
+}
+
+function ExploreTabLabel({ type }: { type: 'plans' | 'locate' }) {
+  const { t } = useT();
+  return <>{type === 'plans' ? t('explore.tab.plans') : t('explore.tab.locate')}</>;
+}
 
 const BASE_CITIES = [
   'All',
@@ -214,6 +234,7 @@ export default function ExplorePage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
+      <ExploreHeaderBar />
       {/* Row 1: Rounded Segmented Plans | Locate Pill Bar */}
       <div className="rounded-full bg-[#ECEFF3] dark:bg-[#1C1D21] p-1 border border-[#E3E6E0] dark:border-[#2A2D35] grid grid-cols-2">
         <button
@@ -226,7 +247,7 @@ export default function ExplorePage() {
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          Plans
+          <ExploreTabLabel type="plans" />
         </button>
         <button
           type="button"
@@ -243,7 +264,7 @@ export default function ExplorePage() {
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
-          Locate
+          <ExploreTabLabel type="locate" />
         </button>
       </div>
 

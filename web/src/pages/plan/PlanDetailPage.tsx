@@ -36,14 +36,20 @@ import SwapStopModal from '../../components/plan/SwapStopModal';
 import StopDetailModal from '../../components/plan/StopDetailModal';
 import TripPrivacyConsentModal from '../../components/plan/TripPrivacyConsentModal';
 import AddStopModal from '../../components/plan/AddStopModal';
+import InPlanQuickBookModal from '../../components/plan/InPlanQuickBookModal';
 import ExpensesTab from '../../components/plan/ExpensesTab';
 import SquadChatTab from '../../components/plan/SquadChatTab';
 import ManageTab from '../../components/plan/ManageTab';
 import { getCoverImageForCity } from '../../data/curatedPlaces';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 
 type SubTab = 'itinerary' | 'expenses' | 'chat' | 'manage';
 
 export default function PlanDetailPage() {
+  const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
+  void displayCurrency;
+  const { t } = useT();
   const { tripId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -94,6 +100,7 @@ export default function PlanDetailPage() {
   );
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [addStopOpen, setAddStopOpen] = useState(false);
+  const [quickBookKind, setQuickBookKind] = useState<'FLIGHT' | 'HOTEL' | null>(null);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab') as SubTab | null;
@@ -320,23 +327,11 @@ export default function PlanDetailPage() {
                 <button
                   type="button"
                   data-testid="web-checklist-book-flight-btn"
-                  onClick={() => {
-                    startBookingFromPlan({
-                      mode: 'TRIP_DETAIL',
-                      type: 'FLIGHT',
-                      tripId: trip.id,
-                      destinationCity: trip.destinationCity,
-                      destinationIata: resolveCityIataCode(trip.destinationCity),
-                      originIata: 'SGN',
-                      startDate: tripStart,
-                      endDate: tripEnd,
-                    });
-                    navigate('/flights');
-                  }}
+                  onClick={() => setQuickBookKind('FLIGHT')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0E1B2C] text-white font-extrabold hover:bg-[#192D46]"
                 >
                   <Plane className="w-3.5 h-3.5" />
-                  <span>Book Flight to {trip.destinationCity}</span>
+                  <span>{t('plan.readiness.bookFlight')} ({trip.destinationCity})</span>
                 </button>
               )}
 
@@ -355,21 +350,11 @@ export default function PlanDetailPage() {
                 <button
                   type="button"
                   data-testid="web-checklist-book-hotel-btn"
-                  onClick={() => {
-                    startBookingFromPlan({
-                      mode: 'TRIP_DETAIL',
-                      type: 'HOTEL',
-                      tripId: trip.id,
-                      destinationCity: trip.destinationCity,
-                      startDate: tripStart,
-                      endDate: tripEnd,
-                    });
-                    navigate('/hotels');
-                  }}
+                  onClick={() => setQuickBookKind('HOTEL')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B7A75] text-[#0B7A75] font-extrabold hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25"
                 >
                   <Building2 className="w-3.5 h-3.5" />
-                  <span>Book Hotel in {trip.destinationCity}</span>
+                  <span>{t('plan.readiness.bookHotel')} ({trip.destinationCity})</span>
                 </button>
               )}
             </div>
@@ -401,10 +386,10 @@ export default function PlanDetailPage() {
       <div className="inline-flex rounded-2xl bg-white dark:bg-[#1C1D21] p-1 border border-[#E3E6E0] dark:border-[#2A2D35] overflow-x-auto max-w-full">
         {(
           [
-            { id: 'itinerary', label: 'Itinerary' },
-            { id: 'expenses', label: 'Expenses' },
-            { id: 'chat', label: 'Chat' },
-            { id: 'manage', label: 'Manage' },
+            { id: 'itinerary', label: t('plan.tabs.itinerary') },
+            { id: 'expenses', label: t('plan.tabs.expenses') },
+            { id: 'chat', label: t('plan.tabs.chat') },
+            { id: 'manage', label: t('plan.tabs.manage') },
           ] as const
         ).map((t) => (
           <button
@@ -563,7 +548,7 @@ export default function PlanDetailPage() {
                                       {labelMap[key] || key}
                                     </span>
                                     <span className="font-mono font-extrabold text-[#0E1B2C] dark:text-white shrink-0">
-                                      {Math.round(Number(val) / 1000).toLocaleString()}k ₫
+                                      {formatDisplayMoney(Number(val), 'VND')}
                                     </span>
                                   </div>
                                 );
@@ -898,6 +883,44 @@ export default function PlanDetailPage() {
             : null
         }
         onClose={() => setAddStopOpen(false)}
+      />
+
+      <InPlanQuickBookModal
+        visible={Boolean(quickBookKind)}
+        initialKind={quickBookKind || 'HOTEL'}
+        destinationCity={trip.destinationCity}
+        originIata="SGN"
+        startDate={trip.startDate || new Date().toISOString().slice(0, 10)}
+        endDate={
+          trip.endDate ||
+          computeTripEndDate(trip.startDate || new Date().toISOString().slice(0, 10), trip.days.length)
+        }
+        tripId={trip.id}
+        onClose={() => setQuickBookKind(null)}
+        onBookedFlight={async (ticket) => {
+          const payload = buildLinkedBookingsPayload({
+            arrivalFlight: ticket,
+          });
+          if (payload) {
+            await linkBookingToTrip(trip.id, {
+              ...(trip.linkedBookings || {}),
+              ...payload,
+            });
+          }
+          setQuickBookKind(null);
+        }}
+        onBookedHotel={async (hotelDraft) => {
+          const payload = buildLinkedBookingsPayload({
+            hotelBooking: hotelDraft,
+          });
+          if (payload) {
+            await linkBookingToTrip(trip.id, {
+              ...(trip.linkedBookings || {}),
+              ...payload,
+            });
+          }
+          setQuickBookKind(null);
+        }}
       />
     </div>
   );

@@ -22,8 +22,13 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useGamificationStore } from '../../stores/gamification.store';
 import { useBookingStore } from '../../stores/booking.store';
 import { usePaymentStore, isValidLuhnCard } from '../../stores/payment.store';
-import { useCurrencyStore } from '../../stores/currency.store';
+import {
+  useCurrencyStore,
+  AVAILABLE_CURRENCIES,
+  formatDisplayMoney,
+} from '../../stores/currency.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 import { useNotificationStore } from '../../stores/notification.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
 import { usePlacesStore } from '../../stores/places.store';
@@ -67,8 +72,9 @@ export default function ProfilePage() {
     setDefaultCard,
     syncSetDefaultCard,
   } = usePaymentStore();
-  const { rates, fetchRates } = useCurrencyStore();
+  const { rates, fetchRates, displayCurrency, setDisplayCurrency } = useCurrencyStore();
   const { mode: theme, toggleTheme } = useThemeStore();
+  const { t, language, setLanguage } = useT();
   const pendingNavigationTarget = useNotificationStore((s) => s.pendingNavigationTarget);
   const clearPendingNavigationTarget = useNotificationStore((s) => s.clearPendingNavigationTarget);
 
@@ -430,7 +436,7 @@ export default function ProfilePage() {
                             {tkt.passengers?.[0]?.fullName} · Seat {tkt.passengers?.[0]?.seat || '12A'}
                           </span>
                           <span className="font-mono font-bold text-white">
-                            {formatVND(tkt.totalAmount)}
+                            {formatDisplayMoney(tkt.totalAmount, tkt.flight?.price?.currency || 'VND')}
                           </span>
                         </div>
                         <div className="pt-2 flex items-center justify-between gap-2">
@@ -519,7 +525,7 @@ export default function ProfilePage() {
                           </div>
                           <div className="flex items-center justify-between gap-2 pt-1">
                             <div className="font-mono text-sm font-extrabold text-[#0B7A75]">
-                              {formatVND(stay.totalAmount)}
+                              {formatDisplayMoney(stay.totalAmount, stay.hotel?.currency || 'VND')}
                             </div>
                             {!isRefundedOrClosed && (
                               <button
@@ -1203,9 +1209,67 @@ export default function ProfilePage() {
         </div>
       </section>
 
+      {/* Display Currency & Application Language Preferences */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-[22px] bg-white dark:bg-[#1C1D21] border border-[#E2E8F0] dark:border-[#2A2D35] p-4 space-y-3">
+          <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
+            {t('settings.currency')}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {AVAILABLE_CURRENCIES.slice(0, 8).map((code) => (
+              <button
+                key={code}
+                type="button"
+                data-testid={`web-settings-currency-${code}`}
+                onClick={() => setDisplayCurrency(code, { manual: true })}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                  displayCurrency === code
+                    ? 'bg-[#0E1B2C] text-white border-[#0E1B2C] dark:bg-white dark:text-[#0E1B2C]'
+                    : 'bg-[#F5F6F2] dark:bg-[#121316] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-[22px] bg-white dark:bg-[#1C1D21] border border-[#E2E8F0] dark:border-[#2A2D35] p-4 space-y-3">
+          <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
+            {t('settings.language')}
+          </div>
+          <div className="grid grid-cols-2 rounded-full bg-[#EAECEF] dark:bg-[#121316] p-1">
+            <button
+              type="button"
+              data-testid="web-settings-lang-en"
+              onClick={() => setLanguage('en')}
+              className={`py-2 rounded-full text-xs font-extrabold transition ${
+                language === 'en'
+                  ? 'bg-[#111827] text-white dark:bg-white dark:text-[#111827] shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              data-testid="web-settings-lang-vi"
+              onClick={() => setLanguage('vi')}
+              className={`py-2 rounded-full text-xs font-extrabold transition ${
+                language === 'vi'
+                  ? 'bg-[#111827] text-white dark:bg-white dark:text-[#111827] shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              Tiếng Việt
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Appearance Switcher Card (1:1 Mobile Light Mode | Dark Mode Segmented Pill) */}
       <div className="rounded-[22px] bg-white dark:bg-[#1C1D21] border border-[#E2E8F0] dark:border-[#2A2D35] p-4 space-y-3">
-        <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">Appearance</div>
+        <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">{t('settings.appearance')}</div>
         <div className="grid grid-cols-2 rounded-full bg-[#EAECEF] dark:bg-[#121316] p-1">
           <button
             type="button"
@@ -1216,7 +1280,7 @@ export default function ProfilePage() {
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            Light Mode
+            {t('settings.lightMode')}
           </button>
           <button
             type="button"
@@ -1227,7 +1291,7 @@ export default function ProfilePage() {
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            Dark Mode
+            {t('settings.darkMode')}
           </button>
         </div>
       </div>
@@ -1240,7 +1304,7 @@ export default function ProfilePage() {
         className="w-full h-12 rounded-2xl bg-[#B91C1C] hover:bg-[#991B1B] dark:bg-[#991B1B] dark:hover:bg-[#7F1D1D] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-sm transition"
       >
         <LogOut className="w-4 h-4" />
-        <span>Log Out</span>
+        <span>{t('settings.logout')}</span>
       </button>
 
       <HelpSupportModal

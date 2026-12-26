@@ -4,6 +4,8 @@ import { CheckCircle2, XCircle, Loader2, ExternalLink, ShieldCheck } from 'lucid
 import apiClient from '../../api/client';
 import { PENDING_VNPAY_BOOKING_KEY } from '../../stores/payment.store';
 import { BookedHotel, BookedTicket, useBookingStore } from '../../stores/booking.store';
+import { useItineraryStore } from '../../stores/itinerary.store';
+import { buildLinkedBookingsPayload } from '../../utils/tripBookings';
 import { formatVND } from '../../utils/format';
 
 const ALLOWED_MOBILE_RETURN_SCHEMES = /^(nomadix|exp|exps):\/\//i;
@@ -22,6 +24,9 @@ interface VerifiedReceipt {
 
 interface PendingBookingPayload {
   kind: 'FLIGHT' | 'HOTEL';
+  tripId?: string;
+  wizardDraft?: Record<string, unknown>;
+  returnPath?: string;
   payload: BookedTicket | BookedHotel;
 }
 
@@ -37,8 +42,59 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
   const [receipt, setReceipt] = useState<VerifiedReceipt | null>(null);
   const [bookingKind, setBookingKind] = useState<'FLIGHT' | 'HOTEL' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [linkWarning, setLinkWarning] = useState<string>('');
+  const [pendingToRetry, setPendingToRetry] = useState<PendingBookingPayload | null>(null);
+  const [planReturnPath, setPlanReturnPath] = useState<string>('');
   const [relayTarget, setRelayTarget] = useState<string>('');
   const handledRef = useRef(false);
+
+  const attachPendingBooking = async (
+    pending: PendingBookingPayload,
+    txRef: string
+  ): Promise<boolean> => {
+    setLinkWarning('');
+    if (pending?.kind === 'FLIGHT' && pending.payload) {
+      setBookingKind('FLIGHT');
+      const ticketPayload = {
+        ...(pending.payload as BookedTicket),
+        paymentRef: txRef,
+      };
+      useBookingStore.getState().recordBookedTicket(ticketPayload);
+      useBookingStore.getState().markPlanBookingCompleted({
+        kind: 'FLIGHT',
+        bookingId: ticketPayload.id,
+      });
+      if (pending.tripId) {
+        const linked = buildLinkedBookingsPayload({ arrivalFlight: ticketPayload });
+        if (linked) {
+          await useItineraryStore.getState().linkBookingToTrip(pending.tripId, linked);
+        }
+      }
+      if (pending.returnPath) setPlanReturnPath(pending.returnPath);
+      return true;
+    }
+    if (pending?.kind === 'HOTEL' && pending.payload) {
+      setBookingKind('HOTEL');
+      const hotelPayload = {
+        ...(pending.payload as BookedHotel),
+        paymentRef: txRef,
+      };
+      useBookingStore.getState().recordBookedHotel(hotelPayload);
+      useBookingStore.getState().markPlanBookingCompleted({
+        kind: 'HOTEL',
+        bookingId: hotelPayload.id,
+      });
+      if (pending.tripId) {
+        const linked = buildLinkedBookingsPayload({ hotelBooking: hotelPayload });
+        if (linked) {
+          await useItineraryStore.getState().linkBookingToTrip(pending.tripId, linked);
+        }
+      }
+      if (pending.returnPath) setPlanReturnPath(pending.returnPath);
+      return true;
+    }
+    return false;
+  };
 
   useEffect(() => {
     if (handledRef.current) return;
@@ -81,43 +137,29 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
 
     apiClient
       .post('/payments/vnpay/verify-return', vnpParams)
-      .then((res: unknown) => {
+      .then(async (res: unknown) => {
         const data = res as { receipt?: VerifiedReceipt };
         const verified = data?.receipt || (res as VerifiedReceipt);
         setReceipt(verified);
 
-        // Finalize pending booking recorded prior to VNPay redirect
-        try {
-          const rawPending = sessionStorage.getItem(PENDING_VNPAY_BOOKING_KEY);
-          if (rawPending) {
-            sessionStorage.removeItem(PENDING_VNPAY_BOOKING_KEY);
-            const pending = JSON.parse(rawPending) as PendingBookingPayload;
-            if (pending?.kind === 'FLIGHT' && pending.payload) {
-              setBookingKind('FLIGHT');
-              const ticketPayload = {
-                ...(pending.payload as BookedTicket),
-                paymentRef: verified.transactionReference,
-              };
-              useBookingStore.getState().recordBookedTicket(ticketPayload);
-              useBookingStore.getState().markPlanBookingCompleted({
-                kind: 'FLIGHT',
-                bookingId: ticketPayload.id,
-              });
-            } else if (pending?.kind === 'HOTEL' && pending.payload) {
-              setBookingKind('HOTEL');
-              const hotelPayload = {
-                ...(pending.payload as BookedHotel),
-                paymentRef: verified.transactionReference,
-              };
-              useBookingStore.getState().recordBookedHotel(hotelPayload);
-              useBookingStore.getState().markPlanBookingCompleted({
-                kind: 'HOTEL',
-                bookingId: hotelPayload.id,
-              });
+        // Finalize pending booking durably BEFORE clearing PENDING_VNPAY_BOOKING_KEY
+        const rawPending = sessionStorage.getItem(PENDING_VNPAY_BOOKING_KEY);
+        if (rawPending) {
+          let pending: PendingBookingPayload | null = null;
+          try {
+            pending = JSON.parse(rawPending) as PendingBookingPayload;
+          } catch {
+            pending = null;
+          }
+          if (pending) {
+            try {
+              await attachPendingBooking(pending, verified.transactionReference);
+              sessionStorage.removeItem(PENDING_VNPAY_BOOKING_KEY);
+            } catch {
+              setPendingToRetry(pending);
+              setLinkWarning('Payment succeeded, but attaching this booking to your itinerary failed. Please retry.');
             }
           }
-        } catch {
-          // ignore storage parse failure
         }
 
         setPhase('success');
@@ -208,16 +250,41 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
               </div>
             )}
 
+            {linkWarning && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 space-y-2 text-xs text-amber-800 dark:text-amber-200">
+                <div className="font-bold">{linkWarning}</div>
+                {pendingToRetry && receipt && (
+                  <button
+                    type="button"
+                    data-testid="vnpay-link-retry-btn"
+                    onClick={async () => {
+                      try {
+                        await attachPendingBooking(pendingToRetry, receipt.transactionReference);
+                        sessionStorage.removeItem(PENDING_VNPAY_BOOKING_KEY);
+                        setPendingToRetry(null);
+                      } catch {
+                        // Keep warning visible & key preserved for next retry
+                      }
+                    }}
+                    className="px-4 h-9 rounded-lg bg-[#0B7A75] text-white font-extrabold"
+                  >
+                    Retry Attach to Trip
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
-              {useBookingStore.getState().planBookingFlow && (
+              {(planReturnPath || useBookingStore.getState().planBookingFlow) && (
                 <button
                   type="button"
                   onClick={() => {
                     const flow = useBookingStore.getState().planBookingFlow;
                     navigate(
-                      flow?.mode === 'TRIP_DETAIL' && flow.tripId
-                        ? `/plan/${encodeURIComponent(flow.tripId)}`
-                        : '/plan'
+                      planReturnPath ||
+                        (flow?.mode === 'TRIP_DETAIL' && flow.tripId
+                          ? `/plan/${encodeURIComponent(flow.tripId)}`
+                          : '/plan')
                     );
                   }}
                   className="px-5 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"

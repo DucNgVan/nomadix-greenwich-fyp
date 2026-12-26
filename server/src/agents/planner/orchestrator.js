@@ -39,12 +39,14 @@ function buildCacheKey(input) {
   const stayKey = String(input.stayInfo?.name || 'center').toLowerCase().slice(0, 30);
   const bfKey = input.hotelBreakfastIncluded ? 'bf1' : 'bf0';
   const lbKey = [
+    input.linkedBookings?.arrivalFlight?.pnr || input.linkedBookings?.arrivalFlight?.bookingId || '',
     input.linkedBookings?.arrivalFlight?.arrivalTime || '',
+    input.linkedBookings?.returnFlight?.pnr || input.linkedBookings?.returnFlight?.bookingId || '',
     input.linkedBookings?.returnFlight?.departureTime || '',
-    input.linkedBookings?.hotelBooking?.voucherCode || '',
+    input.linkedBookings?.hotelBooking?.voucherCode || input.linkedBookings?.hotelBooking?.hotelName || '',
   ]
     .join('@')
-    .slice(0, 48);
+    .slice(0, 72);
   const startKey = String(input.startDate || '').slice(0, 10);
   const noteKey = String(input.preferencesNote || '').trim().toLowerCase().slice(0, 60);
   return `nomadix:multiagent:v3:${cityKey}:${input.daysCount}:${paceKey}:${input.budgetPerPerson}:${input.travelMode}:${startKey}:${stayKey}:${bfKey}:${lbKey}:${vibesKey}:${spotsKey}:${anchorsKey}:${noteKey}`;
@@ -337,6 +339,12 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     throw createValidationError(parsed.error);
   }
   const input = parsed.data;
+  const hasActiveLinkedBookings = Boolean(
+    input.linkedBookings?.arrivalFlight ||
+      input.linkedBookings?.returnFlight ||
+      input.linkedBookings?.hotelBooking
+  );
+  const shouldUseCache = !options.bypassCache && !hasActiveLinkedBookings;
   const cacheKey = buildCacheKey(input);
   const emitStage = (info) => {
     if (typeof options.onStageUpdate === 'function') {
@@ -346,7 +354,7 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     }
   };
 
-  if (!options.bypassCache) {
+  if (shouldUseCache) {
     try {
       const cached = await cacheService.get(cacheKey);
       if (cached && Array.isArray(cached.days) && cached.days.length > 0) {
@@ -542,7 +550,7 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     cached: false,
   };
 
-  if (!options.bypassCache) {
+  if (shouldUseCache) {
     try {
       await cacheService.set(cacheKey, result, CACHE_TTL_SECONDS);
     } catch (_) {}
