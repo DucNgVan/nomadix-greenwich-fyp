@@ -55,6 +55,7 @@ import {
   FileText,
   Eye,
   EyeOff,
+  Utensils,
 } from 'lucide-react-native';
 
 const ICON_COMPONENTS = {
@@ -113,6 +114,7 @@ const ICON_COMPONENTS = {
   eye: Eye,
   'eye-off': EyeOff,
   share: Share2,
+  utensils: Utensils,
 };
 
 export default function LucideIcon({

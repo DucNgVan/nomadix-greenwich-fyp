@@ -74,19 +74,20 @@ describe('Component Test: PlanScreen 3 Sub-Tabs Integration (Map Discovery, Itin
     });
   });
 
-  it('RED-FE-PLAN-TAB-01: renders 3 sub-tabs including "Map & Places"', () => {
-    const { getByText } = render(<PlanScreen />);
+  it('RED-FE-PLAN-TAB-01: renders clear List/Map toggle alongside Itinerary & Expenses sub-tabs', () => {
+    const { getByText, getByTestId } = render(<PlanScreen />);
 
-    expect(getByText('Map & Places')).toBeTruthy();
+    expect(getByTestId('plan-view-mode-list')).toBeTruthy();
+    expect(getByTestId('plan-view-mode-map')).toBeTruthy();
+    expect(getByText('Map')).toBeTruthy();
     expect(getByText('Itinerary & Squad')).toBeTruthy();
     expect(getByText('Expenses & Splits')).toBeTruthy();
   });
 
-  it('RED-FE-PLAN-TAB-02: switches to "Map & Places" sub-tab and renders map discovery view', () => {
-    const { getByText, getByPlaceholderText } = render(<PlanScreen />);
+  it('RED-FE-PLAN-TAB-02: switches via Map toggle and renders map discovery view', () => {
+    const { getByTestId, getByText, getByPlaceholderText } = render(<PlanScreen />);
 
-    const mapTabBtn = getByText(/Map & Places|Map/i);
-    fireEvent.press(mapTabBtn);
+    fireEvent.press(getByTestId('plan-view-mode-map'));
 
     // Search bar of map view should be present
     expect(getByPlaceholderText(/e\.g\..*Ba Na Hills|search/i)).toBeTruthy();

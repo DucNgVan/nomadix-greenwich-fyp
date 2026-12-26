@@ -548,6 +548,7 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
         </Routes>
       </MemoryRouter>
     );
+    fireEvent.click(screen.getByTestId('web-concierge-toggle-btn'));
     expect(screen.getByTestId('web-concierge-budget-breakdown')).toBeInTheDocument();
     expect(screen.getByTestId('web-day-weather-advisory')).toHaveTextContent(/compact umbrella/i);
     expect(screen.getByText(/06:00-20:00/)).toBeInTheDocument();

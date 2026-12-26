@@ -159,8 +159,8 @@ describe('Component Test: PlanScreen Multi-City Wizard Integration', () => {
 
     const { getByText, getByTestId, queryByTestId } = render(<PlanScreen />);
 
-    // Switch to Map sub-tab
-    fireEvent.press(getByText(/Map & Places|Map & Discovery/i));
+    // Switch to Map sub-tab via explicit List/Map segmented control
+    fireEvent.press(getByTestId('plan-view-mode-map'));
 
     // Renders pure full-screen map with Day 1 pill and no legacy bottom sheet clutter
     expect(getByTestId('itinerary-route-mapbox-canvas')).toBeTruthy();

@@ -149,6 +149,8 @@ describe('TD-170 TDD RED: Web Perfectionist AI Planner (Preferences Input, Packi
     );
 
     expect(screen.getByTestId('web-concierge-brief-card')).toBeInTheDocument();
+    expect(screen.getByTestId('web-concierge-toggle-btn')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('web-concierge-toggle-btn'));
     expect(screen.getByText(/ICOCA card/i)).toBeInTheDocument();
     expect(screen.getByText(/Kyoto National Museum/i)).toBeInTheDocument();
   });

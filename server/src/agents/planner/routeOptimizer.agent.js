@@ -1,5 +1,5 @@
 const { calculateHaversineDistance, estimateTransitTime } = require('../../utils/geo.util');
-const { formatAirportLocalTime } = require('../../data/globalAirports');
+const { formatAirportLocalTime, getAirportByIata } = require('../../data/globalAirports');
 
 function inferMealType(timeSlot, startMinutes, item = {}) {
   const slot = String(timeSlot || '').toUpperCase();
@@ -943,7 +943,20 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
     if (arrivalMins !== null && arrivalFlight) {
       const hasArrival = scheduledItems.some((s) => s.activityType === 'FLIGHT_ARRIVAL');
       if (!hasArrival) {
-        const destLabel = arrivalFlight.destination || options.city || 'Destination';
+        const destIata = String(arrivalFlight.destination || '').trim().toUpperCase();
+        const destAirport = getAirportByIata(destIata);
+        const destLabel = destIata || options.city || 'Destination';
+        const arrLat = Number.isFinite(Number(arrivalFlight.airportLat ?? destAirport?.lat))
+          ? Number(arrivalFlight.airportLat ?? destAirport.lat)
+          : baseHub.lat;
+        const arrLng = Number.isFinite(Number(arrivalFlight.airportLng ?? destAirport?.lng))
+          ? Number(arrivalFlight.airportLng ?? destAirport.lng)
+          : baseHub.lng;
+        const arrAirportName =
+          arrivalFlight.airportName ||
+          (destAirport?.name ? `${destAirport.name} (${destAirport.code})` : `${destLabel} Airport Arrival`);
+
+        const transferKm = calculateHaversineDistance({ lat: arrLat, lng: arrLng }, { lat: baseHub.lat, lng: baseHub.lng });
         scheduledItems.unshift({
           id: `flight-arrival-d${dayNum}`,
           activityType: 'FLIGHT_ARRIVAL',
@@ -955,13 +968,13 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           airlineName: arrivalFlight.airlineName || '',
           origin: arrivalFlight.origin || '',
           destination: destLabel,
-          lat: baseHub.lat,
-          lng: baseHub.lng,
-          coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+          lat: arrLat,
+          lng: arrLng,
+          coordinates: { lat: arrLat, lng: arrLng },
           location: {
-            name: arrivalFlight.airportName || `${destLabel} Airport Arrival`,
-            address: options.city || destLabel,
-            coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+            name: arrAirportName,
+            address: arrAirportName,
+            coordinates: { lat: arrLat, lng: arrLng },
           },
           timeSlot: inferSlotFromMinutes(arrivalMins),
           startTime: formatClock(arrivalMins),
@@ -971,7 +984,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           duration: '0.8h',
           estimatedCost: 0,
           isAnchor: true,
-          notes: `Flight PNR ${arrivalFlight.pnr || ''} lands at ${formatClock(arrivalMins)} — transfer & check-in at ${baseHub.name}.`.trim(),
+          notes: `Flight ${arrivalFlight.flightNumber || ''} (${arrivalFlight.pnr ? `PNR ${arrivalFlight.pnr}` : destLabel}) lands at ${formatClock(arrivalMins)} (${arrAirportName}) — ${transferKm >= 1 ? `~${transferKm.toFixed(1)} km airport transfer to ` : 'transfer to '}${baseHub.name}.`.trim(),
         });
       }
     }
@@ -979,7 +992,18 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
     if (departureMins !== null && returnFlight) {
       const hasDeparture = scheduledItems.some((s) => s.activityType === 'FLIGHT_DEPARTURE');
       if (!hasDeparture) {
-        const origLabel = returnFlight.origin || options.city || 'Origin';
+        const origIata = String(returnFlight.origin || '').trim().toUpperCase();
+        const depAirport = getAirportByIata(origIata);
+        const origLabel = origIata || options.city || 'Origin';
+        const depLat = Number.isFinite(Number(returnFlight.airportLat ?? depAirport?.lat))
+          ? Number(returnFlight.airportLat ?? depAirport.lat)
+          : baseHub.lat;
+        const depLng = Number.isFinite(Number(returnFlight.airportLng ?? depAirport?.lng))
+          ? Number(returnFlight.airportLng ?? depAirport.lng)
+          : baseHub.lng;
+        const depAirportName =
+          returnFlight.airportName ||
+          (depAirport?.name ? `${depAirport.name} (${depAirport.code})` : `${origLabel} Airport Departure`);
         const transferStart = Math.max(0, departureMins - 120);
         scheduledItems.push({
           id: `flight-departure-d${dayNum}`,
@@ -992,13 +1016,13 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           airlineName: returnFlight.airlineName || '',
           origin: origLabel,
           destination: returnFlight.destination || '',
-          lat: baseHub.lat,
-          lng: baseHub.lng,
-          coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+          lat: depLat,
+          lng: depLng,
+          coordinates: { lat: depLat, lng: depLng },
           location: {
-            name: returnFlight.airportName || `${origLabel} Airport Departure`,
-            address: options.city || origLabel,
-            coordinates: { lat: baseHub.lat, lng: baseHub.lng },
+            name: depAirportName,
+            address: depAirportName,
+            coordinates: { lat: depLat, lng: depLng },
           },
           timeSlot: inferSlotFromMinutes(transferStart),
           startTime: formatClock(transferStart),
@@ -1008,7 +1032,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           duration: '2.0h',
           estimatedCost: 0,
           isAnchor: true,
-          notes: `Depart for airport by ${formatClock(transferStart)} for ${returnFlight.flightNumber || 'flight'} (PNR ${returnFlight.pnr || ''}).`.trim(),
+          notes: `Depart for ${depAirportName} by ${formatClock(transferStart)} for ${returnFlight.flightNumber || 'flight'} (${returnFlight.pnr ? `PNR ${returnFlight.pnr}` : 'boarding'}).`.trim(),
         });
       }
     }

@@ -320,18 +320,37 @@ export default function AccordionTripWizardModal({
       };
     }
 
-    // Existing spot IDs in baseData to avoid duplication
-    const existingIds = new Set(
-      baseData?.categories?.flatMap((c) => c.spots).map((s) => s.id) || []
-    );
+    const normSpotName = (v) =>
+      String(v || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[\u0110\u0111]/g, 'd')
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, '')
+        .trim();
 
+    // Live /places/search API results always take top priority (matching Web TripWizardModal)
     const apiLandmarks = [];
     const apiCulture = [];
     const apiBeaches = [];
     const apiDining = [];
+    const seenApiIds = new Set();
+    const seenApiNames = new Set();
+
+    const catalogNameSet = new Set(
+      baseData?.categories?.flatMap((c) => c.spots).map((s) => normSpotName(s.name)).filter(Boolean) || []
+    );
 
     apiPlaces.forEach((p) => {
-      if (existingIds.has(p.id)) return;
+      if (!p) return;
+      const pname = normSpotName(p.name);
+      if ((p.id && seenApiIds.has(p.id)) || (pname && seenApiNames.has(pname))) return;
+      // Preserve rich curated offline card when an incoming stub place lacks photo & description metadata
+      if (!p.image && !p.preview && !p.description && pname && catalogNameSet.has(pname)) {
+        return;
+      }
+      if (p.id) seenApiIds.add(p.id);
+      if (pname) seenApiNames.add(pname);
       const spotObj = {
         id: p.id,
         testId: `spot-card-${p.id}`,
@@ -372,24 +391,14 @@ export default function AccordionTripWizardModal({
       else if (cat.id === 'dining') extra = apiDining;
       else if (cat.id === 'culture') extra = apiCulture;
 
-      // Enrich existing spots with real API images if matching
-      const enrichedSpots = cat.spots.map((spot) => {
-        const match = apiPlaces.find(
-          (p) =>
-            p.id === spot.id ||
-            (p.name && spot.name && (
-              p.name.toLowerCase().includes(spot.name.toLowerCase()) ||
-              spot.name.toLowerCase().includes(p.name.toLowerCase())
-            ))
-        );
-        if (match && match.image) {
-          return { ...spot, image: match.image };
-        }
-        return spot;
+      // Filter out offline catalog duplicates that were already supplied by live /places/search API
+      const dedupedCatalogSpots = cat.spots.filter((spot) => {
+        const sname = normSpotName(spot?.name);
+        return !(spot?.id && seenApiIds.has(spot.id)) && !(sname && seenApiNames.has(sname));
       });
 
       // Place real API places at the top of category so they are immediately visible on spot cards
-      const mergedSpots = [...extra, ...enrichedSpots];
+      const mergedSpots = [...extra, ...dedupedCatalogSpots];
       return {
         ...cat,
         spots: mergedSpots,

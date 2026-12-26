@@ -151,7 +151,12 @@ const GENERIC_GALLERY = [
 ];
 
 export function getCoverImageForCity(city: string): string {
-  const norm = String(city || '').toLowerCase();
+  const norm = String(city || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .trim();
   for (const [key, url] of CITY_COVER_MAP) {
     if (norm.includes(key)) return url;
   }
@@ -204,6 +209,24 @@ export function getWebCitySpotsCatalog(
 ): WebCuratedSpot[] {
   const clean = String(city || 'Destination').trim() || 'Destination';
   const norm = clean.toLowerCase();
+
+  if (norm.includes('hanoi') || norm.includes('ha noi') || norm.includes('hà nội')) {
+    const raw: Array<Omit<WebCuratedSpot, 'city' | 'country' | 'gallery'>> = [
+      { id: 'hn-sp-1', name: 'Văn Miếu - Quốc Tử Giám (Temple of Literature)', category: 'Culture', rating: 4.9, address: '58 Quốc Tử Giám, Đống Đa, Hà Nội', lat: 21.0289, lng: 105.8358, image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Hanoi_Temple_of_Literature_%28cropped%29.jpg/640px-Hanoi_Temple_of_Literature_%28cropped%29.jpg?landmark=van-mieu' },
+      { id: 'hn-sp-2', name: 'Hồ Hoàn Kiếm & Đền Ngọc Sơn', category: 'Sights', rating: 4.9, address: 'Hồ Hoàn Kiếm, Hoàn Kiếm, Hà Nội', lat: 21.0278, lng: 105.8523, image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Turtle_Tower_in_Hoan_Kiem_Lake.jpg/640px-Turtle_Tower_in_Hoan_Kiem_Lake.jpg?landmark=thap-rua-hoan-kiem' },
+      { id: 'hn-sp-3', name: 'Di tích Nhà tù Hỏa Lò (Hoa Lo Prison)', category: 'Culture', rating: 4.8, address: '1 Phố Hỏa Lò, Hoàn Kiếm, Hà Nội', lat: 21.0254, lng: 105.8465, image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Hoa_Lo_prison_gate.jpg/640px-Hoa_Lo_prison_gate.jpg?landmark=hoa-lo-prison' },
+      { id: 'hn-sp-4', name: 'Hoàng thành Thăng Long (Imperial Citadel)', category: 'Culture', rating: 4.7, address: '19C Hoàng Diệu, Ba Đình, Hà Nội', lat: 21.0352, lng: 105.8403, image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&q=80' },
+      { id: 'hn-sp-5', name: 'Hồ Tây (West Lake) & Chùa Trấn Quốc', category: 'Nature', rating: 4.8, address: 'Đường Thanh Niên, Tây Hồ, Hà Nội', lat: 21.0478, lng: 105.8368, image: 'https://images.unsplash.com/photo-1528127269322-539801943592?w=600&q=80' },
+      { id: 'hn-sp-6', name: 'Phở Gia Truyền Bát Đàn', category: 'Food', rating: 4.7, address: '49 Bát Đàn, Hoàn Kiếm, Hà Nội', lat: 21.0334, lng: 105.8459, image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=600&q=80' },
+      { id: 'hn-sp-7', name: 'Bún Chả Hương Liên (Obama Bun Cha)', category: 'Food', rating: 4.6, address: '24 Lê Văn Hưu, Hai Bà Trưng, Hà Nội', lat: 21.0183, lng: 105.8533, image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80' },
+      { id: 'hn-sp-8', name: 'Cà Phê Giảng (Original Egg Coffee)', category: 'Cafes', rating: 4.8, address: '39 Nguyễn Hữu Huân, Hoàn Kiếm, Hà Nội', lat: 21.0352, lng: 105.8531, image: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&q=80' },
+      { id: 'hn-sp-9', name: 'Chả Cá Thăng Long (6B Đường Thành)', category: 'Food', rating: 4.6, address: '6B Đường Thành, Hoàn Kiếm, Hà Nội', lat: 21.0321, lng: 105.8468, image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&q=80' },
+      { id: 'hn-sp-10', name: 'Quán Ăn Ngon (18 Phan Bội Châu)', category: 'Food', rating: 4.5, address: '18 Phan Bội Châu, Hoàn Kiếm, Hà Nội', lat: 21.0258, lng: 105.8424, image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80' },
+      { id: 'hn-sp-11', name: 'Phở Thìn 13 Lò Đúc', category: 'Food', rating: 4.5, address: '13 Lò Đúc, Hai Bà Trưng, Hà Nội', lat: 21.0189, lng: 105.8559, image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=600&q=80' },
+      { id: 'hn-sp-12', name: 'Bánh Mì 25 Hàng Cá', category: 'Food', rating: 4.7, address: '25 Hàng Cá, Hoàn Kiếm, Hà Nội', lat: 21.0365, lng: 105.8492, image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&q=80' },
+    ];
+    return raw.map((item, idx) => ({ ...item, city: 'Hà Nội', country: 'Vietnam', gallery: makeGallery(item.image, idx) }));
+  }
 
   if (norm.includes('vientiane') || norm.includes('vieng')) {
     const raw: Array<Omit<WebCuratedSpot, 'city' | 'country' | 'gallery'>> = [

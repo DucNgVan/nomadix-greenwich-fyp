@@ -1,6 +1,15 @@
 const PlacesService = require('../../services/places.service');
 const { runDiscoveryAgent, isWithinCityBounds, MAX_CITY_RADIUS_KM } = require('./discovery.agent');
 
+const UNBRANDED_GENERIC_VENUE_REGEX =
+  /\b(Central Quarter Kitchen|Old Town Traditional Eatery|Garden Courtyard Midday Kitchen|Heritage Market Food Hall|Lantern Riverside Bistro|Night Quarter Heritage Table|Chef Terrace Evening Dining|Old Town Supper Club|Morning Bakery & Espresso|Local Noodle Breakfast House|Street Breakfast & Drip Coffee|Artisan Courtyard Breakfast|Evening Food Pavilion|Traditional Heritage Dining Bistro|Morning Noodle & Coffee Breakfast Stall|Central Morning Market & Local Lunch|Artisan Coffee Roastery & Tea House)\b/i;
+
+function isUnbrandedGenericVenue(name = '') {
+  const clean = String(name || '').trim();
+  if (!clean) return false;
+  return UNBRANDED_GENERIC_VENUE_REGEX.test(clean);
+}
+
 const INDOOR_CATEGORIES = new Set([
   'food',
   'drinks',
@@ -275,32 +284,29 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
     } catch (_) {}
   }
 
-  // Filter transit/military airfield noise unless explicitly pinned by user (mustInclude)
+  // Filter transit/military airfield noise & unbranded generic dining names unless explicitly pinned by user
   const mustIncludeSet = new Set(state.parsedPreferences?.mustInclude || []);
   const noiseVenueRegex = /\b(airport|airfield|airbase|helipad|military base|landing strip)\b/i;
   let cleaned = collected.filter(
     (item) =>
       Boolean(item.mustInclude) ||
       mustIncludeSet.has(String(item.name || '').toLowerCase()) ||
-      !noiseVenueRegex.test(String(item.name || ''))
+      (!noiseVenueRegex.test(String(item.name || '')) && !isUnbrandedGenericVenue(item.name))
   );
 
-  // Last-resort safeguard if an external placesService returns very sparse candidates (< hardFloor)
+  // Last-resort safeguard if external placesService returns fewer than hardFloor verified venues
   const hardFloor = Math.max(6, daysCount * 3);
   if (cleaned.length < hardFloor && cityCenter) {
     const cLat = Number(cityCenter.lat || 0);
     const cLng = Number(cityCenter.lng || 0);
     const localSeen = new Set(cleaned.map((c) => String(c.name || '').toLowerCase().trim()));
     const emergencySeeds = [
-      { title: `${city} Old Quarter Walk`, category: 'landmark', desc: 'Historic town core and heritage avenues.' },
-      { title: `${city} Morning Market`, category: 'food', desc: 'Authentic regional market and coffee stalls.' },
-      { title: `${city} Riverside Promenade`, category: 'nature', desc: 'Scenic waterside footpath and golden-hour viewpoint.' },
-      { title: `${city} Regional Heritage Museum`, category: 'culture', desc: 'Local history, art, and cultural gallery.' },
-      { title: `${city} Craft Coffee & Bakery`, category: 'cafe', desc: 'Artisanal morning or afternoon cafe stop.' },
-      { title: `${city} Evening Food Pavilion`, category: 'food', desc: 'Popular local dining stalls and regional dishes.' },
-      { title: `${city} Sacred Sanctuary`, category: 'culture', desc: 'Historic temple or civic sanctuary.' },
-      { title: `${city} Central Park & Gardens`, category: 'nature', desc: 'Shaded green space for a relaxed stroll.' },
-      { title: `${city} Panoramic Viewpoint`, category: 'attraction', desc: 'Elevated overlook across the town.' },
+      { title: `${city} Historic Plaza`, category: 'landmark', desc: 'Historic town core and civic square.' },
+      { title: `${city} Botanical Garden`, category: 'nature', desc: 'Shaded green garden and lakeside footpath.' },
+      { title: `${city} Riverside Promenade`, category: 'nature', desc: 'Scenic waterside promenade and golden-hour viewpoint.' },
+      { title: `${city} Regional Heritage Museum`, category: 'culture', desc: 'Local history, art, and cultural museum.' },
+      { title: `${city} Central Cathedral & Temple`, category: 'culture', desc: 'Historic architectural landmark and quiet courtyard.' },
+      { title: `${city} Panoramic Viewpoint`, category: 'attraction', desc: 'Elevated scenic overlook across the city.' },
     ];
     for (let idx = 0; idx < emergencySeeds.length && cleaned.length < hardFloor; idx++) {
       const seed = emergencySeeds[idx];
@@ -320,7 +326,7 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
           description: seed.desc,
           address: `${city} Center`,
           estimatedDuration: 75,
-          estimatedCost: seed.category === 'food' ? 12 : 5,
+          estimatedCost: 100000,
         },
         cleaned.length,
         city,
@@ -338,83 +344,25 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
     cleaned = cleaned.slice(0, 36 - reservedMealSlots);
   }
 
-  // Ensure enough distinct Breakfast / Lunch / Dinner dining spots exist for all daysCount days
-  const hotelBfIncluded = Boolean(
-    state.input?.hotelBreakfastIncluded === true || state.input?.stayInfo?.breakfastIncluded === true
-  );
-  if (cityCenter) {
-    const cLat = Number(cityCenter.lat || 0);
-    const cLng = Number(cityCenter.lng || 0);
-    const localSeen = new Set(cleaned.map((c) => String(c.name || '').toLowerCase().trim()));
-    const dietary = state.parsedPreferences?.dietaryRestrictions || [];
-    const vegetarianPrefix = dietary.includes('vegetarian') ? 'Vegetarian ' : '';
-    const countDiningSlot = (slotName) =>
-      cleaned.filter((c) => {
-        const cat = String(c.category || '').toLowerCase();
-        const best = String(c.bestTimeToVisit || '').toUpperCase();
-        const isDining = /(food|restaurant|dining|eatery|bistro|bakery|noodle)/.test(cat);
-        return isDining && best === slotName;
-      }).length;
-
-    const ensureDiningSlotPool = (slotName, neededCount, templates) => {
-      let have = countDiningSlot(slotName);
-      for (let i = 0; i < templates.length && have < neededCount; i += 1) {
-        const tpl = templates[i];
-        const title = `${city} ${vegetarianPrefix}${tpl.title}`;
-        const key = title.toLowerCase().trim();
-        if (localSeen.has(key)) continue;
-        localSeen.add(key);
-        const angle = ((i + slotName.length) * Math.PI) / 4;
-        const delta = 0.006 + (i % 3) * 0.004;
-        const normalized = normalizeCandidate(
-          {
-            id: `scout-meal-${slotName.toLowerCase()}-${i + 1}`,
-            name: title,
-            category: 'restaurant',
-            bestTimeToVisit: slotName,
-            openingHours: tpl.openingHours,
-            lat: Number((cLat + Math.sin(angle) * delta).toFixed(5)),
-            lng: Number((cLng + Math.cos(angle) * delta).toFixed(5)),
-            rating: 4.6,
-            description: tpl.desc,
-            address: `${city} Center`,
-            estimatedDuration: slotName === 'BREAKFAST' ? 50 : 75,
-            estimatedCost: tpl.cost,
-            isIndoor: true,
-          },
-          cleaned.length,
-          city,
-          false,
-          cityCenter
-        );
-        if (normalized) {
-          cleaned.push(normalized);
-          have += 1;
-        }
+  // Supplement dining slots strictly from real branded/curated restaurants (NEVER synthesize unbranded fake templates)
+  try {
+    const curatedFood = await service.searchPlacesTiered({ city, category: 'Restaurant' });
+    if (Array.isArray(curatedFood?.places) && curatedFood.places.length > 0) {
+      const existingNames = new Set(cleaned.map((c) => String(c.name || '').toLowerCase().trim()));
+      for (const dp of curatedFood.places) {
+        const k = String(dp?.name || '').toLowerCase().trim();
+        if (!k || existingNames.has(k) || isUnbrandedGenericVenue(dp.name)) continue;
+        existingNames.add(k);
+        cleaned.push(normalizeCandidate(dp, cleaned.length, city, false, cityCenter));
       }
-    };
-
-    if (!hotelBfIncluded) {
-      ensureDiningSlotPool('BREAKFAST', Math.min(4, daysTarget), [
-        { title: 'Morning Bakery & Espresso', openingHours: '06:30-14:00', cost: 75000, desc: 'Fresh morning pastries, local eggs, and brewed coffee.' },
-        { title: 'Local Noodle Breakfast House', openingHours: '06:00-13:00', cost: 65000, desc: 'Traditional hot morning noodle bowl favored by locals.' },
-        { title: 'Street Breakfast & Drip Coffee', openingHours: '06:30-12:00', cost: 60000, desc: 'Cozy neighborhood morning breakfast terrace.' },
-        { title: 'Artisan Courtyard Breakfast', openingHours: '07:00-14:00', cost: 85000, desc: 'Relaxed sit-down local morning platter and fresh juice.' },
-      ]);
     }
-    ensureDiningSlotPool('LUNCH', Math.min(4, daysTarget), [
-      { title: 'Central Quarter Kitchen', openingHours: '10:30-21:30', cost: 145000, desc: 'Regional lunchtime specialties in the historic district.' },
-      { title: 'Old Town Traditional Eatery', openingHours: '10:00-21:00', cost: 130000, desc: 'Authentic daytime home-style rice and noodle platters.' },
-      { title: 'Garden Courtyard Midday Kitchen', openingHours: '10:00-20:00', cost: 155000, desc: 'Airy shaded lunch terrace with local classics.' },
-      { title: 'Heritage Market Food Hall', openingHours: '09:30-20:00', cost: 120000, desc: 'Clean indoor stalls for iconic regional midday tasting.' },
-    ]);
-    ensureDiningSlotPool('DINNER', Math.min(4, daysTarget), [
-      { title: 'Lantern Riverside Bistro', openingHours: '17:00-22:30', cost: 210000, desc: 'Atmospheric evening restaurant serving regional signature dinner.' },
-      { title: 'Night Quarter Heritage Table', openingHours: '17:00-23:00', cost: 230000, desc: 'Traditional multi-dish dinner setting in the town center.' },
-      { title: 'Chef Terrace Evening Dining', openingHours: '17:30-22:30', cost: 250000, desc: 'Slow evening dining featuring seasonal local ingredients.' },
-      { title: 'Old Town Supper Club', openingHours: '17:30-23:00', cost: 195000, desc: 'Warm evening eatery great after sunset walking tours.' },
-    ]);
-  }
+  } catch (_) {}
+
+  // Ensure remaining slots preserve high-rating branded venues first
+  cleaned.sort((a, b) => {
+    if (Boolean(a.mustInclude) !== Boolean(b.mustInclude)) return a.mustInclude ? -1 : 1;
+    return Number(b.rankScore || b.rating || 0) - Number(a.rankScore || a.rating || 0);
+  });
 
   return cleaned.slice(0, 36);
 }
@@ -423,4 +371,5 @@ module.exports = {
   runScoutAgent,
   normalizeCandidate,
   parsePreferencesConstraints,
+  isUnbrandedGenericVenue,
 };

@@ -6,7 +6,7 @@ const {
   computeOptimalPathKm,
   computeFlightWindowBounds,
 } = require('./routeOptimizer.agent');
-const { parsePreferencesConstraints } = require('./scout.agent');
+const { parsePreferencesConstraints, isUnbrandedGenericVenue } = require('./scout.agent');
 const { MAX_CITY_RADIUS_KM } = require('./discovery.agent');
 
 const MAX_LEG_DISTANCE_KM = 35;
@@ -277,6 +277,11 @@ function runCriticAgent(state, draft) {
         const dietaryIssue = checkDietaryViolation(realPlace, dietaryRestrictions);
         if (dietaryIssue) {
           issues.push(`Day ${day.dayNumber}: Dietary rule violation — ${dietaryIssue}.`);
+        }
+        if (isUnbrandedGenericVenue(realPlace.name)) {
+          issues.push(
+            `Day ${day.dayNumber}: "${realPlace.name}" is an unbranded/generic dining name. Replace with a verified Google Maps branded high-rated venue (rating >= 4.2).`
+          );
         }
       }
       prevWasMeal = currentIsMeal;

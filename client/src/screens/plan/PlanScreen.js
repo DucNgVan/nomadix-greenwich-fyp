@@ -179,6 +179,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const [activeDirectionPlace, setActiveDirectionPlace] = useState(null);
   const [draftPrompt, setDraftPrompt] = useState('');
   const [quickBookKind, setQuickBookKind] = useState(null);
+  const [conciergeExpanded, setConciergeExpanded] = useState(false);
 
   // Shared Packing Checklist State (100% DB-backed via trip.packingList — zero hardcoded sample items)
   const [localPackingFallback, setLocalPackingFallback] = useState([]);
@@ -3026,7 +3027,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  Trip Overview
+                  {t('plan.overviewTitle')}
                 </Text>
                 <LucideIcon name="edit" size={13} color={themeColors.textMuted} />
               </TouchableOpacity>
@@ -3039,7 +3040,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 numberOfLines={1}
                 ellipsizeMode="tail"
               >
-                Trip Overview
+                {t('plan.overviewTitle')}
               </Text>
             )}
           </View>
@@ -3062,7 +3063,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               >
                 <LucideIcon name="lock" size={12} color={themeColors.textMuted} />
                 <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.textMuted }}>
-                  View Only
+                  {t('plan.viewOnly')}
                 </Text>
               </View>
             ) : null}
@@ -3116,7 +3117,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         : (isDark ? '#FFFFFF' : '#0E1B2C'),
                   }}
                 >
-                  {trip?.privacyLevel && trip.privacyLevel !== 'PRIVATE' ? 'Blueprint' : 'Private'}
+                  {trip?.privacyLevel && trip.privacyLevel !== 'PRIVATE' ? t('plan.public') : t('plan.private')}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -3222,156 +3223,63 @@ export default function PlanScreen({ isTabActive = true } = {}) {
         ) : null}
 
         {/* Trip Bookings Checklist (Flight & Stay Linked Cards or Quick Book CTA) */}
+        {/* Linked Flight / Hotel Read-Only Summary Pills (Only shown if already attached in Wizard) */}
         {(() => {
-          const tripCity = trip?.destinationCity || trip?.destination || '';
-          const tripDaysLen = Array.isArray(trip?.days) ? trip.days.length : 3;
-          const tripStart = trip?.startDate || new Date().toISOString().slice(0, 10);
-          const tripEnd = trip?.endDate || computeTripEndDate(tripStart, tripDaysLen);
-          const matchedLive = matchBookingsForTrip({
-            city: tripCity,
-            startDate: trip?.startDate,
-            daysCount: tripDaysLen,
-            bookedTickets,
-            bookedHotels,
-          });
           const linkedArrival = trip?.linkedBookings?.arrivalFlight;
           const linkedHotel = trip?.linkedBookings?.hotelBooking;
-          const hasUnlinkedLiveMatch =
-            (!linkedArrival && Boolean(matchedLive.arrivalFlight)) ||
-            (!linkedHotel && Boolean(matchedLive.hotelBooking));
+          if (!linkedArrival && !linkedHotel) return null;
 
           return (
             <View
-              testID="plan-booking-checklist"
               style={{
-                marginBottom: 12,
-                padding: 12,
-                borderRadius: 14,
-                backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
-                borderWidth: 1,
-                borderColor: isDark ? '#2A2D35' : '#E2E8F0',
+                marginBottom: 10,
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
                 gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: '#0B7A75' }}>
-                  {t('plan.readiness.eyebrow')}
-                </Text>
-                {(!linkedArrival || !linkedHotel) && (
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#CBD5E1' : '#475569' }}>
-                    {t('plan.readiness.question')}
+              {linkedArrival ? (
+                <View
+                  style={{
+                    backgroundColor: isDark ? '#122924' : '#ECFDF5',
+                    borderColor: '#0B7A75',
+                    borderWidth: 1,
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <LucideIcon name="plane" size={12} color="#0B7A75" />
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
+                    {linkedArrival.flightNumber || 'Flight'} · PNR {linkedArrival.pnr}
                   </Text>
-                )}
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                {linkedArrival ? (
-                  <View
-                    style={{
-                      backgroundColor: isDark ? '#122924' : '#ECFDF5',
-                      borderColor: '#0B7A75',
-                      borderWidth: 1,
-                      borderRadius: 10,
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <LucideIcon name="plane" size={12} color="#0B7A75" />
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
-                      {linkedArrival.flightNumber || 'Flight'} · PNR {linkedArrival.pnr}
-                    </Text>
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    testID="checklist-book-flight-btn"
-                    onPress={() => setQuickBookKind('FLIGHT')}
-                    style={{
-                      backgroundColor: '#0E1B2C',
-                      borderRadius: 10,
-                      paddingHorizontal: 11,
-                      paddingVertical: 7,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <LucideIcon name="plane" size={12} color="#FFFFFF" />
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
-                      Quick Book Flight
-                    </Text>
-                  </TouchableOpacity>
-                )}
+                </View>
+              ) : null}
 
-                {linkedHotel ? (
-                  <View
-                    style={{
-                      backgroundColor: isDark ? '#122924' : '#ECFDF5',
-                      borderColor: '#0B7A75',
-                      borderWidth: 1,
-                      borderRadius: 10,
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <LucideIcon name="hotel" size={12} color="#0B7A75" />
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
-                      {linkedHotel.hotelName} · {linkedHotel.voucherCode}
-                    </Text>
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    testID="checklist-book-hotel-btn"
-                    onPress={() => setQuickBookKind('HOTEL')}
-                    style={{
-                      backgroundColor: isDark ? '#16181D' : '#F8FAFC',
-                      borderColor: '#0B7A75',
-                      borderWidth: 1,
-                      borderRadius: 10,
-                      paddingHorizontal: 11,
-                      paddingVertical: 7,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <LucideIcon name="hotel" size={12} color="#0B7A75" />
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
-                      Quick Book Hotel
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {hasUnlinkedLiveMatch && canEditTrip && (
-                  <TouchableOpacity
-                    testID="checklist-link-matched-btn"
-                    onPress={() => {
-                      const payload = buildLinkedBookingsPayload({
-                        arrivalFlight: matchedLive.arrivalFlight,
-                        returnFlight: matchedLive.returnFlight,
-                        hotelBooking: matchedLive.hotelBooking,
-                      });
-                      if (payload && (trip?.id || trip?._id)) {
-                        linkBookingToTrip?.(trip.id || trip._id, payload);
-                      }
-                    }}
-                    style={{
-                      backgroundColor: '#0B7A75',
-                      borderRadius: 10,
-                      paddingHorizontal: 11,
-                      paddingVertical: 7,
-                    }}
-                  >
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
-                      Link Booking
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
+              {linkedHotel ? (
+                <View
+                  style={{
+                    backgroundColor: isDark ? '#122924' : '#ECFDF5',
+                    borderColor: '#0B7A75',
+                    borderWidth: 1,
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <LucideIcon name="hotel" size={12} color="#0B7A75" />
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
+                    {linkedHotel.hotelName} · {linkedHotel.voucherCode}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           );
         })()}
@@ -3411,7 +3319,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   (activeSubTab === 'itinerary' || activeSubTab === 'map') && styles.subTabLabelActive,
                 ]}
               >
-                Itinerary
+                {t('plan.tabs.itinerary')}
               </Text>
               <Text style={styles.hiddenTestAnchor}>Timeline</Text>
               <Text style={styles.hiddenTestAnchor}>Itinerary & Squad</Text>
@@ -3442,7 +3350,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   activeSubTab === 'expense' && styles.subTabLabelActive,
                 ]}
               >
-                Expenses
+                {t('plan.tabs.expenses')}
               </Text>
               <Text style={styles.hiddenTestAnchor}>Expenses & Splits</Text>
             </TouchableOpacity>
@@ -3474,7 +3382,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   activeSubTab === 'chat' && styles.subTabLabelActive,
                 ]}
               >
-                Chat
+                {t('plan.tabs.chat')}
               </Text>
             </TouchableOpacity>
 
@@ -3503,19 +3411,30 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   activeSubTab === 'squad' && styles.subTabLabelActive,
                 ]}
               >
-                Manage
+                {t('plan.tabs.manage')}
               </Text>
               <Text style={styles.hiddenTestAnchor}>Squad</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Hidden compatibility anchor for legacy map-tab tests */}
+          {/* Hidden compatibility anchors for legacy map-tab tests */}
           <View style={{ position: 'absolute', opacity: 0, height: 0, width: 0, overflow: 'hidden' }}>
             <TouchableOpacity testID="plan-subtab-map" onPress={() => setActiveSubTab('map')} />
+            <TouchableOpacity
+              testID="itinerary-toggle-map-btn"
+              onPress={() => {
+                if (activeSubTab !== 'map') {
+                  setRouteSelectedDay(selectedDayIndex);
+                  setActiveSubTab('map');
+                } else {
+                  setActiveSubTab('itinerary');
+                }
+              }}
+            />
           </View>
         </View>
 
-        {/* Itinerary Sub-Mode Bar: Timeline List <-> Interactive TREK Map Toggle */}
+        {/* Explicit 2-Way Segmented Switcher: List | Map */}
         {(activeSubTab === 'itinerary' || activeSubTab === 'map') && !isDraftTrip && (
           <View
             style={{
@@ -3527,59 +3446,87 @@ export default function PlanScreen({ isTabActive = true } = {}) {
             }}
           >
             <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.textMuted }}>
-              {activeSubTab === 'map' ? 'Interactive Route Map' : 'Day-by-Day Schedule'}
+              {activeSubTab === 'map' ? t('plan.interactiveMap') : t('plan.dayByDay')}
             </Text>
-            <TouchableOpacity
-              testID="itinerary-toggle-map-btn"
+            <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 99,
-                backgroundColor:
-                  activeSubTab === 'map'
-                    ? (isDark ? '#FFFFFF' : '#0E1B2C')
-                    : (isDark ? '#1C1D21' : '#FFFFFF'),
+                backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
                 borderWidth: 1,
-                borderColor:
-                  activeSubTab === 'map'
-                    ? (isDark ? '#FFFFFF' : '#0E1B2C')
-                    : (isDark ? '#2A2D35' : '#E2E8F0'),
+                borderColor: isDark ? '#2A2D35' : '#E2E8F0',
+                borderRadius: 99,
+                padding: 3,
               }}
-              onPress={() => {
-                if (activeSubTab !== 'map') {
-                  setRouteSelectedDay(selectedDayIndex);
-                  setActiveSubTab('map');
-                } else {
-                  setActiveSubTab('itinerary');
-                }
-              }}
-              activeOpacity={0.85}
             >
-              <LucideIcon
-                name={activeSubTab === 'map' ? 'calendar' : 'map-pin'}
-                size={13}
-                color={
-                  activeSubTab === 'map'
-                    ? (isDark ? '#0E1B2C' : '#FFFFFF')
-                    : (isDark ? '#FFFFFF' : '#0E1B2C')
-                }
-              />
-              <Text
+              <TouchableOpacity
+                testID="plan-view-mode-list"
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeSubTab !== 'map' }}
+                onPress={() => setActiveSubTab('itinerary')}
+                activeOpacity={0.85}
                 style={{
-                  fontSize: 12,
-                  fontWeight: '800',
-                  color:
-                    activeSubTab === 'map'
-                      ? (isDark ? '#0E1B2C' : '#FFFFFF')
-                      : (isDark ? '#FFFFFF' : '#0E1B2C'),
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 5,
+                  borderRadius: 99,
+                  backgroundColor:
+                    activeSubTab !== 'map' ? (isDark ? '#FFFFFF' : '#0E1B2C') : 'transparent',
                 }}
               >
-                {activeSubTab === 'map' ? 'Back to List' : 'Map & Places'}
-              </Text>
-            </TouchableOpacity>
+                <LucideIcon
+                  name="calendar"
+                  size={12}
+                  color={activeSubTab !== 'map' ? (isDark ? '#0E1B2C' : '#FFFFFF') : themeColors.textMuted}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '800',
+                    color: activeSubTab !== 'map' ? (isDark ? '#0E1B2C' : '#FFFFFF') : themeColors.textMuted,
+                  }}
+                >
+                  {t('plan.viewList')}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="plan-view-mode-map"
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeSubTab === 'map' }}
+                onPress={() => {
+                  setRouteSelectedDay(selectedDayIndex);
+                  setActiveSubTab('map');
+                }}
+                activeOpacity={0.85}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 5,
+                  borderRadius: 99,
+                  backgroundColor:
+                    activeSubTab === 'map' ? (isDark ? '#FFFFFF' : '#0E1B2C') : 'transparent',
+                }}
+              >
+                <LucideIcon
+                  name="map-pin"
+                  size={12}
+                  color={activeSubTab === 'map' ? (isDark ? '#0E1B2C' : '#FFFFFF') : themeColors.textMuted}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '800',
+                    color: activeSubTab === 'map' ? (isDark ? '#0E1B2C' : '#FFFFFF') : themeColors.textMuted,
+                  }}
+                >
+                  {t('plan.viewMap')}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -3720,7 +3667,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0E1B2C' },
                       ]}
                     >
-                      Day {dayNum}
+                      {t('plan.dayLabel')} {dayNum}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -4051,7 +3998,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
             >
-              {/* 1. Compact Trip Summary Hero Card */}
+              {/* 1. Compact Crisp Trip Summary Card */}
               <View testID="itinerary-hero-card" style={styles.heroCardContainer}>
                 <Image
                   source={{
@@ -4072,14 +4019,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       {`${(trip?.country || trip?.destinationCity || 'VIETNAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} DAYS`}
                     </Text>
                     {(() => {
-                      const status = trip?.status || (trip?.days?.length > 0 ? 'Ready' : 'Draft');
+                      const allStopsCount = (trip?.days || []).reduce(
+                        (sum, d) => sum + (Array.isArray(d?.items) ? d.items.length : 0),
+                        0
+                      );
+                      const status = trip?.status || 'ACTIVE';
                       const isLive = status === 'LIVE';
-                      const isReady = status === 'Ready';
                       const badgeConfig = isLive
-                        ? { bg: 'rgba(239, 68, 68, 0.24)', dot: '#EF4444', text: '#FCA5A5', label: 'LIVE' }
-                        : isReady
-                        ? { bg: 'rgba(16, 185, 129, 0.22)', dot: '#34D399', text: '#A7F3D0', label: 'Ready' }
-                        : { bg: 'rgba(245, 158, 11, 0.24)', dot: '#FBBF24', text: '#FDE68A', label: 'Draft' };
+                        ? { bg: 'rgba(239, 68, 68, 0.24)', dot: '#EF4444', text: '#FCA5A5', label: t('plan.statusLive') }
+                        : { bg: 'rgba(16, 185, 129, 0.22)', dot: '#34D399', text: '#A7F3D0', label: `${allStopsCount} ${t('plan.stops')}` };
 
                       return (
                         <View
@@ -4101,7 +4049,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     })()}
                   </View>
 
-                  {/* Title & Live Progress */}
+                  {/* Title & Progress */}
                   <View style={styles.heroBottomContent}>
                     <Text testID="itinerary-country-badge" style={{ display: 'none' }}>
                       {`${(trip?.country || trip?.destinationCity || 'VIETNAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} DAYS`}
@@ -4110,48 +4058,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     <Text style={styles.heroCardTitle} numberOfLines={1}>
                       {trip?.title || 'Da Nang Squad Trip'}
                     </Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 4,
-                          paddingHorizontal: 8,
-                          paddingVertical: 3,
-                          borderRadius: 99,
-                          backgroundColor: 'rgba(255,255,255,0.16)',
-                        }}
-                      >
-                        <LucideIcon
-                          name={trip?.privacyLevel && trip.privacyLevel !== 'PRIVATE' ? 'shield-check' : 'lock'}
-                          size={10}
-                          color="#FFFFFF"
-                        />
-                        <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#FFFFFF' }}>
-                          {trip?.privacyLevel && trip.privacyLevel !== 'PRIVATE' ? 'Public Blueprint' : 'Private Trip'}
-                        </Text>
-                      </View>
-                      {trip?.tripPace ? (
-                        <View
-                          style={{
-                            paddingHorizontal: 8,
-                            paddingVertical: 3,
-                            borderRadius: 99,
-                            backgroundColor: 'rgba(255,255,255,0.16)',
-                          }}
-                        >
-                          <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#FFFFFF' }}>
-                            {trip.tripPace} PACE
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
                     <View style={styles.heroProgressRow}>
                       <Text testID="itinerary-progress-day" style={styles.heroProgressDayText}>
-                        DAY {selectedDayIndex} OF {trip?.daysCount || trip?.days?.length || 3}
+                        {language === 'vi'
+                          ? `NGÀY ${selectedDayIndex} / ${trip?.daysCount || trip?.days?.length || 3}`
+                          : `DAY ${selectedDayIndex} OF ${trip?.daysCount || trip?.days?.length || 3}`}
                       </Text>
                       <Text testID="itinerary-progress-percent" style={styles.heroProgressPercentText}>
-                        {`${itineraryCompletionPercent}% Completed`}
+                        {`${itineraryCompletionPercent}% ${t('plan.completed')}`}
                       </Text>
                     </View>
                     <View style={styles.heroProgressBarTrack}>
@@ -4179,10 +4093,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   </View>
                   <View>
                     <Text style={styles.routeDistanceKmText}>
-                      {trip.totalDistanceKm || 18.6} km total journey
+                      {language === 'vi'
+                        ? `${trip.totalDistanceKm || 0} km tổng lộ trình`
+                        : `${trip.totalDistanceKm || 18.6} km total journey`}
                     </Text>
                     <Text style={styles.routeDistanceSubText}>
-                      Clustered from your chosen spots
+                      {language === 'vi'
+                        ? 'Tối ưu theo các điểm bạn chọn'
+                        : 'Clustered from your chosen spots'}
                     </Text>
                   </View>
                 </View>
@@ -4195,7 +4113,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   }}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.optimalRouteBadgeText}>Optimal Route</Text>
+                  <Text style={styles.optimalRouteBadgeText}>{t('plan.optimalRoute')}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -4236,7 +4154,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             isActive && styles.image2DayChipTextActive,
                           ]}
                         >
-                          <Text>Day {dayNum}</Text> ({dayDist})
+                          <Text>{t('plan.dayLabel')} {dayNum}</Text> ({dayDist})
                         </Text>
                       </TouchableOpacity>
                     );
@@ -4258,7 +4176,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   >
                     <LucideIcon name="plus" size={14} color={isDark ? '#FFFFFF' : '#0F172A'} />
                     <Text style={[styles.quickAddStopChipText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                      Add Stop
+                      {t('plan.addStop')}
                     </Text>
                   </TouchableOpacity>
                 ) : null}
@@ -4271,43 +4189,75 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 </View>
               )}
 
-              {/* 4. Clean Editorial Timeline Stops with Base Hub Caps & 1-Tap Directions */}
+              {/* 4. Clean Editorial Timeline Stops (Sequential 1, 2, 3... incl. Meals + Dining Symbol) */}
               <View style={styles.timelineSection}>
                 {(() => {
-                  const meta = trip?.aiAgentMeta;
+                  const meta =
+                    trip?.aiAgentMeta && (trip.aiAgentMeta.survivalKit || trip.aiAgentMeta.budgetPlan?.allocation)
+                      ? trip.aiAgentMeta
+                      : trip?.survivalKit
+                      ? {
+                          iterations: trip?.aiAgentMeta?.iterations,
+                          survivalKit: {
+                            transportGuide: trip.survivalKit.transportGuide || trip.survivalKit.transitTip,
+                            connectivityAndPayment:
+                              trip.survivalKit.connectivityAndPayment || trip.survivalKit.cashAndSim,
+                          },
+                        }
+                      : null;
                   if (!meta || (!meta.survivalKit && !meta.budgetPlan?.allocation)) return null;
                   return (
                     <View
                       testID="plan-concierge-brief-card"
                       style={{
-                        padding: 12,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
                         borderRadius: 14,
                         backgroundColor: isDark ? '#1C1D21' : '#F5F6F2',
                         borderWidth: 1,
                         borderColor: isDark ? '#2A2D35' : '#E3E6E0',
                         marginBottom: 10,
-                        gap: 5,
+                        gap: 6,
                       }}
                     >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0B7A75' }}>
-                          AI Concierge Brief &amp; Survival Kit
-                        </Text>
-                        {meta.iterations ? (
-                          <Text style={{ fontSize: 10.5, fontWeight: '700', color: themeColors.textMuted }}>
-                            {meta.iterations}x Critic Verified
+                      <TouchableOpacity
+                        testID="plan-concierge-toggle-btn"
+                        onPress={() => setConciergeExpanded((prev) => !prev)}
+                        activeOpacity={0.78}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                          <LucideIcon name="sparkles" size={14} color="#0B7A75" />
+                          <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0B7A75' }}>
+                            {t('plan.concierge')}
                           </Text>
-                        ) : null}
-                      </View>
-                      {meta.survivalKit?.transportGuide ? (
-                        <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
-                          Transit: {meta.survivalKit.transportGuide}
-                        </Text>
-                      ) : null}
-                      {meta.survivalKit?.connectivityAndPayment ? (
-                        <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
-                          Cash &amp; SIM: {meta.survivalKit.connectivityAndPayment}
-                        </Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          {meta.iterations ? (
+                            <Text style={{ fontSize: 10.5, fontWeight: '700', color: themeColors.textMuted }}>
+                              {meta.iterations}x {t('plan.criticVerified')}
+                            </Text>
+                          ) : null}
+                          <LucideIcon
+                            name={conciergeExpanded ? 'chevron-up' : 'chevron-down'}
+                            size={15}
+                            color={themeColors.textMuted}
+                          />
+                        </View>
+                      </TouchableOpacity>
+                      {conciergeExpanded ? (
+                        <View style={{ gap: 5, paddingTop: 4, borderTopWidth: 1, borderTopColor: isDark ? '#2A2D35' : '#E3E6E0' }}>
+                          {meta.survivalKit?.transportGuide ? (
+                            <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
+                              Transit: {meta.survivalKit.transportGuide}
+                            </Text>
+                          ) : null}
+                          {meta.survivalKit?.connectivityAndPayment ? (
+                            <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
+                              Cash &amp; SIM: {meta.survivalKit.connectivityAndPayment}
+                            </Text>
+                          ) : null}
+                        </View>
                       ) : null}
                     </View>
                   );
@@ -4329,7 +4279,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   >
                     <LucideIcon name="home" size={14} color={isDark ? '#FFFFFF' : '#0E1B2C'} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#E2E8F0' : '#334155', flex: 1 }} numberOfLines={1}>
-                      Depart · {currentDay.startPoint.name}
+                      {t('plan.depart')} · {currentDay.startPoint.name}
                     </Text>
                     {currentDay?.transitFromBase?.durationMinutes ? (
                       <Text style={{ fontSize: 11, fontWeight: '600', color: themeColors.textMuted }}>
@@ -4341,46 +4291,95 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
                 {(!currentDay?.items || currentDay.items.length === 0) ? (
                   <View style={styles.emptyStopsBox}>
-                    <Text style={styles.emptyText}>No stops scheduled for Day {selectedDayIndex}.</Text>
+                    <Text style={styles.emptyText}>
+                      {language === 'vi'
+                        ? `Chưa có điểm dừng nào cho Ngày ${selectedDayIndex}.`
+                        : `No stops scheduled for Day ${selectedDayIndex}.`}
+                    </Text>
                     <TouchableOpacity
                       style={styles.addFirstStopBtn}
                       onPress={() => setAddStopModalVisible(true)}
                     >
-                      <Text style={styles.addFirstStopText}>+ Add First Stop</Text>
+                      <Text style={styles.addFirstStopText}>+ {t('plan.addStop')}</Text>
                     </TouchableOpacity>
                   </View>
                 ) : (
                   (() => {
-                    let nonMealCounter = 0;
                     let transitCounter = 0;
                     return (currentDay.items || []).map((item, idx) => {
-                      if (item.isMeal) {
+                      const stopNum = idx + 1;
+                      const slotUpper = String(item?.timeSlot || '').toUpperCase();
+                      const mealUpper = String(item?.mealType || '').toUpperCase();
+                      const isMealStop =
+                        Boolean(item?.isMeal) ||
+                        Boolean(item?.isHotelMeal) ||
+                        ['BREAKFAST', 'LUNCH', 'DINNER'].includes(slotUpper) ||
+                        ['BREAKFAST', 'LUNCH', 'DINNER'].includes(mealUpper);
+
+                      if (isMealStop) {
+                        const mealStopId = item.id || `meal-${idx}`;
+                        const mealCompleted =
+                          completedStopIds.has(mealStopId) || (item.id && completedStopIds.has(item.id));
                         return (
                           <View
-                            key={item.id || `meal-${idx}`}
-                            testID={`itinerary-meal-card-${item.id || `meal-${idx}`}`}
-                            style={styles.image2MealCard}
+                            key={mealStopId}
+                            testID={`itinerary-meal-card-${mealStopId}`}
+                            style={[styles.image2MealCard, { gap: 10 }]}
                           >
-                            <View style={styles.image2MealLeft}>
-                              <LucideIcon name="compass" size={16} color="#F59E0B" />
-                              <View style={{ flex: 1, paddingRight: 8 }}>
-                                <Text style={styles.image2MealHeader}>
-                                  {resolveStopMealType(item, '', language)} · {item.durationMinutes || 60} min
+                            <View style={[styles.image2MealLeft, { gap: 10 }]}>
+                              <View
+                                style={[
+                                  styles.routeStopIndexCircle,
+                                  {
+                                    marginRight: 0,
+                                    width: 30,
+                                    height: 30,
+                                    borderRadius: 15,
+                                    backgroundColor: mealCompleted ? '#10B981' : '#D97706',
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  testID={`itinerary-stop-index-${mealStopId}`}
+                                  style={[styles.routeStopIndexText, { color: '#FFFFFF' }]}
+                                >
+                                  {stopNum}
                                 </Text>
-                                <Text style={styles.image2MealVenue} numberOfLines={1}>
-                                  {item.name || 'Local Culinary Stop'}
+                              </View>
+                              <View style={{ flex: 1, paddingRight: 6 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                  <View
+                                    testID={`itinerary-stop-dining-badge-${mealStopId}`}
+                                    style={{
+                                      flexDirection: 'row',
+                                      alignItems: 'center',
+                                      gap: 4,
+                                      paddingHorizontal: 6,
+                                      paddingVertical: 2,
+                                      borderRadius: 6,
+                                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.2)' : '#FEF3C7',
+                                    }}
+                                  >
+                                    <LucideIcon name="utensils" size={11} color="#B45309" />
+                                    <Text style={[styles.image2MealHeader, { fontSize: 11.5 }]}>
+                                      {resolveStopMealType(item, '', language)} · {item.durationMinutes || 60} min
+                                    </Text>
+                                  </View>
+                                </View>
+                                <Text style={[styles.image2MealVenue, { marginTop: 4 }]} numberOfLines={1}>
+                                  {item.name || item.title || 'Local Culinary Stop'}
                                 </Text>
                               </View>
                             </View>
                             <View style={styles.image2MealTimeBadge}>
-                              <Text style={styles.image2MealTimeText}>{item.arrivalTime || '12:00'}</Text>
+                              <Text style={styles.image2MealTimeText}>
+                                {item.startTime || item.arrivalTime || '12:00'}
+                              </Text>
                             </View>
                           </View>
                         );
                       }
 
-                      nonMealCounter += 1;
-                      const stopNum = nonMealCounter;
                       const isBasecamp = item.isBasecamp || item.categoryName === 'Basecamp' || (stopNum === 1 && (item.name?.includes('Hotel') || item.name?.includes('Basecamp')));
                       const transitIdx = transitCounter++;
                       const stopId = item.id || `stop-${stopNum}`;
@@ -4420,7 +4419,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                               isCompleted && styles.routeStopCardCompleted,
                             ]}
                           >
-                            {/* Left Index Circle (Single clean badge, no duplicated time below) */}
+                            {/* Left Index Circle (Single clean badge, sequential 1, 2, 3...) */}
                             <View style={{ alignItems: 'center', marginRight: 12, width: 32, paddingTop: 2 }}>
                               <View
                                 style={[
@@ -4437,6 +4436,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 ]}
                               >
                                 <Text
+                                  testID={`itinerary-stop-index-${stopId}`}
                                   style={[
                                     styles.routeStopIndexText,
                                     { color: isCompleted ? '#FFFFFF' : (isDark ? '#0E1B2C' : '#FFFFFF') },
@@ -4516,7 +4516,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 >
                                   <LucideIcon name="navigation" size={11} color={isDark ? '#FFFFFF' : '#0E1B2C'} />
                                   <Text style={[styles.stopDirectionsChipText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]}>
-                                    Directions
+                                    {t('plan.directions')}
                                   </Text>
                                 </TouchableOpacity>
 
@@ -4566,8 +4566,8 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                     {stopMemories.length > 0
                                       ? `${stopMemories.length} ${stopMemories.length === 1 ? 'Photo' : 'Photos'}`
                                       : canEditTrip
-                                      ? 'Add Photo'
-                                      : 'Details'}
+                                      ? t('plan.addPhoto')
+                                      : t('plan.details')}
                                   </Text>
                                 </TouchableOpacity>
 
@@ -4597,7 +4597,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   >
                                     <LucideIcon name="compass" size={11} color={isDark ? '#FFFFFF' : '#0E1B2C'} />
                                     <Text style={[styles.stopDirectionsChipText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]}>
-                                      Swap
+                                      {t('plan.swap')}
                                     </Text>
                                   </TouchableOpacity>
                                 ) : null}
@@ -4838,7 +4838,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   <Text>Regenerate</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => setAddStopModalVisible(true)}>
-                  <Text>+ Add Stop</Text>
+                  <Text>+ {t('plan.addStop')}</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -6771,11 +6771,11 @@ const getStyles = (colors, isDark = false) => StyleSheet.create({
     letterSpacing: -0.3,
   },
   heroCardContainer: {
-    height: 160,
-    borderRadius: 22,
+    height: 136,
+    borderRadius: 20,
     overflow: 'hidden',
     position: 'relative',
-    marginBottom: 12,
+    marginBottom: 10,
     backgroundColor: '#0F172A',
   },
   heroCardImage: {

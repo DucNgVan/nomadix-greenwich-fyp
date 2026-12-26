@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Crosshair, Map as MapIcon, Compass, Navigation } from 'lucide-react';
+import { Check, Crosshair, Map as MapIcon, Compass, Navigation, Utensils } from 'lucide-react';
 import { StopItem, TripDay } from '../../stores/itinerary.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { normalizeSearchText } from '../../utils/format';
@@ -421,7 +421,19 @@ export default function MapboxRouteMap({
                     name: s.stop.name || s.stop.title || 'Stop',
                     stopId: s.stop.id,
                     completed: Boolean(s.stop.completed),
-                    pinColor: s.stop.completed ? '#94A3B8' : dayColor,
+                    isMeal:
+                      Boolean((s.stop as { isMeal?: boolean }).isMeal) ||
+                      ['BREAKFAST', 'LUNCH', 'DINNER'].includes(
+                        String(s.stop.timeSlot || '').toUpperCase()
+                      ),
+                    pinColor: s.stop.completed
+                      ? '#94A3B8'
+                      : Boolean((s.stop as { isMeal?: boolean }).isMeal) ||
+                        ['BREAKFAST', 'LUNCH', 'DINNER'].includes(
+                          String(s.stop.timeSlot || '').toUpperCase()
+                        )
+                      ? '#D97706'
+                      : dayColor,
                   },
                   geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
                 })),
@@ -585,7 +597,19 @@ export default function MapboxRouteMap({
                       name: pt.s.stop.name || pt.s.stop.title || 'Stop',
                       stopId: pt.s.stop.id,
                       completed: Boolean(pt.s.stop.completed),
-                      pinColor: pt.s.stop.completed ? '#94A3B8' : dayColor,
+                      isMeal:
+                        Boolean((pt.s.stop as { isMeal?: boolean }).isMeal) ||
+                        ['BREAKFAST', 'LUNCH', 'DINNER'].includes(
+                          String(pt.s.stop.timeSlot || '').toUpperCase()
+                        ),
+                      pinColor: pt.s.stop.completed
+                        ? '#94A3B8'
+                        : Boolean((pt.s.stop as { isMeal?: boolean }).isMeal) ||
+                          ['BREAKFAST', 'LUNCH', 'DINNER'].includes(
+                            String(pt.s.stop.timeSlot || '').toUpperCase()
+                          )
+                        ? '#D97706'
+                        : dayColor,
                     },
                     geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] },
                   };
@@ -765,7 +789,12 @@ export default function MapboxRouteMap({
                 />
               )}
               {svgPoints.map((p) => {
-                const pinFill = p.stop.completed ? '#94A3B8' : dayColor;
+                const isMealPin =
+                  Boolean((p.stop as { isMeal?: boolean }).isMeal) ||
+                  ['BREAKFAST', 'LUNCH', 'DINNER'].includes(
+                    String(p.stop.timeSlot || '').toUpperCase()
+                  );
+                const pinFill = p.stop.completed ? '#94A3B8' : isMealPin ? '#D97706' : dayColor;
                 return (
                   <g
                     key={p.stop.id}
@@ -803,25 +832,33 @@ export default function MapboxRouteMap({
             </svg>
 
             <div className="flex flex-wrap gap-2">
-              {geoStops.map((s) => (
-                <button
-                  key={s.stop.id}
-                  type="button"
-                  onClick={() => onSelectStop?.(s.stop, activeDay?.dayNumber || 1)}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-[#1C1D21]/90 border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px] font-bold flex items-center gap-1.5 hover:border-[#0B7A75]"
-                >
-                  <span
-                    style={{ backgroundColor: s.stop.completed ? '#94A3B8' : dayColor }}
-                    className="w-4 h-4 rounded-full text-white text-[10px] font-black flex items-center justify-center"
+              {geoStops.map((s) => {
+                const isMealPin =
+                  Boolean((s.stop as { isMeal?: boolean }).isMeal) ||
+                  ['BREAKFAST', 'LUNCH', 'DINNER'].includes(
+                    String(s.stop.timeSlot || '').toUpperCase()
+                  );
+                return (
+                  <button
+                    key={s.stop.id}
+                    type="button"
+                    onClick={() => onSelectStop?.(s.stop, activeDay?.dayNumber || 1)}
+                    className="px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-[#1C1D21]/90 border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px] font-bold flex items-center gap-1.5 hover:border-[#0B7A75]"
                   >
-                    {s.index}
-                  </span>
-                  <span className={s.stop.completed ? 'line-through text-slate-400' : ''}>
-                    {s.stop.name || s.stop.title}
-                  </span>
-                  <Navigation className="w-3 h-3 text-[#0B7A75]" />
-                </button>
-              ))}
+                    <span
+                      style={{ backgroundColor: s.stop.completed ? '#94A3B8' : isMealPin ? '#D97706' : dayColor }}
+                      className="w-4 h-4 rounded-full text-white text-[10px] font-black flex items-center justify-center"
+                    >
+                      {s.index}
+                    </span>
+                    {isMealPin && <Utensils className="w-3 h-3 text-amber-600 shrink-0" />}
+                    <span className={s.stop.completed ? 'line-through text-slate-400' : ''}>
+                      {s.stop.name || s.stop.title}
+                    </span>
+                    <Navigation className="w-3 h-3 text-[#0B7A75]" />
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

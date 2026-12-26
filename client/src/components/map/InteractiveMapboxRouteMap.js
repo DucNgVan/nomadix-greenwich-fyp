@@ -111,7 +111,11 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
     .map((s, idx) => {
       const dayNum = Number(s.dayNumber || s.dayIndex || 1);
       const isCompleted = Boolean(s.completed);
-      const baseColor = palette[(dayNum - 1) % palette.length];
+      const isMealPin =
+        Boolean(s.isMeal) ||
+        Boolean(s.isHotelMeal) ||
+        ['BREAKFAST', 'LUNCH', 'DINNER'].includes(String(s.timeSlot || '').toUpperCase());
+      const baseColor = isMealPin ? '#D97706' : palette[(dayNum - 1) % palette.length];
       const color = isCompleted ? '#94A3B8' : baseColor;
       return {
         id: String(s.id || `stop-${idx}`),
@@ -122,6 +126,7 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
         transitMode: String(s.transitToNext?.mode || '').toUpperCase(),
         dayNum,
         completed: isCompleted,
+        isMeal: isMealPin,
         color,
         baseColor,
         lat: Number(s.lat),

@@ -1,9 +1,13 @@
 const PlacesProvider = require('../providers/places.provider');
+const googlePlacesProvider = require('../providers/google.provider');
 const cacheService = require('./cache.service');
 const placeUgcRepository = require('../repositories/placeUgc.repository');
 const favoritePlacesRepository = require('../repositories/favoritePlaces.repository');
 const gamificationService = require('./gamification.service');
 const { calculateHaversineDistance } = require('../utils/geo.util');
+
+const GENERIC_PLACE_FILTER =
+  /\b(Central Quarter Kitchen|Old Town Traditional Eatery|Garden Courtyard Midday Kitchen|Heritage Market Food Hall|Lantern Riverside Bistro|Night Quarter Heritage Table|Chef Terrace Evening Dining|Old Town Supper Club|Morning Bakery & Espresso|Local Noodle Breakfast House|Street Breakfast & Drip Coffee|Artisan Courtyard Breakfast|Evening Food Pavilion|Traditional Heritage Dining Bistro|Morning Noodle & Coffee Breakfast Stall|Central Morning Market & Local Lunch|Artisan Coffee Roastery & Tea House)\b/i;
 
 function normPlaceTitle(val) {
   return String(val || '')
@@ -17,6 +21,7 @@ function normPlaceTitle(val) {
 class PlacesService {
   constructor(options = {}) {
     this.provider = options.provider || new PlacesProvider();
+    this.hasCustomProvider = Boolean(options.provider);
     this.cache = options.cache || cacheService;
     this.defaultTtl = 86400; // 24 hours
   }
@@ -64,43 +69,81 @@ class PlacesService {
   async searchPlaces({ city = 'Da Nang', category = 'all', query = '' } = {}) {
     const c = city.toLowerCase().trim();
     const cat = (category || 'all').toLowerCase().trim();
-    const cacheKey = `nomadix:places:${c}:${cat}`;
+    const cacheKey = `nomadix:v2:places:${c}:${cat}`;
+
+    const filterAndSort = (list) => {
+      let filtered = (Array.isArray(list) ? list : []).filter(
+        (p) => p?.name && !GENERIC_PLACE_FILTER.test(String(p.name))
+      );
+      const qLower = query && query.trim() !== '' ? query.toLowerCase().trim() : '';
+      if (qLower) {
+        filtered = filtered.filter(
+          (p) =>
+            p.name.toLowerCase().includes(qLower) ||
+            (p.address && p.address.toLowerCase().includes(qLower))
+        );
+      }
+      return filtered;
+    };
 
     // 1. Check Cache
     const cachedPlaces = await this.cache.get(cacheKey);
     if (cachedPlaces && Array.isArray(cachedPlaces)) {
-      if (query && query.trim() !== '') {
-        const q = query.toLowerCase().trim();
-        return cachedPlaces.filter(
-          (p) =>
-            p.name.toLowerCase().includes(q) ||
-            (p.address && p.address.toLowerCase().includes(q))
-        );
-      }
-      return cachedPlaces;
+      return filterAndSort(cachedPlaces);
     }
 
-    // 2. Cache Miss: Fetch from Provider
-    const places = await this.provider.searchPlaces({
+    // 2. Merge Curated Local Branded Catalog + Google Places API (when configured) + External Provider
+    const curatedHits = !this.hasCustomProvider
+      ? placeUgcRepository.searchCurated({ city, category: 'all', query: '' }) || []
+      : [];
+    let googleHits = [];
+    if (
+      !this.hasCustomProvider &&
+      process.env.GOOGLE_PLACES_API_KEY &&
+      typeof googlePlacesProvider.searchCityPlaces === 'function'
+    ) {
+      try {
+        googleHits = await googlePlacesProvider.searchCityPlaces({ city, category: 'all', limit: 15 });
+      } catch (_) {}
+    }
+
+    const providerPlaces = await this.provider.searchPlaces({
       city,
       category,
       query: '', // fetch complete category dataset for effective caching
     });
 
-    // 3. Populate Cache
-    await this.cache.set(cacheKey, places, this.defaultTtl);
-
-    // 4. Filter by query if provided
-    if (query && query.trim() !== '') {
-      const q = query.toLowerCase().trim();
-      return places.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          (p.address && p.address.toLowerCase().includes(q))
-      );
+    const merged = [];
+    const seenNames = new Set();
+    for (const item of [...curatedHits, ...googleHits, ...(Array.isArray(providerPlaces) ? providerPlaces : [])]) {
+      const name = String(item?.name || '').trim();
+      const k = normPlaceTitle(name);
+      if (!name || !k || seenNames.has(k) || GENERIC_PLACE_FILTER.test(name)) continue;
+      seenNames.add(k);
+      merged.push(item);
     }
 
-    return places;
+    // Rank Google-Maps-branded & high-rated (>= 4.2) venues consistently across Web & Mobile
+    merged.sort((a, b) => {
+      const srcWeight = (s) =>
+        s === 'GOOGLE_PLACES' ? 3 : s === 'CURATED_LOCAL_DB' ? 2 : s === 'CURATED_CITY_CATALOG' ? 1 : 0;
+      const wa = srcWeight(a?.source);
+      const wb = srcWeight(b?.source);
+      if (wb !== wa) return wb - wa;
+      const ra = Number(a?.rating || 4.4);
+      const rb = Number(b?.rating || 4.4);
+      if (rb !== ra) return rb - ra;
+      return Number(b?.checkInCount || 0) - Number(a?.checkInCount || 0);
+    });
+
+    // Prefer verified high-rated venues (>= 4.2) whenever sufficient quality candidates exist
+    const highRated = merged.filter((p) => Number(p?.rating ?? 4.5) >= 4.2);
+    const qualityList = highRated.length >= 6 ? highRated : merged;
+
+    // 3. Populate Cache
+    await this.cache.set(cacheKey, qualityList, this.defaultTtl);
+
+    return filterAndSort(qualityList);
   }
 
   /**

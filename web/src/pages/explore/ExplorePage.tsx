@@ -65,10 +65,10 @@ const BASE_CITIES = [
 ];
 
 const PACE_CHIPS = [
-  { id: 'ALL', label: 'All Paces' },
-  { id: 'RELAXED', label: 'Relaxed (2-3/day)' },
-  { id: 'BALANCED', label: 'Balanced (3-4/day)' },
-  { id: 'PACKED', label: 'Packed (5-6/day)' },
+  { id: 'ALL', key: 'explore.allPaces' as const },
+  { id: 'RELAXED', key: 'explore.paceRelaxed' as const },
+  { id: 'BALANCED', key: 'explore.paceBalanced' as const },
+  { id: 'PACKED', key: 'explore.pacePacked' as const },
 ] as const;
 
 function isValidTravelerPhoto(uri?: string | null): boolean {
@@ -80,6 +80,7 @@ function isValidTravelerPhoto(uri?: string | null): boolean {
 }
 
 export default function ExplorePage() {
+  const { t } = useT();
   const navigate = useNavigate();
   const {
     blueprints,
@@ -460,7 +461,7 @@ export default function ExplorePage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             autoComplete="off"
-            placeholder="Search city, plan, or exact email..."
+            placeholder={t('explore.searchCityPlanPlaceholder')}
             className="flex-1 bg-transparent text-sm font-medium text-[#0E1B2C] dark:text-white placeholder:text-slate-400 focus:outline-none"
           />
           {searchQuery && (
@@ -500,7 +501,7 @@ export default function ExplorePage() {
                   : 'bg-white dark:bg-[#1C1D21] text-[#0E1B2C] dark:text-slate-200 border-[#E3E6E0] dark:border-[#2A2D35] font-semibold hover:border-slate-400'
               }`}
             >
-              {pace.label}
+              {t(pace.key)}
             </button>
           );
         })}
@@ -526,7 +527,7 @@ export default function ExplorePage() {
                   : 'bg-transparent border-[#E3E6E0] dark:border-[#2A2D35] text-slate-500 dark:text-slate-400 font-semibold hover:border-slate-400'
               }`}
             >
-              {city === 'All' ? 'All Cities' : city}
+              {city === 'All' ? t('explore.allCities') : city}
             </button>
           );
         })}
@@ -551,9 +552,9 @@ export default function ExplorePage() {
           <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-[#24262C] mx-auto flex items-center justify-center">
             <Compass className="w-6 h-6 text-[#0E1B2C] dark:text-white" />
           </div>
-          <h3 className="text-base font-extrabold">No Public Trips Found</h3>
+          <h3 className="text-base font-extrabold">{t('explore.noPublicTrips')}</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-            Every trip starts Private by default. Open any trip in Plan, tap Privacy, and opt in to share your itinerary.
+            {t('explore.noPublicTripsDesc')}
           </p>
         </div>
       ) : (

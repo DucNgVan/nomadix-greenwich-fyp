@@ -848,15 +848,15 @@ class PlacesProvider {
       const centerLng = Number(resolvedCityGeo?.lng || 102.6331);
       const displayCityName = city ? city.charAt(0).toUpperCase() + city.slice(1) : 'Destination';
       const fallbackSeeds = [
-        { suffix: 'Morning Noodle & Coffee Breakfast Stall', category: 'food', bestTimeToVisit: 'BREAKFAST', desc: 'Popular local breakfast noodle & coffee spot opening early at 06:30.' },
-        { suffix: 'Old Quarter & Heritage Walk', category: 'landmark', bestTimeToVisit: 'MORNING', desc: 'Historic walking district anchored in the city center.' },
-        { suffix: 'Central Morning Market & Local Lunch', category: 'food', bestTimeToVisit: 'LUNCH', desc: 'Bustling local kitchen & market stalls for midday specialties.' },
+        { suffix: 'Historic Civic Plaza', category: 'landmark', bestTimeToVisit: 'MORNING', desc: 'Historic town core and pedestrian square.' },
+        { suffix: 'Old Quarter Heritage Walk', category: 'landmark', bestTimeToVisit: 'MORNING', desc: 'Walkable historic district and colonial facades.' },
+        { suffix: 'Botanical Gardens & Park', category: 'nature', bestTimeToVisit: 'MORNING', desc: 'Shaded green oasis ideal for a relaxed stroll.' },
         { suffix: 'Regional Culture & History Museum', category: 'culture', bestTimeToVisit: 'AFTERNOON', desc: 'Curated exhibits covering regional heritage and architecture.' },
-        { suffix: 'Artisan Coffee Roastery & Tea House', category: 'cafe', bestTimeToVisit: 'AFTERNOON', desc: 'Specialty local brew house in a quiet heritage lane.' },
+        { suffix: 'Central Art Gallery & Exhibition', category: 'museum', bestTimeToVisit: 'AFTERNOON', desc: 'Local contemporary gallery and cultural center.' },
         { suffix: 'Riverside Promenade & Sunset Pier', category: 'nature', bestTimeToVisit: 'SUNSET', desc: 'Scenic waterfront promenade popular with locals in the golden hour.' },
-        { suffix: 'Traditional Heritage Dining Bistro', category: 'food', bestTimeToVisit: 'DINNER', desc: 'Lively evening dining house serving signature local dinner dishes.' },
-        { suffix: 'Sacred Temple & Pagoda Precinct', category: 'culture', bestTimeToVisit: 'MORNING', desc: 'Peaceful spiritual courtyard and traditional timber architecture.' },
-        { suffix: 'City Botanical Gardens & Park', category: 'nature', bestTimeToVisit: 'AFTERNOON', desc: 'Shaded green oasis ideal for a midday stroll.' },
+        { suffix: 'Sacred Temple & Cathedral Precinct', category: 'culture', bestTimeToVisit: 'MORNING', desc: 'Peaceful spiritual courtyard and traditional architecture.' },
+        { suffix: 'Scenic Cultural Pavilion', category: 'attraction', bestTimeToVisit: 'AFTERNOON', desc: 'Historic monument and public courtyard.' },
+        { suffix: 'City Lake Waterfront Loop', category: 'nature', bestTimeToVisit: 'SUNSET', desc: 'Evening lakeside promenade and breeze walk.' },
         { suffix: 'Panoramic Hilltop Viewpoint', category: 'attraction', bestTimeToVisit: 'SUNSET', desc: 'Elevated lookout overlooking the skyline and surrounding valley.' },
       ];
       let seedIdx = 0;

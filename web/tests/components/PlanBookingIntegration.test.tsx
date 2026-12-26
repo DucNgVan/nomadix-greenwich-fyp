@@ -269,8 +269,7 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
     fireEvent.click(screen.getByTestId('web-wizard-next-btn'));
     expect((screen.getByTestId('web-stay-name-input') as HTMLInputElement).value).toBe('Settha Palace Vientiane');
 
-    // PlanDetailPage checklist also opens Quick Book modal right in-place without navigating out of /plan/:tripId
-    const linkSpy = vi.fn().mockResolvedValue(true);
+    // PlanDetailPage no longer displays the redundant booking checklist buttons (booking lives inside the Plan Wizard)
     const tripNoBookings = {
       id: 'trip-vte-no-bk',
       title: 'Vientiane Unbooked Trip',
@@ -288,7 +287,6 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
       trips: [tripNoBookings],
       selectedTrip: tripNoBookings,
       selectTrip: vi.fn().mockResolvedValue(tripNoBookings),
-      linkBookingToTrip: linkSpy,
     });
 
     render(
@@ -299,28 +297,9 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
       </MemoryRouter>
     );
 
-    expect(screen.getByTestId('web-plan-booking-checklist')).toBeInTheDocument();
-    expect(screen.getByTestId('web-checklist-book-flight-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('web-checklist-book-hotel-btn')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('web-checklist-book-flight-btn'));
-    await waitFor(() => {
-      expect(screen.getByTestId('web-inplan-quickbook-modal')).toBeInTheDocument();
-    });
-    await waitFor(() => {
-      expect(screen.getByTestId('quickbook-select-qf-vte-1')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByTestId('quickbook-select-qf-vte-1'));
-    fireEvent.click(screen.getByTestId('quickbook-confirm-pay-btn'));
-
-    await waitFor(() => {
-      expect(linkSpy).toHaveBeenCalledWith(
-        'trip-vte-no-bk',
-        expect.objectContaining({
-          arrivalFlight: expect.objectContaining({ flightNumber: 'VN 921' }),
-        })
-      );
-    });
+    expect(screen.queryByTestId('web-plan-booking-checklist')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('web-checklist-book-flight-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('web-checklist-book-hotel-btn')).not.toBeInTheDocument();
   });
 
   it('RED-TD182-WEB-P3-FAILCLOSED: usePaymentStore fails closed on HTTP card decline and PaymentReturnPage preserves VNPay key until trip link succeeds', async () => {

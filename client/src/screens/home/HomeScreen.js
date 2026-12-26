@@ -763,7 +763,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             onSubmitEditing={handleBlueprintSearchSubmit}
             returnKeyType="search"
             autoCapitalize="none"
-            placeholder="Search city, plan, or exact email..."
+            placeholder={t('explore.searchCityPlanPlaceholder')}
             placeholderTextColor={textMuted}
             style={{ flex: 1, fontSize: 13.5, color: textColor }}
           />
@@ -787,10 +787,10 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           style={{ marginBottom: 8 }}
         >
           {[
-            { id: 'ALL', label: 'All Paces' },
-            { id: 'RELAXED', label: 'Relaxed (2-3/day)' },
-            { id: 'BALANCED', label: 'Balanced (3-4/day)' },
-            { id: 'PACKED', label: 'Packed (5-6/day)' },
+            { id: 'ALL', label: t('explore.allPaces') },
+            { id: 'RELAXED', label: t('explore.paceRelaxed') },
+            { id: 'BALANCED', label: t('explore.paceBalanced') },
+            { id: 'PACKED', label: t('explore.pacePacked') },
           ].map((pace) => {
             const active = selectedPace === pace.id;
             return (
@@ -852,7 +852,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     color: active ? textColor : textMuted,
                   }}
                 >
-                  {city === 'ALL' ? 'All Cities' : city}
+                  {city === 'ALL' ? t('explore.allCities') : city}
                 </Text>
               </TouchableOpacity>
             );
@@ -895,7 +895,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           >
             <ActivityIndicator size="small" color={isDark ? '#FFFFFF' : '#0E1B2C'} />
             <Text style={{ fontSize: 13.5, fontWeight: '700', color: textMuted }}>
-              Loading Explore trips...
+              {t('explore.loadingTrips')}
             </Text>
           </View>
         ) : filteredBlueprints.length === 0 ? (
@@ -924,10 +924,10 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               <LucideIcon name="compass" size={24} color={textColor} />
             </View>
             <Text style={{ fontSize: 16, fontWeight: '800', color: textColor, textAlign: 'center' }}>
-              No Public Trips Found
+              {t('explore.noPublicTrips')}
             </Text>
             <Text style={{ fontSize: 12.5, color: textMuted, textAlign: 'center', lineHeight: 18 }}>
-              Every trip starts Private by default. Open any trip in Plan, tap Privacy, and opt in to share your itinerary.
+              {t('explore.noPublicTripsDesc')}
             </Text>
             <TouchableOpacity
               testID="blueprint-open-my-trips-btn"
@@ -946,7 +946,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             >
               <LucideIcon name="map" size={15} color={isDark ? '#0E1B2C' : '#FFFFFF'} />
               <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#0E1B2C' : '#FFFFFF' }}>
-                Open My Trips
+                {t('explore.openMyTrips')}
               </Text>
             </TouchableOpacity>
           </View>

@@ -19,24 +19,19 @@ import {
   Navigation,
   Plane,
   Building2,
+  ChevronDown,
+  ChevronUp,
+  Utensils,
 } from 'lucide-react';
 import { StopItem, useItineraryStore } from '../../stores/itinerary.store';
 import { useMemoryStore } from '../../stores/memory.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { useBookingStore } from '../../stores/booking.store';
-import {
-  buildLinkedBookingsPayload,
-  computeTripEndDate,
-  matchBookingsForTrip,
-  resolveCityIataCode,
-} from '../../utils/tripBookings';
 import { joinTripRoom, leaveTripRoom, subscribeSocketEvent } from '../../realtime/socket';
 import MapboxRouteMap from '../../components/map/MapboxRouteMap';
 import SwapStopModal from '../../components/plan/SwapStopModal';
 import StopDetailModal from '../../components/plan/StopDetailModal';
 import TripPrivacyConsentModal from '../../components/plan/TripPrivacyConsentModal';
 import AddStopModal from '../../components/plan/AddStopModal';
-import InPlanQuickBookModal from '../../components/plan/InPlanQuickBookModal';
 import ExpensesTab from '../../components/plan/ExpensesTab';
 import SquadChatTab from '../../components/plan/SquadChatTab';
 import ManageTab from '../../components/plan/ManageTab';
@@ -63,23 +58,8 @@ export default function PlanDetailPage() {
     toggleStopCompleted,
     editDayStop,
     undoLastStopEdit,
-    linkBookingToTrip,
   } = useItineraryStore();
-  const {
-    bookedTickets = [],
-    bookedHotels = [],
-    startBookingFromPlan,
-    fetchBookings,
-    clearPlanBookingFlow,
-  } = useBookingStore();
   const { memoriesByTrip, fetchTripMemories } = useMemoryStore();
-
-  useEffect(() => {
-    clearPlanBookingFlow?.();
-    if (bookedTickets.length === 0 && bookedHotels.length === 0) {
-      fetchBookings?.();
-    }
-  }, [clearPlanBookingFlow, fetchBookings]);
 
   const trip = useMemo(() => {
     if (selectedTrip && (!tripId || selectedTrip.id === tripId)) return selectedTrip;
@@ -100,7 +80,7 @@ export default function PlanDetailPage() {
   );
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [addStopOpen, setAddStopOpen] = useState(false);
-  const [quickBookKind, setQuickBookKind] = useState<'FLIGHT' | 'HOTEL' | null>(null);
+  const [conciergeExpanded, setConciergeExpanded] = useState(false);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab') as SubTab | null;
@@ -224,18 +204,41 @@ export default function PlanDetailPage() {
               <h1 className="text-lg lg:text-xl font-extrabold truncate">{trip.title}</h1>
               {isViewerReadOnly && (
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold inline-flex items-center gap-1">
-                  <Eye className="w-3 h-3" /> View Only
+                  <Eye className="w-3 h-3" /> {t('plan.viewOnly')}
                 </span>
               )}
             </div>
             <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#0B7A75]" /> {trip.destinationCity} ·{' '}
-              {trip.days.length} Days · {trip.tripPace || 'BALANCED'}
+              {trip.days.length} {t('plan.days')} · {trip.tripPace || 'BALANCED'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {trip.linkedBookings?.arrivalFlight && (
+            <button
+              type="button"
+              onClick={() => navigate('/profile?modal=tickets')}
+              className="h-9 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900 text-[#0B7A75] text-xs font-extrabold inline-flex items-center gap-1.5"
+            >
+              <Plane className="w-3.5 h-3.5" />
+              <span>
+                {trip.linkedBookings.arrivalFlight.flightNumber || 'Flight'} ·{' '}
+                {trip.linkedBookings.arrivalFlight.pnr}
+              </span>
+            </button>
+          )}
+          {trip.linkedBookings?.hotelBooking && (
+            <button
+              type="button"
+              onClick={() => navigate('/profile?modal=bookings')}
+              className="h-9 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900 text-[#0B7A75] text-xs font-extrabold inline-flex items-center gap-1.5"
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>{trip.linkedBookings.hotelBooking.hotelName}</span>
+            </button>
+          )}
           {!isViewerReadOnly && (
             <button
               type="button"
@@ -244,13 +247,13 @@ export default function PlanDetailPage() {
               className="h-9 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-extrabold inline-flex items-center gap-1.5 hover:border-[#0B7A75]"
             >
               <Shield className="w-4 h-4 text-[#0B7A75]" />
-              <span>Privacy &amp; Share</span>
+              <span>{t('plan.privacyShare')}</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Hero Cover Progress Banner */}
+      {/* Compact Crisp Summary Progress Strip */}
       {(() => {
         const allItems = trip.days.flatMap((d) => d.items || []);
         const doneCount = allItems.filter((i) => i.completed).length;
@@ -259,23 +262,26 @@ export default function PlanDetailPage() {
         return (
           <div
             data-testid="web-plan-hero-card"
-            className="relative rounded-2xl overflow-hidden border border-[#E3E6E0] dark:border-[#2A2D35] h-28 sm:h-32"
+            className="relative rounded-2xl overflow-hidden border border-[#E3E6E0] dark:border-[#2A2D35] h-24"
           >
             <img
               src={getCoverImageForCity(trip.destinationCity)}
               alt={trip.destinationCity}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0E1B2C]/90 via-[#0E1B2C]/65 to-transparent p-4 flex flex-col justify-between text-white">
+            <div className="absolute inset-0 bg-[#0E1B2C]/65 bg-gradient-to-r from-[#0E1B2C]/90 via-[#0E1B2C]/75 to-[#0E1B2C]/55 p-4 flex flex-col justify-between text-white">
               <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-                <span className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs">
-                  {trip.destinationCity} · {allItems.length} stops · {totalKm.toFixed(1)} km total
+                <span className="truncate">
+                  {trip.destinationCity} · {allItems.length} {t('plan.stops')} · {totalKm.toFixed(1)}{' '}
+                  {t('plan.totalKm')}
                 </span>
-                <span className="font-mono text-[#34D399]">{pct}% Completed</span>
+                <span className="font-mono text-[#34D399] shrink-0">
+                  {pct}% {t('plan.completed')}
+                </span>
               </div>
               <div className="space-y-1 max-w-md">
                 <div className="text-[11px] font-semibold text-white/85">
-                  {doneCount} of {allItems.length} scheduled stops checked off
+                  {doneCount} / {allItems.length} {t('plan.checkedOff')}
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
                   <div
@@ -285,99 +291,6 @@ export default function PlanDetailPage() {
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
-
-      {/* Trip Bookings Checklist (Flight & Stay Verification + Direct Prefilled Booking) */}
-      {(() => {
-        const matchedLive = matchBookingsForTrip({
-          city: trip.destinationCity,
-          startDate: trip.startDate,
-          daysCount: trip.days.length,
-          bookedTickets,
-          bookedHotels,
-        });
-        const linkedArrival = trip.linkedBookings?.arrivalFlight;
-        const linkedHotel = trip.linkedBookings?.hotelBooking;
-        const tripStart = trip.startDate || new Date().toISOString().slice(0, 10);
-        const tripEnd = trip.endDate || computeTripEndDate(tripStart, trip.days.length);
-        const hasUnlinkedLiveMatch =
-          (!linkedArrival && Boolean(matchedLive.arrivalFlight)) ||
-          (!linkedHotel && Boolean(matchedLive.hotelBooking));
-
-        return (
-          <div
-            data-testid="web-plan-booking-checklist"
-            className="nx-card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {linkedArrival ? (
-                <button
-                  type="button"
-                  onClick={() => navigate('/profile?modal=tickets')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900 text-[#0B7A75] font-extrabold"
-                >
-                  <Plane className="w-3.5 h-3.5" />
-                  <span>
-                    {linkedArrival.flightNumber || 'Flight'} · PNR {linkedArrival.pnr}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="web-checklist-book-flight-btn"
-                  onClick={() => setQuickBookKind('FLIGHT')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0E1B2C] text-white font-extrabold hover:bg-[#192D46]"
-                >
-                  <Plane className="w-3.5 h-3.5" />
-                  <span>{t('plan.readiness.bookFlight')} ({trip.destinationCity})</span>
-                </button>
-              )}
-
-              {linkedHotel ? (
-                <button
-                  type="button"
-                  onClick={() => navigate('/profile?modal=bookings')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-900 text-[#0B7A75] font-extrabold"
-                >
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>
-                    {linkedHotel.hotelName} · {linkedHotel.voucherCode}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="web-checklist-book-hotel-btn"
-                  onClick={() => setQuickBookKind('HOTEL')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B7A75] text-[#0B7A75] font-extrabold hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25"
-                >
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>{t('plan.readiness.bookHotel')} ({trip.destinationCity})</span>
-                </button>
-              )}
-            </div>
-
-            {hasUnlinkedLiveMatch && !isViewerReadOnly && (
-              <button
-                type="button"
-                data-testid="web-checklist-link-matched-btn"
-                onClick={async () => {
-                  const payload = buildLinkedBookingsPayload({
-                    arrivalFlight: matchedLive.arrivalFlight,
-                    returnFlight: matchedLive.returnFlight,
-                    hotelBooking: matchedLive.hotelBooking,
-                  });
-                  if (payload) {
-                    await linkBookingToTrip(trip.id, payload);
-                  }
-                }}
-                className="px-3.5 py-1.5 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold whitespace-nowrap self-start sm:self-auto"
-              >
-                Link Detected Bookings
-              </button>
-            )}
           </div>
         );
       })()}
@@ -425,7 +338,7 @@ export default function PlanDetailPage() {
                       : 'bg-white dark:bg-[#1C1D21] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  Day {d.dayNumber}
+                  {t('plan.dayLabel')} {d.dayNumber}
                 </button>
               ))}
             </div>
@@ -441,7 +354,7 @@ export default function PlanDetailPage() {
                     : 'text-slate-500'
                 }`}
               >
-                List
+                {t('plan.viewList')}
               </button>
               <button
                 type="button"
@@ -453,7 +366,7 @@ export default function PlanDetailPage() {
                     : 'text-slate-500'
                 }`}
               >
-                Map
+                {t('plan.viewMap')}
               </button>
             </div>
           </div>
@@ -488,72 +401,88 @@ export default function PlanDetailPage() {
                   return (
                     <div
                       data-testid="web-concierge-brief-card"
-                      className="rounded-2xl bg-[#F5F6F2] dark:bg-[#1C1D21] border border-[#E3E6E0] dark:border-[#2A2D35] p-4 space-y-2.5 text-xs"
+                      className="rounded-2xl bg-[#F5F6F2] dark:bg-[#1C1D21] border border-[#E3E6E0] dark:border-[#2A2D35] px-4 py-3 text-xs"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        data-testid="web-concierge-toggle-btn"
+                        onClick={() => setConciergeExpanded((prev) => !prev)}
+                        className="w-full flex items-center justify-between gap-2 text-left"
+                      >
                         <span className="inline-flex items-center gap-1.5 font-extrabold text-[#0B7A75]">
                           <Sparkles className="w-3.5 h-3.5" />
-                          AI Concierge &amp; Survival Kit
+                          {t('plan.concierge')}
                         </span>
-                        {meta.iterations && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">
-                            Critic Verified ({meta.iterations}x)
-                          </span>
-                        )}
-                      </div>
-                      {meta.survivalKit?.transportGuide && (
-                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                          <strong className="text-[#0E1B2C] dark:text-white">Transit:</strong>{' '}
-                          {meta.survivalKit.transportGuide}
-                        </p>
-                      )}
-                      {meta.survivalKit?.connectivityAndPayment && (
-                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                          <strong className="text-[#0E1B2C] dark:text-white">Cash &amp; SIM:</strong>{' '}
-                          {meta.survivalKit.connectivityAndPayment}
-                        </p>
-                      )}
-                      {Array.isArray(meta.survivalKit?.scamAndSafetyAlerts) &&
-                        meta.survivalKit.scamAndSafetyAlerts.length > 0 && (
-                          <div className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 rounded-xl px-2.5 py-2">
-                            <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                            <span>{meta.survivalKit.scamAndSafetyAlerts[0]}</span>
-                          </div>
-                        )}
-                      {meta.budgetPlan?.allocation && Object.keys(meta.budgetPlan.allocation).length > 0 && (
-                        <div
-                          data-testid="web-concierge-budget-breakdown"
-                          className="pt-2 border-t border-[#E3E6E0] dark:border-[#2A2D35] space-y-1.5"
-                        >
-                          <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
-                            Budget Allocation
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {Object.entries(meta.budgetPlan.allocation)
-                              .filter(([, v]) => Number(v) > 0)
-                              .map(([key, val]) => {
-                                const labelMap: Record<string, string> = {
-                                  diningAndCoffee: 'Dining & Coffee',
-                                  sightseeingAndTickets: 'Sights & Tickets',
-                                  localTransit: 'Local Transit',
-                                  accommodationReserve: 'Stay Reserve',
-                                  contingencyBuffer: 'Buffer',
-                                };
-                                return (
-                                  <div
-                                    key={key}
-                                    className="flex items-center justify-between px-2 py-1 rounded-lg bg-white dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px]"
-                                  >
-                                    <span className="text-slate-500 truncate mr-1">
-                                      {labelMap[key] || key}
-                                    </span>
-                                    <span className="font-mono font-extrabold text-[#0E1B2C] dark:text-white shrink-0">
-                                      {formatDisplayMoney(Number(val), 'VND')}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                          </div>
+                        <span className="inline-flex items-center gap-2 shrink-0">
+                          {meta.iterations && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">
+                              {meta.iterations}x {t('plan.criticVerified')}
+                            </span>
+                          )}
+                          {conciergeExpanded ? (
+                            <ChevronUp className="w-4 h-4 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-slate-400" />
+                          )}
+                        </span>
+                      </button>
+                      {conciergeExpanded && (
+                        <div className="pt-2.5 mt-2.5 border-t border-[#E3E6E0] dark:border-[#2A2D35] space-y-2.5">
+                          {meta.survivalKit?.transportGuide && (
+                            <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                              <strong className="text-[#0E1B2C] dark:text-white">Transit:</strong>{' '}
+                              {meta.survivalKit.transportGuide}
+                            </p>
+                          )}
+                          {meta.survivalKit?.connectivityAndPayment && (
+                            <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                              <strong className="text-[#0E1B2C] dark:text-white">Cash &amp; SIM:</strong>{' '}
+                              {meta.survivalKit.connectivityAndPayment}
+                            </p>
+                          )}
+                          {Array.isArray(meta.survivalKit?.scamAndSafetyAlerts) &&
+                            meta.survivalKit.scamAndSafetyAlerts.length > 0 && (
+                              <div className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 rounded-xl px-2.5 py-2">
+                                <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                <span>{meta.survivalKit.scamAndSafetyAlerts[0]}</span>
+                              </div>
+                            )}
+                          {meta.budgetPlan?.allocation && Object.keys(meta.budgetPlan.allocation).length > 0 && (
+                            <div
+                              data-testid="web-concierge-budget-breakdown"
+                              className="pt-2 border-t border-[#E3E6E0] dark:border-[#2A2D35] space-y-1.5"
+                            >
+                              <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
+                                Budget Allocation
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {Object.entries(meta.budgetPlan.allocation)
+                                  .filter(([, v]) => Number(v) > 0)
+                                  .map(([key, val]) => {
+                                    const labelMap: Record<string, string> = {
+                                      diningAndCoffee: 'Dining & Coffee',
+                                      sightseeingAndTickets: 'Sights & Tickets',
+                                      localTransit: 'Local Transit',
+                                      accommodationReserve: 'Stay Reserve',
+                                      contingencyBuffer: 'Buffer',
+                                    };
+                                    return (
+                                      <div
+                                        key={key}
+                                        className="flex items-center justify-between px-2 py-1 rounded-lg bg-white dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px]"
+                                      >
+                                        <span className="text-slate-500 truncate mr-1">
+                                          {labelMap[key] || key}
+                                        </span>
+                                        <span className="font-mono font-extrabold text-[#0E1B2C] dark:text-white shrink-0">
+                                          {formatDisplayMoney(Number(val), 'VND')}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -571,14 +500,14 @@ export default function PlanDetailPage() {
                 {/* Undo Direct Edit Bar */}
                 {lastUndoSnapshot && !isViewerReadOnly && (
                   <div className="rounded-xl bg-[#0E1B2C] text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
-                    <span>Route updated &amp; re-optimized.</span>
+                    <span>{t('plan.routeUpdated')}</span>
                     <button
                       type="button"
                       data-testid="web-stop-undo-btn"
                       onClick={() => undoLastStopEdit()}
                       className="px-2.5 py-1 rounded-lg bg-[#0B7A75] text-white font-extrabold inline-flex items-center gap-1"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" /> Undo
+                      <RotateCcw className="w-3.5 h-3.5" /> {t('plan.undo')}
                     </button>
                   </div>
                 )}
@@ -590,17 +519,17 @@ export default function PlanDetailPage() {
                 >
                   <div className="space-y-0.5">
                     <div className="font-extrabold text-[#0E1B2C] dark:text-white flex items-center gap-1.5">
-                      <span>{(activeDay?.items || []).length} scheduled stops</span>
+                      <span>{(activeDay?.items || []).length} {t('plan.scheduledStops')}</span>
                       <span className="text-[#0B7A75] font-mono">
                         · {Number(activeDay?.distanceKm || 0).toFixed(1)} km
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#0B7A75] text-[10px] font-extrabold">
-                        Optimal Route
+                        {t('plan.optimalRoute')}
                       </span>
                     </div>
                     {activeDay?.startPoint?.name && (
                       <div className="text-[11px] font-semibold text-slate-500">
-                        Depart · {activeDay.startPoint.name}
+                        {t('plan.depart')} · {activeDay.startPoint.name}
                       </div>
                     )}
                   </div>
@@ -614,7 +543,7 @@ export default function PlanDetailPage() {
                         }
                         className="h-8 px-2.5 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-[11px] font-extrabold inline-flex items-center gap-1 hover:border-[#0B7A75]"
                       >
-                        <Zap className="w-3 h-3 text-[#0B7A75]" /> Optimize Day
+                        <Zap className="w-3 h-3 text-[#0B7A75]" /> {t('plan.optimizeDay')}
                       </button>
                       <button
                         type="button"
@@ -622,7 +551,7 @@ export default function PlanDetailPage() {
                         onClick={() => setAddStopOpen(true)}
                         className="h-8 px-2.5 rounded-lg bg-[#0B7A75] hover:bg-[#096460] text-white text-[11px] font-extrabold inline-flex items-center gap-1"
                       >
-                        <Plus className="w-3 h-3" /> Add Stop
+                        <Plus className="w-3 h-3" /> {t('plan.addStop')}
                       </button>
                     </div>
                   )}
@@ -634,6 +563,13 @@ export default function PlanDetailPage() {
                     const stopPhotos = tripMemories.filter(
                       (m) => m.stopId === stop.id || m.locationName === stop.name
                     );
+                    const slotUpper = String(stop.timeSlot || '').toUpperCase();
+                    const mealUpper = String((stop as { mealType?: string }).mealType || '').toUpperCase();
+                    const isMealStop =
+                      Boolean((stop as { isMeal?: boolean }).isMeal) ||
+                      Boolean(stop.isHotelMeal) ||
+                      ['BREAKFAST', 'LUNCH', 'DINNER'].includes(slotUpper) ||
+                      ['BREAKFAST', 'LUNCH', 'DINNER'].includes(mealUpper);
 
                     return (
                       <div
@@ -654,21 +590,35 @@ export default function PlanDetailPage() {
                             className="flex items-start gap-3 text-left flex-1 min-w-0"
                           >
                             <div
+                              data-testid={`web-stop-index-${stop.id}`}
                               className={`w-7 h-7 rounded-full font-mono text-xs font-black flex items-center justify-center shrink-0 mt-0.5 ${
                                 stop.completed
                                   ? 'bg-slate-400 text-white'
+                                  : isMealStop
+                                  ? 'bg-amber-600 text-white'
                                   : 'bg-[#0E1B2C] text-white'
                               }`}
                             >
                               {idx + 1}
                             </div>
                             <div className="min-w-0">
-                              <div
-                                className={`text-sm font-extrabold leading-snug ${
-                                  stop.completed ? 'line-through text-slate-400' : ''
-                                }`}
-                              >
-                                {stop.name}
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <div
+                                  className={`text-sm font-extrabold leading-snug truncate ${
+                                    stop.completed ? 'line-through text-slate-400' : ''
+                                  }`}
+                                >
+                                  {stop.name}
+                                </div>
+                                {isMealStop && (
+                                  <span
+                                    data-testid={`web-stop-dining-icon-${stop.id}`}
+                                    className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center shrink-0"
+                                    title={t('plan.diningStop')}
+                                  >
+                                    <Utensils className="w-3 h-3" />
+                                  </span>
+                                )}
                               </div>
                               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500 mt-0.5">
                                 {(stop.activityType === 'FLIGHT_ARRIVAL' ||
@@ -678,22 +628,19 @@ export default function PlanDetailPage() {
                                     {stop.activityType === 'FLIGHT_ARRIVAL' ? 'Flight Arrival' : 'Flight Departure'}
                                   </span>
                                 )}
-                                {(['BREAKFAST', 'LUNCH', 'DINNER'].includes(
-                                  String(stop.timeSlot || '').toUpperCase()
-                                ) ||
-                                  stop.isHotelMeal) && (
+                                {isMealStop && (
                                   <span
                                     data-testid={`web-stop-meal-badge-${stop.id}`}
-                                    className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold"
+                                    className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold inline-flex items-center gap-1"
                                   >
-                                    {String(stop.timeSlot || '').toUpperCase() === 'BREAKFAST' ||
-                                    stop.isHotelMeal
+                                    <Utensils className="w-2.5 h-2.5" />
+                                    {slotUpper === 'BREAKFAST' || mealUpper === 'BREAKFAST' || stop.isHotelMeal
                                       ? stop.isHotelMeal
-                                        ? 'Breakfast · Hotel'
-                                        : 'Breakfast'
-                                      : String(stop.timeSlot || '').toUpperCase() === 'LUNCH'
-                                      ? 'Lunch'
-                                      : 'Dinner'}
+                                        ? `${t('meal.breakfast')} · Hotel`
+                                        : t('meal.breakfast')
+                                      : slotUpper === 'LUNCH' || mealUpper === 'LUNCH'
+                                      ? t('meal.lunch')
+                                      : t('meal.dinner')}
                                   </span>
                                 )}
                                 <span>{stop.category || 'Attraction'}</span>
@@ -753,7 +700,7 @@ export default function PlanDetailPage() {
                                   }
                                   className="px-2.5 py-1.5 rounded-lg bg-[#F5F6F2] dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px] font-extrabold inline-flex items-center gap-1 hover:border-[#0B7A75]"
                                 >
-                                  <ArrowLeftRight className="w-3 h-3 text-[#0B7A75]" /> Swap
+                                  <ArrowLeftRight className="w-3 h-3 text-[#0B7A75]" /> {t('plan.swap')}
                                 </button>
                                 <button
                                   type="button"
@@ -883,44 +830,6 @@ export default function PlanDetailPage() {
             : null
         }
         onClose={() => setAddStopOpen(false)}
-      />
-
-      <InPlanQuickBookModal
-        visible={Boolean(quickBookKind)}
-        initialKind={quickBookKind || 'HOTEL'}
-        destinationCity={trip.destinationCity}
-        originIata="SGN"
-        startDate={trip.startDate || new Date().toISOString().slice(0, 10)}
-        endDate={
-          trip.endDate ||
-          computeTripEndDate(trip.startDate || new Date().toISOString().slice(0, 10), trip.days.length)
-        }
-        tripId={trip.id}
-        onClose={() => setQuickBookKind(null)}
-        onBookedFlight={async (ticket) => {
-          const payload = buildLinkedBookingsPayload({
-            arrivalFlight: ticket,
-          });
-          if (payload) {
-            await linkBookingToTrip(trip.id, {
-              ...(trip.linkedBookings || {}),
-              ...payload,
-            });
-          }
-          setQuickBookKind(null);
-        }}
-        onBookedHotel={async (hotelDraft) => {
-          const payload = buildLinkedBookingsPayload({
-            hotelBooking: hotelDraft,
-          });
-          if (payload) {
-            await linkBookingToTrip(trip.id, {
-              ...(trip.linkedBookings || {}),
-              ...payload,
-            });
-          }
-          setQuickBookKind(null);
-        }}
       />
     </div>
   );

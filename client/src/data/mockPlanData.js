@@ -513,6 +513,66 @@ export const MOCK_SPOTS_BY_CITY = {
             image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=400&auto=format&fit=crop',
           },
           {
+            id: 'spot-pho-thin-lo-duc',
+            testId: 'spot-card-pho-thin-lo-duc',
+            name: 'Phở Thìn 13 Lò Đúc',
+            subtitle: 'Hai Bà Trưng • Stir-Fried Beef Pho',
+            rating: 4.5,
+            duration: 1.0,
+            lat: 21.0189,
+            lng: 105.8559,
+            address: '13 Lò Đúc, Phạm Đình Hổ, Hai Bà Trưng, Hà Nội',
+            description: 'Iconic Hanoi pho specialty famed for wok-seared beef tail-broth noodle soup served since 1979.',
+            rate: 3,
+            kinds: 'foods,restaurants,interesting_places',
+            image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?q=80&w=400&auto=format&fit=crop',
+          },
+          {
+            id: 'spot-banh-mi-25',
+            testId: 'spot-card-banh-mi-25',
+            name: 'Bánh Mì 25 Hàng Cá',
+            subtitle: 'Hoàn Kiếm • Crispy Baguette',
+            rating: 4.7,
+            duration: 0.75,
+            lat: 21.0365,
+            lng: 105.8492,
+            address: '25 Hàng Cá, Hàng Đào, Hoàn Kiếm, Hà Nội',
+            description: 'Beloved Old Quarter street-food icon serving freshly baked baguettes with honey-glazed pork and paté.',
+            rate: 3,
+            kinds: 'foods,restaurants,interesting_places',
+            image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?q=80&w=400&auto=format&fit=crop',
+          },
+          {
+            id: 'spot-cha-ca-thang-long',
+            testId: 'spot-card-cha-ca-thang-long',
+            name: 'Chả Cá Thăng Long (6B Đường Thành)',
+            subtitle: 'Hoàn Kiếm • Heritage Turmeric Fish',
+            rating: 4.6,
+            duration: 1.25,
+            lat: 21.0321,
+            lng: 105.8468,
+            address: '6B Đường Thành, Cửa Đông, Hoàn Kiếm, Hà Nội',
+            description: 'Celebrated Hanoi heritage kitchen serving sizzling turmeric catfish with fresh dill, roasted peanuts, and shrimp paste.',
+            rate: 3,
+            kinds: 'foods,restaurants,interesting_places',
+            image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400&auto=format&fit=crop',
+          },
+          {
+            id: 'spot-quan-an-ngon',
+            testId: 'spot-card-quan-an-ngon',
+            name: 'Quán Ăn Ngon (18 Phan Bội Châu)',
+            subtitle: 'Hoàn Kiếm • French-Villa Courtyard',
+            rating: 4.5,
+            duration: 1.25,
+            lat: 21.0258,
+            lng: 105.8424,
+            address: '18 Phan Bội Châu, Cửa Nam, Hoàn Kiếm, Hà Nội',
+            description: 'Historic colonial-villa dining courtyard bringing together accredited Northern & Central Vietnamese classics under one roof.',
+            rate: 3,
+            kinds: 'foods,restaurants,interesting_places',
+            image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=400&auto=format&fit=crop',
+          },
+          {
             id: 'spot-giang-cafe',
             testId: 'spot-card-giang-cafe',
             name: 'Giảng Cafe (Original Egg Coffee)',
@@ -876,7 +936,7 @@ function normalizeMockLookupKey(val = '') {
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .toLowerCase()
-    .trim();
+    .replace(/[^a-z0-9]/g, '');
 }
 
 export function getCitySpotsCatalog(cityName, countryName = '', cityCoords = null) {

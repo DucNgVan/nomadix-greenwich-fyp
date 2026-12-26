@@ -79,6 +79,72 @@ class GooglePlacesProvider {
       };
     });
   }
+
+  /**
+   * Search high-rated branded attractions, cafes, and restaurants via Google Places (New) SearchText v1
+   */
+  async searchCityPlaces({ city, category = 'all', limit = 15 } = {}) {
+    if (!this.apiKey || !city) return [];
+    const cat = String(category || 'all').toLowerCase().trim();
+    const textQuery =
+      cat === 'food' || cat === 'restaurant'
+        ? `best famous high rated restaurants in ${city}`
+        : cat === 'drinks' || cat === 'cafe'
+        ? `best popular specialty coffee cafes in ${city}`
+        : `top rated famous attractions landmarks and restaurants in ${city}`;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    if (typeof timeout.unref === 'function') timeout.unref();
+    try {
+      const response = await fetch(this.baseUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': this.apiKey,
+          'X-Goog-FieldMask':
+            'places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.types,places.regularOpeningHours',
+        },
+        body: JSON.stringify({
+          textQuery,
+          minRating: 4.3,
+          maxResultCount: Math.min(20, Math.max(5, Number(limit) || 15)),
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) return [];
+      const json = await response.json();
+      const raw = Array.isArray(json?.places) ? json.places : [];
+      return raw
+        .filter((p) => Number(p?.rating || 0) >= 4.2 && p?.displayName?.text && Number.isFinite(Number(p?.location?.latitude)))
+        .map((p, idx) => {
+          const types = Array.isArray(p.types) ? p.types : [];
+          const isDining = types.some((t) => /restaurant|food|meal_takeaway|bakery/i.test(t));
+          const isCafe = types.some((t) => /cafe|coffee/i.test(t));
+          const isMuseum = types.some((t) => /museum/i.test(t));
+          const mappedCategory = isDining ? 'Restaurant' : isCafe ? 'Drinks' : isMuseum ? 'Museum' : 'Sights';
+          return {
+            id: p.id || `gmaps-${idx}`,
+            name: String(p.displayName.text).trim(),
+            city,
+            category: mappedCategory,
+            categoryName: mappedCategory,
+            address: p.formattedAddress || city,
+            lat: Number(p.location.latitude),
+            lng: Number(p.location.longitude),
+            rating: Number(p.rating),
+            userRatingCount: Number(p.userRatingCount || 0),
+            openingHours: p.regularOpeningHours?.weekdayDescriptions?.[0] || '08:00 - 21:30',
+            isIndoor: isDining || isCafe || isMuseum,
+            source: 'GOOGLE_PLACES',
+          };
+        });
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
 }
 
 module.exports = new GooglePlacesProvider();

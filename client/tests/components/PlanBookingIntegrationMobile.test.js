@@ -165,8 +165,7 @@ describe('TD-180 Mobile RED: Auto Booking Detection, Prefill Jump & Checklist In
     expect(useBookingStore.getState().bookedHotels).toHaveLength(1);
     expect(missingView.getByTestId('wizard-booked-hotel-card')).toBeTruthy();
 
-    // PlanScreen detail checklist displays Editorial Travel Readiness card with ZERO raw emoji text & opens Quick Book in place
-    const linkSpy = jest.fn().mockResolvedValue(true);
+    // PlanScreen no longer renders redundant booking CTA checklist (handled in Wizard)
     useItineraryStore.setState({
       currentTrip: {
         id: 'trip-mob-180',
@@ -176,14 +175,10 @@ describe('TD-180 Mobile RED: Auto Booking Detection, Prefill Jump & Checklist In
         endDate: '2027-05-04',
         days: [{ dayNumber: 1, items: [] }],
       },
-      linkBookingToTrip: linkSpy,
     });
     const planView = render(<PlanScreen />);
-    expect(planView.getByTestId('plan-booking-checklist')).toBeTruthy();
-    expect(planView.queryByText(/🏨/)).toBeNull();
-    fireEvent.press(planView.getByTestId('checklist-book-hotel-btn'));
-    expect(startBookingSpy).not.toHaveBeenCalled();
-    expect(planView.getByTestId('inplan-quickbook-modal')).toBeTruthy();
+    expect(planView.queryByTestId('plan-booking-checklist')).toBeNull();
+    expect(planView.queryByTestId('checklist-book-hotel-btn')).toBeNull();
   });
 
   test('RED-TD182-MOB-P2-STARTDATE: AccordionTripWizardModal uses explicit startDate consistently for matching and onComplete payload', () => {

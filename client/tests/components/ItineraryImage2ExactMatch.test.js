@@ -170,14 +170,16 @@ describe('TDD RED Phase: PlanScreen Image 2 Exact Match Verification', () => {
     expect(getByText(/09:45–11:30/i)).toBeTruthy();
     expect(getByTestId('itinerary-stop-checkbox-stop-2')).toBeTruthy();
 
-    // Lunch Meal Card
+    // Lunch Meal Card stays sequentially numbered (Stop 3) with dining badge
     expect(getByTestId('itinerary-meal-card-meal-1')).toBeTruthy();
+    expect(getByTestId('itinerary-stop-index-meal-1').props.children).toBe(3);
+    expect(getByTestId('itinerary-stop-dining-badge-meal-1')).toBeTruthy();
     expect(getByText(/Lunch · 60 min/i)).toBeTruthy();
     expect(getByText('Madame Lan (Mì Quảng & Đặc sản Đà Nẵng)')).toBeTruthy();
     expect(getByText('12:00')).toBeTruthy();
 
-    // Stop 3
-    expect(getByTestId('itinerary-stop-3')).toBeTruthy();
+    // Stop 4 (sequential after numbered meal 3)
+    expect(getByTestId('itinerary-stop-4')).toBeTruthy();
     expect(getByText('My Khe Beach')).toBeTruthy();
     expect(getByText(/Beaches & Relaxation/)).toBeTruthy();
     expect(getByText(/14:00–17:30/i)).toBeTruthy();

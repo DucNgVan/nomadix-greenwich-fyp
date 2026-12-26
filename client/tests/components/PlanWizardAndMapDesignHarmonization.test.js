@@ -55,7 +55,7 @@ describe('Plan Wizard, Map & Dark Mode Harmonization (RED Phase)', () => {
       },
     });
     const tripRender = render(<PlanScreen />);
-    fireEvent.press(tripRender.getByText('Map & Places'));
+    fireEvent.press(tripRender.getByTestId('plan-view-mode-map'));
     const mapContainer = tripRender.getByTestId('interactive-mapbox-container');
     const mapFlat = StyleSheet.flatten(mapContainer.props.style);
     expect(mapFlat.backgroundColor).toBe('#0B131F');
