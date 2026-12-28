@@ -25,12 +25,31 @@ import { useT } from '../../stores/language.store';
 const QUICK_CITIES = ['Da Nang', 'Hoi An', 'Hanoi', 'Da Lat', 'Ho Chi Minh', 'London', 'Tokyo', 'Paris', 'Seoul', 'Bangkok', 'Singapore', 'Vientiane'];
 
 const STAY_VIBES = [
-  { id: 'vibe-1', label: 'Beachfront', destination: 'Da Nang' },
-  { id: 'vibe-2', label: 'Mountain Escape', destination: 'Sapa' },
-  { id: 'vibe-3', label: '5-Star Luxury', destination: 'Tokyo' },
-  { id: 'vibe-4', label: 'Heritage Villa', destination: 'Hoi An' },
-  { id: 'vibe-5', label: 'Eco Glamping', destination: 'Da Lat' },
+  { id: 'vibe-1', labelEn: 'Beachfront', labelVi: 'Hướng biển', destination: 'Da Nang' },
+  { id: 'vibe-2', labelEn: 'Mountain Escape', labelVi: 'Nghỉ dưỡng núi', destination: 'Sapa' },
+  { id: 'vibe-3', labelEn: '5-Star Luxury', labelVi: 'Sang trọng 5 sao', destination: 'Tokyo' },
+  { id: 'vibe-4', labelEn: 'Heritage Villa', labelVi: 'Biệt thự di sản', destination: 'Hoi An' },
+  { id: 'vibe-5', labelEn: 'Eco Glamping', labelVi: 'Glamping sinh thái', destination: 'Da Lat' },
 ];
+
+function getVibeLabel(v: (typeof STAY_VIBES)[number], isVi: boolean): string {
+  return isVi ? v.labelVi : v.labelEn;
+}
+
+const CITY_VI_LABELS: Record<string, string> = {
+  'Da Nang': 'Đà Nẵng',
+  'Hoi An': 'Hội An',
+  Hanoi: 'Hà Nội',
+  'Da Lat': 'Đà Lạt',
+  'Ho Chi Minh': 'TP. Hồ Chí Minh',
+  Tokyo: 'Tokyo',
+  Paris: 'Paris',
+  Seoul: 'Seoul',
+  Bangkok: 'Bangkok',
+  Singapore: 'Singapore',
+  London: 'Luân Đôn',
+  Vientiane: 'Viêng Chăn',
+};
 
 const FEATURED_STAYS: UnifiedHotel[] = [
   {
@@ -59,7 +78,7 @@ const FEATURED_STAYS: UnifiedHotel[] = [
   },
 ];
 
-const NEARBY_GPS_STAYS: (UnifiedHotel & { distance: string })[] = [
+const NEARBY_GPS_STAYS: (UnifiedHotel & { distance: string; distanceVi: string })[] = [
   {
     id: 'nearby-1',
     name: 'Vinpearl Resort & Spa Da Nang',
@@ -72,6 +91,7 @@ const NEARBY_GPS_STAYS: (UnifiedHotel & { distance: string })[] = [
     heroPhoto:
       'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=800&auto=format&fit=crop',
     distance: '0.8 km from your current GPS location',
+    distanceVi: 'Cách vị trí GPS hiện tại 0,8 km',
   },
   {
     id: 'nearby-2',
@@ -85,6 +105,7 @@ const NEARBY_GPS_STAYS: (UnifiedHotel & { distance: string })[] = [
     heroPhoto:
       'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?q=80&w=800&auto=format&fit=crop',
     distance: '1.2 km from your current GPS location',
+    distanceVi: 'Cách vị trí GPS hiện tại 1,2 km',
   },
   {
     id: 'nearby-3',
@@ -98,12 +119,27 @@ const NEARBY_GPS_STAYS: (UnifiedHotel & { distance: string })[] = [
     heroPhoto:
       'https://images.unsplash.com/photo-1540541338287-41700207dee6?q=80&w=800&auto=format&fit=crop',
     distance: '2.1 km from your current GPS location',
+    distanceVi: 'Cách vị trí GPS hiện tại 2,1 km',
   },
 ];
 
 const ROOM_TIERS = [
-  { id: 'DELUXE', label: 'Deluxe King Room', multiplier: 1, perks: 'Breakfast included · Free Wi-Fi' },
-  { id: 'SUITE', label: 'Panoramic Suite', multiplier: 1.35, perks: 'Ocean/City balcony · Late checkout' },
+  {
+    id: 'DELUXE',
+    labelEn: 'Deluxe King Room',
+    labelVi: 'Phòng Deluxe Giường King',
+    multiplier: 1,
+    perksEn: 'Breakfast included · Free Wi-Fi',
+    perksVi: 'Bao gồm bữa sáng · Wi-Fi miễn phí',
+  },
+  {
+    id: 'SUITE',
+    labelEn: 'Panoramic Suite',
+    labelVi: 'Phòng Suite Toàn Cảnh',
+    multiplier: 1.35,
+    perksEn: 'Ocean/City balcony · Late checkout',
+    perksVi: 'Ban công hướng biển/thành phố · Trả phòng muộn',
+  },
 ];
 
 export default function HotelsPage() {
@@ -123,7 +159,9 @@ export default function HotelsPage() {
   const searchGlobalCities = usePlacesStore((s) => s.searchGlobalCities);
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
+  void t;
   const { cards, fetchCards, processCheckoutPayment, isProcessing } = usePaymentStore();
 
   useEffect(() => {
@@ -240,7 +278,7 @@ export default function HotelsPage() {
     setSelectedHotel(hotel);
     setConfirmedVoucher(null);
     setActivePhotoIdx(0);
-    setGuestName(authUser?.fullName || 'Traveler');
+    setGuestName(authUser?.fullName || (isVi ? 'Du khách' : 'Traveler'));
     const seedPhotos = [hotel.heroPhoto || hotel.thumbnailUrl].filter(Boolean) as string[];
     setGalleryPhotos(seedPhotos);
     setDescription('');
@@ -299,7 +337,7 @@ export default function HotelsPage() {
         checkOut,
         guests,
         rooms,
-        guestName: guestName || authUser?.fullName || 'Traveler',
+        guestName: guestName || authUser?.fullName || (isVi ? 'Du khách' : 'Traveler'),
         totalAmount: computedStayTotal,
         paymentRef: payRes.transactionReference,
         cardLast4: paymentMethod === 'VNPAY' ? undefined : defaultCard?.last4,
@@ -325,7 +363,10 @@ export default function HotelsPage() {
       }
       setConfirmedVoucher(voucherCode);
     } catch (err: unknown) {
-      setHotelPayError((err as Error)?.message || 'Payment failed. Please try again.');
+      setHotelPayError(
+        (err as Error)?.message ||
+          (isVi ? 'Thanh toán thất bại. Vui lòng thử lại.' : 'Payment failed. Please try again.')
+      );
     }
   };
 
@@ -337,7 +378,8 @@ export default function HotelsPage() {
           className="rounded-2xl border border-[#0B7A75]/40 bg-emerald-50/60 dark:bg-emerald-950/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2"
         >
           <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
-            Finding stay in <span className="text-[#0B7A75]">{planBookingFlow.destinationCity}</span> ({planBookingFlow.startDate} → {planBookingFlow.endDate})
+            {isVi ? 'Đang tìm lưu trú tại' : 'Finding stay in'}{' '}
+            <span className="text-[#0B7A75]">{planBookingFlow.destinationCity}</span> ({planBookingFlow.startDate} → {planBookingFlow.endDate})
           </div>
           <button
             type="button"
@@ -353,17 +395,19 @@ export default function HotelsPage() {
             }}
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0B7A75] hover:underline"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Return to Plan
+            <ArrowLeft className="w-3.5 h-3.5" /> {isVi ? 'Quay lại Lịch trình' : 'Return to Plan'}
           </button>
         </div>
       )}
       {/* 1:1 Mobile Header */}
       <div className="space-y-0.5">
         <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Where to stay
+          {isVi ? 'Chọn nơi lưu trú' : 'Where to stay'}
         </p>
         <h1 className="text-2xl font-black tracking-tight text-[#0E1B2C] dark:text-white">
-          Hotels in {cityQuery || 'Da Nang'}
+          {isVi
+            ? `Khách sạn tại ${CITY_VI_LABELS[cityQuery] || cityQuery || 'Đà Nẵng'}`
+            : `Hotels in ${cityQuery || 'Da Nang'}`}
         </h1>
       </div>
 
@@ -383,7 +427,7 @@ export default function HotelsPage() {
                   : 'bg-white dark:bg-[#1C1D21] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-700 dark:text-slate-300'
               }`}
             >
-              {city}
+              {isVi ? CITY_VI_LABELS[city] || city : city}
             </button>
           );
         })}
@@ -402,16 +446,18 @@ export default function HotelsPage() {
           >
             <span className="inline-flex items-center gap-2 font-extrabold text-[#0E1B2C] dark:text-white">
               <Calendar className="w-4 h-4 text-slate-500" />
-              {nights} night{nights > 1 ? 's' : ''}
+              {isVi ? `${nights} đêm` : `${nights} night${nights > 1 ? 's' : ''}`}
             </span>
             <span className="font-semibold text-slate-500 dark:text-slate-400">
-              Check-in {checkIn} · Check-out {checkOut}
+              {isVi ? 'Nhận phòng' : 'Check-in'} {checkIn} · {isVi ? 'Trả phòng' : 'Check-out'} {checkOut}
             </span>
           </button>
           <div className="px-4 py-3 flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[#0E1B2C] dark:text-white">
               <Users className="w-4 h-4 text-slate-500" />
-              {guests} guests · {rooms} room{rooms > 1 ? 's' : ''}
+              {isVi
+                ? `${guests} khách · ${rooms} phòng`
+                : `${guests} guests · ${rooms} room${rooms > 1 ? 's' : ''}`}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -420,7 +466,7 @@ export default function HotelsPage() {
                 className="h-8 px-3 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-extrabold inline-flex items-center gap-1.5"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                Edit
+                {isVi ? 'Chỉnh sửa' : 'Edit'}
               </button>
               <button
                 type="button"
@@ -429,7 +475,13 @@ export default function HotelsPage() {
                 className="h-8 px-3.5 rounded-full bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold inline-flex items-center gap-1.5"
               >
                 <Search className="w-3.5 h-3.5" />
-                {isLoadingHotels ? 'Searching...' : 'Search Stays'}
+                {isLoadingHotels
+                  ? isVi
+                    ? 'Đang tìm...'
+                    : 'Searching...'
+                  : isVi
+                  ? 'Tìm lưu trú'
+                  : 'Search Stays'}
               </button>
             </div>
           </div>
@@ -438,27 +490,27 @@ export default function HotelsPage() {
         <form onSubmit={handleSearch} className="nx-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-              Edit Stay Search
+              {isVi ? 'Chỉnh sửa tìm kiếm lưu trú' : 'Edit Stay Search'}
             </span>
             <button
               type="button"
               onClick={() => setIsSearchExpanded(false)}
               className="text-xs font-bold text-slate-500 hover:text-[#0E1B2C]"
             >
-              Collapse
+              {isVi ? 'Thu gọn' : 'Collapse'}
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
             <div className="lg:col-span-2 relative">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Destination City
+                {isVi ? 'Thành phố điểm đến' : 'Destination City'}
               </label>
               <input
                 type="text"
                 data-testid="web-hotel-city-input"
                 value={cityQuery}
                 onChange={(e) => handleCityQueryChange(e.target.value)}
-                placeholder="London, Tokyo, Mérida, Vientiane..."
+                placeholder={isVi ? 'Hà Nội, Đà Nẵng, Tokyo, Viêng Chăn...' : 'London, Tokyo, Mérida, Vientiane...'}
                 className="w-full h-11 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-sm font-bold"
               />
               {citySuggestions.length > 0 && (
@@ -497,7 +549,7 @@ export default function HotelsPage() {
             </div>
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Check-In
+                {isVi ? 'Nhận phòng' : 'Check-In'}
               </label>
               <input
                 type="date"
@@ -508,7 +560,7 @@ export default function HotelsPage() {
             </div>
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Check-Out
+                {isVi ? 'Trả phòng' : 'Check-Out'}
               </label>
               <input
                 type="date"
@@ -520,7 +572,7 @@ export default function HotelsPage() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Guests
+                  {isVi ? 'Khách' : 'Guests'}
                 </label>
                 <select
                   value={guests}
@@ -536,7 +588,7 @@ export default function HotelsPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Rooms
+                  {isVi ? 'Phòng' : 'Rooms'}
                 </label>
                 <select
                   value={rooms}
@@ -557,7 +609,15 @@ export default function HotelsPage() {
               className="h-11 px-4 rounded-xl bg-[#0E1B2C] hover:bg-[#16273E] dark:bg-white dark:text-[#0E1B2C] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
             >
               <Search className="w-4 h-4" />
-              <span>{isLoadingHotels ? 'Searching...' : 'Search Stays'}</span>
+              <span>
+                {isLoadingHotels
+                  ? isVi
+                    ? 'Đang tìm...'
+                    : 'Searching...'
+                  : isVi
+                  ? 'Tìm lưu trú'
+                  : 'Search Stays'}
+              </span>
             </button>
           </div>
         </form>
@@ -573,7 +633,7 @@ export default function HotelsPage() {
       {hotels.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-            Available Stays ({hotels.length})
+            {isVi ? `Lưu trú khả dụng (${hotels.length})` : `Available Stays (${hotels.length})`}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {hotels.map((hotel) => (
@@ -618,7 +678,7 @@ export default function HotelsPage() {
                         {formatDisplayMoney(hotel.pricePerNight, hotel.currency || 'VND')}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        per night · {nights} nights stay
+                        {isVi ? `mỗi đêm · lưu trú ${nights} đêm` : `per night · ${nights} nights stay`}
                       </div>
                     </div>
                     <button
@@ -627,7 +687,7 @@ export default function HotelsPage() {
                       onClick={() => openHotelModal(hotel)}
                       className="px-4 h-9 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
                     >
-                      Select Room
+                      {isVi ? 'Chọn phòng' : 'Select Room'}
                     </button>
                   </div>
                 </div>
@@ -639,7 +699,9 @@ export default function HotelsPage() {
 
       {/* Explore By Vibe (1:1 Mobile) */}
       <section className="space-y-2.5">
-        <h2 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">Explore By Vibe</h2>
+        <h2 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
+          {isVi ? 'Khám phá theo phong cách' : 'Explore By Vibe'}
+        </h2>
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {STAY_VIBES.map((vibe) => {
             const active = cityQuery.toLowerCase() === vibe.destination.toLowerCase();
@@ -654,7 +716,7 @@ export default function HotelsPage() {
                     : 'bg-white dark:bg-[#1C1D21] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {vibe.label}
+                {getVibeLabel(vibe, isVi)}
               </button>
             );
           })}
@@ -665,9 +727,11 @@ export default function HotelsPage() {
       <section data-testid="web-featured-stays" className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-            Featured Curated Stays
+            {isVi ? 'Điểm lưu trú tuyển chọn' : 'Featured Curated Stays'}
           </h2>
-          <span className="text-xs font-bold text-[#0B7A75]">All 240+ ›</span>
+          <span className="text-xs font-bold text-[#0B7A75]">
+            {isVi ? 'Tất cả 240+ ›' : 'All 240+ ›'}
+          </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {FEATURED_STAYS.map((stay) => (
@@ -692,7 +756,9 @@ export default function HotelsPage() {
                 <div className="text-xs text-slate-500">{stay.address}</div>
                 <div className="font-mono text-sm font-extrabold text-[#0E1B2C] dark:text-white pt-1">
                   {formatDisplayMoney(stay.pricePerNight, stay.currency || 'VND')}{' '}
-                  <span className="font-sans text-xs font-normal text-slate-500">/ night</span>
+                  <span className="font-sans text-xs font-normal text-slate-500">
+                    {isVi ? '/ đêm' : '/ night'}
+                  </span>
                 </div>
               </div>
             </button>
@@ -704,7 +770,7 @@ export default function HotelsPage() {
       <section className="space-y-2.5">
         <h2 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white flex items-center gap-1.5">
           <MapPin className="w-4 h-4 text-[#0B7A75]" />
-          <span>Nearby Stays Around You (Da Nang)</span>
+          <span>{isVi ? 'Chỗ nghỉ quanh bạn (Đà Nẵng)' : 'Nearby Stays Around You (Da Nang)'}</span>
         </h2>
         <div className="space-y-3">
           {NEARBY_GPS_STAYS.map((stay) => (
@@ -726,12 +792,14 @@ export default function HotelsPage() {
                   </span>
                 </div>
                 <p className="text-[11px] font-bold text-[#0B7A75] dark:text-emerald-400">
-                  {stay.distance}
+                  {isVi ? stay.distanceVi : stay.distance}
                 </p>
                 <div className="flex items-center justify-between pt-1">
                   <div className="font-mono text-sm font-extrabold text-[#0E1B2C] dark:text-white">
                     {formatDisplayMoney(stay.pricePerNight, stay.currency || 'VND')}{' '}
-                    <span className="font-sans text-[11px] font-normal text-slate-500">/ night</span>
+                    <span className="font-sans text-[11px] font-normal text-slate-500">
+                      {isVi ? '/ đêm' : '/ night'}
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -741,7 +809,7 @@ export default function HotelsPage() {
                     }}
                     className="px-3.5 py-1.5 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[11px] font-extrabold"
                   >
-                    Book Now
+                    {isVi ? 'Đặt ngay' : 'Book Now'}
                   </button>
                 </div>
               </div>
@@ -757,10 +825,12 @@ export default function HotelsPage() {
         </div>
         <div className="min-w-0">
           <div className="text-sm font-extrabold text-[#166534] dark:text-[#4ADE80]">
-            Nomadix Squad Stay Perks
+            {isVi ? 'Đặc quyền Lưu trú Nhóm Nomadix' : 'Nomadix Squad Stay Perks'}
           </div>
           <p className="text-xs text-[#2E7D5B] dark:text-[#86EFAC] mt-0.5">
-            Book for 3+ squad travelers and unlock free late checkout &amp; automated bill splitting.
+            {isVi
+              ? 'Đặt cho nhóm từ 3 khách trở lên để nhận ưu đãi trả phòng muộn miễn phí & tự động chia tiền.'
+              : 'Book for 3+ squad travelers and unlock free late checkout & automated bill splitting.'}
           </p>
         </div>
       </div>
@@ -779,13 +849,14 @@ export default function HotelsPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-                  {selectedHotel.city || cityQuery} · {nights} nights
+                  {selectedHotel.city || cityQuery} · {nights} {isVi ? 'đêm' : 'nights'}
                 </p>
                 <h2 className="text-xl font-extrabold">{selectedHotel.name}</h2>
                 <p className="text-xs text-slate-500 mt-0.5">{selectedHotel.address}</p>
               </div>
               <button
                 type="button"
+                aria-label={isVi ? 'Đóng' : 'Close'}
                 onClick={() => setSelectedHotel(null)}
                 className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center"
               >
@@ -797,22 +868,29 @@ export default function HotelsPage() {
               <div data-testid="web-hotel-voucher-confirmed" className="py-6 text-center space-y-4">
                 <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
                 <div>
-                  <h3 className="text-lg font-extrabold">Stay Confirmed!</h3>
+                  <h3 className="text-lg font-extrabold">
+                    {isVi ? 'Đặt phòng thành công!' : 'Stay Confirmed!'}
+                  </h3>
                   <p className="text-xs text-slate-500">
-                    Your hotel voucher is saved under Profile → My Bookings.
+                    {isVi
+                      ? 'Phiếu xác nhận đặt phòng của bạn đã lưu tại Hồ sơ → Đặt phòng của tôi.'
+                      : 'Your hotel voucher is saved under Profile → My Bookings.'}
                   </p>
                 </div>
                 <div className="mx-auto max-w-md rounded-2xl bg-[#0E1B2C] text-white p-5 text-left space-y-2.5">
                   <div className="flex items-center justify-between text-xs text-emerald-300 font-bold">
-                    <span>HOTEL VOUCHER</span>
+                    <span>{isVi ? 'PHIẾU KHÁCH SẠN' : 'HOTEL VOUCHER'}</span>
                     <span className="font-mono font-black">{confirmedVoucher}</span>
                   </div>
                   <div className="text-base font-extrabold">{selectedHotel.name}</div>
                   <div className="text-xs text-slate-300">
-                    {checkIn} → {checkOut} ({nights} nights · {rooms} room)
+                    {checkIn} → {checkOut} (
+                    {isVi ? `${nights} đêm · ${rooms} phòng` : `${nights} nights · ${rooms} room`})
                   </div>
                   <div className="pt-2 border-t border-white/15 flex items-center justify-between text-xs">
-                    <span>Guest: {guestName}</span>
+                    <span>
+                      {isVi ? 'Khách lưu trú:' : 'Guest:'} {guestName}
+                    </span>
                     <span className="font-mono font-bold text-white">
                       {formatDisplayMoney(computedStayTotal, selectedHotel.currency || 'VND')}
                     </span>
@@ -834,7 +912,7 @@ export default function HotelsPage() {
                       }}
                       className="px-5 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
                     >
-                      Attach &amp; Return to Plan
+                      {isVi ? 'Gắn & Quay lại Lịch trình' : 'Attach & Return to Plan'}
                     </button>
                   )}
                   <button
@@ -845,14 +923,14 @@ export default function HotelsPage() {
                     }}
                     className="px-5 h-10 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold"
                   >
-                    Open My Bookings
+                    {isVi ? 'Mở Đặt phòng của tôi' : 'Open My Bookings'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedHotel(null)}
                     className="px-4 h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
                   >
-                    Close
+                    {isVi ? 'Đóng' : 'Close'}
                   </button>
                 </div>
               </div>
@@ -895,7 +973,8 @@ export default function HotelsPage() {
                 {reviews.length > 0 && (
                   <div className="space-y-2">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                      <MessageSquareQuote className="w-3.5 h-3.5 text-[#0B7A75]" /> Verified Guest Reviews
+                      <MessageSquareQuote className="w-3.5 h-3.5 text-[#0B7A75]" />{' '}
+                      {isVi ? 'Đánh giá từ khách đã xác thực' : 'Verified Guest Reviews'}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {reviews.slice(0, 4).map((r, i) => (
@@ -904,11 +983,14 @@ export default function HotelsPage() {
                           className="p-3 rounded-xl bg-[#F5F6F2] dark:bg-[#121316] text-xs space-y-1"
                         >
                           <div className="flex items-center justify-between font-bold">
-                            <span>{r.author || 'Verified Guest'}</span>
+                            <span>{r.author || (isVi ? 'Khách đã xác thực' : 'Verified Guest')}</span>
                             {r.score && <span className="text-[#0B7A75]">{r.score}/10</span>}
                           </div>
                           <p className="text-slate-600 dark:text-slate-400 line-clamp-2">
-                            {r.comment || 'Great hospitality and prime location.'}
+                            {r.comment ||
+                              (isVi
+                                ? 'Dịch vụ chu đáo và vị trí thuận tiện.'
+                                : 'Great hospitality and prime location.')}
                           </p>
                         </div>
                       ))}
@@ -918,7 +1000,8 @@ export default function HotelsPage() {
 
                 <div className="space-y-2">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#0B7A75]" /> Select Room Tier
+                    <Sparkles className="w-3.5 h-3.5 text-[#0B7A75]" />{' '}
+                    {isVi ? 'Chọn hạng phòng' : 'Select Room Tier'}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {ROOM_TIERS.map((tier) => (
@@ -932,8 +1015,12 @@ export default function HotelsPage() {
                             : 'border-[#E3E6E0] dark:border-[#2A2D35]'
                         }`}
                       >
-                        <div className="text-xs font-extrabold">{tier.label}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">{tier.perks}</div>
+                        <div className="text-xs font-extrabold">
+                          {isVi ? tier.labelVi : tier.labelEn}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {isVi ? tier.perksVi : tier.perksEn}
+                        </div>
                         <div className="font-mono text-xs font-extrabold text-[#0B7A75] mt-1.5">
                           {formatDisplayMoney(
                             roundByCurrency(
@@ -949,7 +1036,9 @@ export default function HotelsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">Lead Guest Full Name</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isVi ? 'Họ tên khách chính' : 'Lead Guest Full Name'}
+                  </label>
                   <input
                     type="text"
                     value={guestName}
@@ -960,7 +1049,7 @@ export default function HotelsPage() {
 
                 <div className="space-y-2">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    Payment Method
+                    {isVi ? 'Phương thức thanh toán' : 'Payment Method'}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -972,7 +1061,7 @@ export default function HotelsPage() {
                           : 'border-[#E3E6E0] dark:border-[#2A2D35]'
                       }`}
                     >
-                      Saved Card / Stripe
+                      {isVi ? 'Thẻ đã lưu / Stripe' : 'Saved Card / Stripe'}
                     </button>
                     <button
                       type="button"
@@ -983,12 +1072,14 @@ export default function HotelsPage() {
                           : 'border-[#E3E6E0] dark:border-[#2A2D35]'
                       }`}
                     >
-                      VNPay (ATM · Visa · QR)
+                      {isVi ? 'VNPay (ATM · Visa · QR)' : 'VNPay (ATM · Visa · QR)'}
                     </button>
                   </div>
                   {paymentMethod === 'VNPAY' && (
                     <p className="text-[11px] text-slate-500">
-                      Redirects to VNPay Sandbox (NCB ATM / Visa / Mastercard / QR) and confirms your stay voucher automatically on return.
+                      {isVi
+                        ? 'Chuyển hướng sang cổng VNPay Sandbox (NCB ATM / Visa / Mastercard / QR) và tự động cấp phiếu đặt phòng khi quay lại.'
+                        : 'Redirects to VNPay Sandbox (NCB ATM / Visa / Mastercard / QR) and confirms your stay voucher automatically on return.'}
                     </p>
                   )}
                   {hotelPayError && (
@@ -1000,7 +1091,9 @@ export default function HotelsPage() {
 
                 <div className="pt-3 border-t border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] text-slate-500">Total Stay ({nights} nights)</div>
+                    <div className="text-[11px] text-slate-500">
+                      {isVi ? `Tổng lưu trú (${nights} đêm)` : `Total Stay (${nights} nights)`}
+                    </div>
                     <div className="font-mono text-lg font-extrabold text-[#0B7A75]">
                       {formatDisplayMoney(
                         computedStayTotal,
@@ -1010,7 +1103,7 @@ export default function HotelsPage() {
                     </div>
                     {paymentMethod === 'VNPAY' && (selectedHotel.currency || 'VND') !== 'VND' && (
                       <div className="text-[10px] text-slate-500">
-                        VNPay settles in VND
+                        {isVi ? 'VNPay thanh toán bằng VND' : 'VNPay settles in VND'}
                       </div>
                     )}
                   </div>
@@ -1024,9 +1117,15 @@ export default function HotelsPage() {
                     <CreditCard className="w-4 h-4" />
                     <span>
                       {isProcessing
-                        ? 'Processing...'
+                        ? isVi
+                          ? 'Đang xử lý...'
+                          : 'Processing...'
                         : paymentMethod === 'VNPAY'
-                        ? 'Pay with VNPay'
+                        ? isVi
+                          ? 'Thanh toán qua VNPay'
+                          : 'Pay with VNPay'
+                        : isVi
+                        ? 'Xác nhận & Xuất phiếu phòng'
                         : 'Confirm & Issue Voucher'}
                     </span>
                   </button>

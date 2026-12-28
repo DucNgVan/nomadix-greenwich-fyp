@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useNotificationStore } from '../../stores/notification.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { localizeNotificationContent, useT } from '../../stores/language.store';
 import LucideIcon from './LucideIcon';
 
 function getNotificationIconSpec(type, isDark) {
@@ -36,6 +37,7 @@ function getNotificationIconSpec(type, isDark) {
 }
 
 export default function NotificationModal({ visible, onClose, onSelectNotification }) {
+  const { t, language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
   const { notifications, unreadCount, markAllAsRead, markAsRead, fetchNotifications } = useNotificationStore();
@@ -71,7 +73,7 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
           <View style={[styles.header, { borderBottomColor: isDark ? '#2A2D35' : '#E5E7EB' }]}>
             <View style={styles.headerTitleRow}>
               <Text style={[styles.title, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                Notifications
+                {t('common.notifications')}
               </Text>
               {unreadCount > 0 && (
                 <View style={styles.badge}>
@@ -88,7 +90,7 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
                 activeOpacity={0.7}
               >
                 <Text style={[styles.markReadText, { color: themeColors.primary || '#0284C7' }]}>
-                  Mark all as read
+                  {t('common.markAllRead')}
                 </Text>
               </TouchableOpacity>
 
@@ -107,7 +109,7 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
             {notifications.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Text style={[styles.emptyText, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>
-                  No notifications yet
+                  {t('common.noNotifications')}
                 </Text>
               </View>
             ) : (
@@ -171,31 +173,38 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
                     );
                   })()}
                   <View style={styles.itemContent}>
-                    <View style={styles.itemHeader}>
-                      <Text
-                        style={[
-                          styles.itemTitle,
-                          {
-                            color: isDark ? '#FFFFFF' : '#111827',
-                            fontWeight: item.read ? '500' : '700',
-                          },
-                        ]}
-                      >
-                        {item.title}
-                      </Text>
-                      <Text style={[styles.timestamp, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>
-                        {item.timestamp}
-                      </Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.message,
-                        { color: isDark ? '#D1D5DB' : '#4B5563' },
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {item.message}
-                    </Text>
+                    {(() => {
+                      const localized = localizeNotificationContent(item.title, item.message, language);
+                      return (
+                        <>
+                          <View style={styles.itemHeader}>
+                            <Text
+                              style={[
+                                styles.itemTitle,
+                                {
+                                  color: isDark ? '#FFFFFF' : '#111827',
+                                  fontWeight: item.read ? '500' : '700',
+                                },
+                              ]}
+                            >
+                              {localized.title}
+                            </Text>
+                            <Text style={[styles.timestamp, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>
+                              {item.timestamp}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.message,
+                              { color: isDark ? '#D1D5DB' : '#4B5563' },
+                            ]}
+                            numberOfLines={2}
+                          >
+                            {localized.message}
+                          </Text>
+                        </>
+                      );
+                    })()}
                   </View>
                   {!item.read && <View style={styles.unreadDot} />}
                 </TouchableOpacity>

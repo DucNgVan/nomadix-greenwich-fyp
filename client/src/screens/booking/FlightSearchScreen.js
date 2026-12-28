@@ -23,7 +23,11 @@ import { FlightIcon, SparkleIcon } from '../../components/common/NomadixIcons';
 import { useBookingStore } from '../../stores/booking.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
-import { useT } from '../../stores/language.store';
+import {
+  formatDurationLocalized,
+  formatLocalizedShortDate,
+  useT,
+} from '../../stores/language.store';
 import {
   resolveAirportCode,
   searchAirports,
@@ -47,11 +51,46 @@ const QUICK_ROUTES = [
   { label: 'SGN → DXB', displayLabel: 'SGN ⇄ DXB', origin: 'SGN', dest: 'DXB' },
 ];
 
-const formatDealDuration = (minutes) => {
-  if (!minutes && minutes !== 0) return '1h 30m';
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${h}h ${m}m`;
+const toLocalYyyyMmDd = (d = new Date()) => {
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const da = String(d.getDate()).padStart(2, '0');
+  return `${yr}-${mo}-${da}`;
+};
+
+const formatDealDuration = (minutes, lang = 'en') => {
+  if (!minutes && minutes !== 0) return lang === 'vi' ? '1g 30p' : '1h 30m';
+  return formatDurationLocalized(minutes, lang);
+};
+
+const localizeFlightCityLabel = (name = '', lang = 'en') => {
+  const clean = String(name || '').trim();
+  if (lang !== 'vi' || !clean) return clean;
+  const key = clean.toLowerCase();
+  const map = {
+    'ho chi minh city': 'TP. Hồ Chí Minh',
+    'ho chi minh': 'TP. Hồ Chí Minh',
+    hanoi: 'Hà Nội',
+    'ha noi': 'Hà Nội',
+    'da nang': 'Đà Nẵng',
+    'phu quoc': 'Phú Quốc',
+    'nha trang': 'Nha Trang',
+    'can tho': 'Cần Thơ',
+    'hai phong': 'Hải Phòng',
+    'da lat': 'Đà Lạt',
+    hue: 'Huế',
+    vientiane: 'Viêng Chăn',
+  };
+  return map[key] || clean;
+};
+
+const formatDealBadgeLabel = (deal, lang = 'en') => {
+  const raw = deal?.badgeLabel || (deal?.savingsPct ? `SAVE ${deal.savingsPct}%` : 'LIVE FARE');
+  if (lang !== 'vi') return raw;
+  const m = String(raw).match(/^SAVE\s*(\d+%)$/i);
+  if (m) return `GIẢM ${m[1]}`;
+  if (/LIVE\s*FARE/i.test(raw)) return 'GIÁ TỐT';
+  return raw;
 };
 
 const formatDealPrice = (priceObj) => {
@@ -66,7 +105,7 @@ export default function FlightSearchScreen({ navigation }) {
   const { mode, colors: themeColors } = useThemeStore();
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
-  const { t } = useT();
+  const { t, language } = useT();
   const isDark = mode === 'dark';
   const [tripType, setTripType] = useState('one_way'); // 'one_way' | 'round_trip'
   const [origin, setOrigin] = useState('');
@@ -123,7 +162,7 @@ export default function FlightSearchScreen({ navigation }) {
     const dest = planBookingFlow.destinationIata || 'DAD';
     const dateVal =
       planBookingFlow.startDate ||
-      new Date(Date.now() + 14 * 86400 * 1000).toISOString().split('T')[0];
+      toLocalYyyyMmDd(new Date(Date.now() + 14 * 86400 * 1000));
     setOrigin(orig);
     setDestination(dest);
     setDepartureDate(dateVal);
@@ -272,17 +311,27 @@ export default function FlightSearchScreen({ navigation }) {
     const cleanDate = departureDate.trim();
 
     if (!origin.trim() || !destination.trim() || !cleanDate) {
-      setValidationError('Please enter origin, destination, and departure date');
+      setValidationError(
+        language === 'vi'
+          ? 'Vui lòng nhập điểm đi, điểm đến và ngày khởi hành'
+          : 'Please enter origin, destination, and departure date'
+      );
       return;
     }
 
     if (cleanOrigin === cleanDest) {
-      setValidationError('Origin and destination cannot be identical');
+      setValidationError(
+        language === 'vi'
+          ? 'Điểm đi và điểm đến không được trùng nhau'
+          : 'Origin and destination cannot be identical'
+      );
       return;
     }
 
     if (tripType === 'round_trip' && !returnDate.trim()) {
-      setValidationError('Please select a return date');
+      setValidationError(
+        language === 'vi' ? 'Vui lòng chọn ngày về' : 'Please select a return date'
+      );
       return;
     }
 
@@ -313,7 +362,7 @@ export default function FlightSearchScreen({ navigation }) {
     const targetDate =
       deal.departureDate ||
       departureDate ||
-      new Date(Date.now() + 14 * 86400 * 1000).toISOString().split('T')[0];
+      toLocalYyyyMmDd(new Date(Date.now() + 14 * 86400 * 1000));
 
     setOrigin(deal.origin);
     setDestination(destCode);
@@ -417,8 +466,10 @@ export default function FlightSearchScreen({ navigation }) {
           >
             <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: themeColors.text }}>
               {planBookingFlow.completedKind === 'FLIGHT'
-                ? `Ticket booked for ${planBookingFlow.destinationCity}!`
-                : `Booking flight for your ${planBookingFlow.destinationCity} trip`}
+                ? language === 'vi'
+                  ? `Đã đặt vé cho chuyến đi ${planBookingFlow.destinationCity}!`
+                  : `Ticket booked for ${planBookingFlow.destinationCity}!`
+                : `${t('flights.bookFlightFor')} ${planBookingFlow.destinationCity}`}
             </Text>
             <TouchableOpacity
               testID="flight-return-plan-btn"
@@ -431,16 +482,24 @@ export default function FlightSearchScreen({ navigation }) {
               }}
             >
               <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
-                {planBookingFlow.completedKind === 'FLIGHT' ? 'Attach to Plan' : '← Plan'}
+                {planBookingFlow.completedKind === 'FLIGHT'
+                  ? t('flights.attachReturnPlan')
+                  : `← ${t('nav.plan')}`}
               </Text>
             </TouchableOpacity>
           </View>
         )}
         {/* Header Subtitle */}
         <View style={styles.header}>
-          <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>Explore Vietnam</Text>
-          <Text style={[styles.title, { color: themeColors.text }]}>Find Flights</Text>
-          <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Smart flight search & best deal comparison</Text>
+          <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>
+            {t('flights.exploreVietnam')}
+          </Text>
+          <Text style={[styles.title, { color: themeColors.text }]}>
+            {t('flights.findTitle')}
+          </Text>
+          <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
+            {t('flights.subtitle')}
+          </Text>
         </View>
 
         {/* Quick Route Chips Floating Bar */}
@@ -525,7 +584,7 @@ export default function FlightSearchScreen({ navigation }) {
                 tripType === 'one_way' && styles.tripTypeTextActive,
               ]}
             >
-              One-way
+              {t('flights.oneWayLower')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -551,7 +610,7 @@ export default function FlightSearchScreen({ navigation }) {
                 tripType === 'round_trip' && styles.tripTypeTextActive,
               ]}
             >
-              Round-trip
+              {t('flights.roundTripLower')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -566,10 +625,15 @@ export default function FlightSearchScreen({ navigation }) {
           >
             <View style={styles.ticketRouteRow}>
               <View>
-                <Text style={[styles.ticketTag, { color: themeColors.textMuted }]}>FROM</Text>
+                <Text style={[styles.ticketTag, { color: themeColors.textMuted }]}>
+                  {t('flights.fromShort')}
+                </Text>
                 <Text style={[styles.ticketCode, { color: themeColors.text }]}>{resolveAirportCode(origin) || 'SGN'}</Text>
                 <Text style={[styles.ticketCity, { color: themeColors.textMuted }]}>
-                  {getCityNameByIata(resolveAirportCode(origin) || 'SGN', 'Ho Chi Minh')}
+                  {localizeFlightCityLabel(
+                    getCityNameByIata(resolveAirportCode(origin) || 'SGN', 'Ho Chi Minh'),
+                    language
+                  )}
                 </Text>
               </View>
 
@@ -583,10 +647,15 @@ export default function FlightSearchScreen({ navigation }) {
               </TouchableOpacity>
 
               <View style={styles.alignRight}>
-                <Text style={[styles.ticketTag, { color: themeColors.textMuted }]}>TO</Text>
+                <Text style={[styles.ticketTag, { color: themeColors.textMuted }]}>
+                  {t('flights.toShort')}
+                </Text>
                 <Text style={[styles.ticketCode, { color: themeColors.text }]}>{resolveAirportCode(destination) || 'HAN'}</Text>
                 <Text style={[styles.ticketCity, { color: themeColors.textMuted }]}>
-                  {getCityNameByIata(resolveAirportCode(destination) || 'HAN', 'Hanoi')}
+                  {localizeFlightCityLabel(
+                    getCityNameByIata(resolveAirportCode(destination) || 'HAN', 'Hanoi'),
+                    language
+                  )}
                 </Text>
               </View>
             </View>
@@ -601,7 +670,9 @@ export default function FlightSearchScreen({ navigation }) {
               >
                 <LucideIcon name="calendar" size={15} color={themeColors.textMuted} strokeWidth={2.2} />
                 <Text style={[styles.ticketBottomText, { color: themeColors.text }]}>
-                  {departureDate || 'Sat, 14 Nov'}
+                  {departureDate
+                    ? formatLocalizedShortDate(departureDate, language)
+                    : formatLocalizedShortDate('2026-11-14', language)}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -612,7 +683,9 @@ export default function FlightSearchScreen({ navigation }) {
               >
                 <LucideIcon name="users" size={15} color={themeColors.textMuted} strokeWidth={2.2} />
                 <Text style={[styles.ticketBottomText, { color: themeColors.text }]}>
-                  {travellersCount} {travellersCount > 1 ? 'travellers' : 'traveller'}
+                  {t(travellersCount > 1 ? 'flights.travellerMany' : 'flights.travellerOne', {
+                    count: travellersCount,
+                  })}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -622,7 +695,9 @@ export default function FlightSearchScreen({ navigation }) {
                 ]}
                 onPress={() => setIsCollapsed(false)}
               >
-                <Text style={[styles.editText, { color: themeColors.primary }]}>Edit</Text>
+                <Text style={[styles.editText, { color: themeColors.primary }]}>
+                  {t('flights.edit')}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -635,9 +710,11 @@ export default function FlightSearchScreen({ navigation }) {
                 ]}
               >
                 <View>
-                  <Text style={[styles.travellerStepperLabel, { color: themeColors.text }]}>Travellers</Text>
+                  <Text style={[styles.travellerStepperLabel, { color: themeColors.text }]}>
+                    {t('flights.travellersLabel')}
+                  </Text>
                   <Text style={[styles.travellerStepperSub, { color: themeColors.textMuted }]}>
-                    Adults (1–9 passengers)
+                    {language === 'vi' ? 'Người lớn (1–9 hành khách)' : 'Adults (1–9 passengers)'}
                   </Text>
                 </View>
                 <View style={styles.travellerStepperControls}>
@@ -673,35 +750,41 @@ export default function FlightSearchScreen({ navigation }) {
               {tripType === 'round_trip' && (
                 <TouchableOpacity testID="date-picker-trigger-return" onPress={() => setIsReturnPickerVisible(true)}>
                   <Input
-                    label="Return Date"
-                    placeholder="e.g. Return Date (YYYY-MM-DD)"
+                    label={t('flights.returnDateField')}
+                    placeholder={t('flights.returnPlaceholderMob')}
                     value={returnDate}
                     onChangeText={(text) => setReturnDate(text)}
                   />
                 </TouchableOpacity>
               )}
-              <TouchableOpacity testID="pref-checkbox-direct" onPress={() => setPrefDirect(!prefDirect)}><Text>Direct Flights</Text></TouchableOpacity>
-              <TouchableOpacity testID="pref-checkbox-transit" onPress={() => setPrefTransit(!prefTransit)}><Text>Connecting</Text></TouchableOpacity>
-              <TouchableOpacity testID="pref-checkbox-baggage" onPress={() => setPrefBaggage(!prefBaggage)}><Text>With Baggage</Text></TouchableOpacity>
+              <TouchableOpacity testID="pref-checkbox-direct" onPress={() => setPrefDirect(!prefDirect)}>
+                <Text>{t('flights.direct')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity testID="pref-checkbox-transit" onPress={() => setPrefTransit(!prefTransit)}>
+                <Text>{t('flights.transitPref')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity testID="pref-checkbox-baggage" onPress={() => setPrefBaggage(!prefBaggage)}>
+                <Text>{t('flights.baggagePref')}</Text>
+              </TouchableOpacity>
               <Input
-                label="Origin (IATA or City)"
-                placeholder="e.g. SGN or Ho Chi Minh (Origin)"
+                label={t('flights.originField')}
+                placeholder={t('flights.originPlaceholderMob')}
                 value={origin}
                 onChangeText={(text) => setOrigin(text)}
               />
               <Input
-                label="Destination (IATA or City)"
-                placeholder="e.g. HAN or Hanoi"
+                label={t('flights.destField')}
+                placeholder={t('flights.destPlaceholderMob')}
                 value={destination}
                 onChangeText={(text) => setDestination(text)}
               />
               <Input
-                label="Departure Date"
-                placeholder="e.g. 2026-11-01 (YYYY-MM-DD)"
+                label={t('flights.departDateField')}
+                placeholder={t('flights.departPlaceholderMob')}
                 value={departureDate}
                 onChangeText={(text) => setDepartureDate(text)}
               />
-              <Button title="Search Flights" onPress={handleSearch} />
+              <Button title={t('flights.searchCta')} onPress={handleSearch} />
             </View>
           </View>
         ) : (
@@ -711,8 +794,8 @@ export default function FlightSearchScreen({ navigation }) {
               <View style={styles.airportCol}>
                 <Input
                   testID="input-flight-origin"
-                  label="From (Origin)"
-                  placeholder="e.g. SGN, Ho Chi Minh, LHR (Origin)"
+                  label={t('flights.originField')}
+                  placeholder={t('flights.originPlaceholderMob')}
                   value={origin}
                   onFocus={() => setActiveAirportField('origin')}
                   onChangeText={(text) => {
@@ -722,13 +805,12 @@ export default function FlightSearchScreen({ navigation }) {
                   }}
                   autoCapitalize="words"
                 />
-                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Origin (IATA or City)</Text>
               </View>
               <View style={styles.airportCol}>
                 <Input
                   testID="input-flight-destination"
-                  label="To (Destination)"
-                  placeholder="e.g. HAN, Tokyo, DXB, JFK"
+                  label={t('flights.destField')}
+                  placeholder={t('flights.destPlaceholderMob')}
                   value={destination}
                   onFocus={() => setActiveAirportField('destination')}
                   onChangeText={(text) => {
@@ -738,7 +820,6 @@ export default function FlightSearchScreen({ navigation }) {
                   }}
                   autoCapitalize="words"
                 />
-                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Destination (IATA or City)</Text>
               </View>
             </View>
 
@@ -753,7 +834,9 @@ export default function FlightSearchScreen({ navigation }) {
               >
                 <View style={styles.airportDropdownHeader}>
                   <Text style={[styles.airportDropdownTitle, { color: themeColors.textMuted }]}>
-                    Worldwide {activeAirportField === 'origin' ? 'Origin' : 'Destination'} Airports
+                    {language === 'vi'
+                      ? `Sân bay toàn cầu (${activeAirportField === 'origin' ? 'Điểm đi' : 'Điểm đến'})`
+                      : `Worldwide ${activeAirportField === 'origin' ? 'Origin' : 'Destination'} Airports`}
                   </Text>
                   <TouchableOpacity onPress={() => setActiveAirportField(null)}>
                     <Text style={[styles.airportDropdownClose, { color: themeColors.textMuted }]}>✕</Text>
@@ -818,11 +901,15 @@ export default function FlightSearchScreen({ navigation }) {
                 >
                   {isSearchingAirports && dropdownAirports.length === 0 ? (
                     <Text style={[styles.airportEmptyText, { color: themeColors.textMuted }]}>
-                      Searching worldwide airports...
+                      {language === 'vi'
+                        ? 'Đang tìm sân bay trên toàn thế giới...'
+                        : 'Searching worldwide airports...'}
                     </Text>
                   ) : dropdownAirports.length === 0 ? (
                     <Text style={[styles.airportEmptyText, { color: themeColors.textMuted }]}>
-                      No matching airports found. Try typing city name, country, or 3-letter IATA code.
+                      {language === 'vi'
+                        ? 'Không tìm thấy sân bay phù hợp. Hãy nhập tên thành phố, quốc gia hoặc mã IATA 3 chữ.'
+                        : 'No matching airports found. Try typing city name, country, or 3-letter IATA code.'}
                     </Text>
                   ) : (
                     dropdownAirports.map((airport) => (
@@ -871,9 +958,13 @@ export default function FlightSearchScreen({ navigation }) {
               ]}
             >
               <View>
-                <Text style={[styles.travellerStepperLabel, { color: themeColors.text }]}>Travellers</Text>
+                <Text style={[styles.travellerStepperLabel, { color: themeColors.text }]}>
+                  {t('flights.travellersLabel')}
+                </Text>
                 <Text style={[styles.travellerStepperSub, { color: themeColors.textMuted }]}>
-                  {travellersCount} {travellersCount > 1 ? 'Adults' : 'Adult'} · Economy
+                  {travellersCount}{' '}
+                  {language === 'vi' ? 'Người lớn' : travellersCount > 1 ? 'Adults' : 'Adult'} ·{' '}
+                  {t('flights.cabinEconomy')}
                 </Text>
               </View>
               <View style={styles.travellerStepperControls}>
@@ -905,8 +996,8 @@ export default function FlightSearchScreen({ navigation }) {
                 >
                   <View pointerEvents="none">
                     <Input
-                      label="Departure Date"
-                      placeholder="YYYY-MM-DD"
+                      label={t('flights.departDateField')}
+                      placeholder={language === 'vi' ? 'Chọn ngày bay' : 'YYYY-MM-DD'}
                       value={departureDate}
                       onChangeText={(text) => {
                         setDepartureDate(text);
@@ -926,8 +1017,8 @@ export default function FlightSearchScreen({ navigation }) {
                   >
                     <View pointerEvents="none">
                       <Input
-                        label="Return Date"
-                        placeholder="YYYY-MM-DD"
+                        label={t('flights.returnDateField')}
+                        placeholder={language === 'vi' ? 'Chọn ngày về' : 'YYYY-MM-DD'}
                         value={returnDate}
                         onChangeText={(text) => {
                           setReturnDate(text);
@@ -972,7 +1063,7 @@ export default function FlightSearchScreen({ navigation }) {
                   {prefDirect ? '✓' : ''}
                 </Text>
                 <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]} numberOfLines={1}>
-                  Direct
+                  {t('flights.direct')}
                 </Text>
               </TouchableOpacity>
 
@@ -1006,9 +1097,11 @@ export default function FlightSearchScreen({ navigation }) {
                   {prefTransit ? '✓' : ''}
                 </Text>
                 <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]} numberOfLines={1}>
-                  Transit
+                  {language === 'vi' ? 'Quá cảnh' : 'Transit'}
                 </Text>
-                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Connecting</Text>
+                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
+                  {language === 'vi' ? 'Nối chuyến' : 'Connecting'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1041,9 +1134,9 @@ export default function FlightSearchScreen({ navigation }) {
                   {prefBaggage ? '✓' : ''}
                 </Text>
                 <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]} numberOfLines={1}>
-                  Baggage
+                  {t('flights.baggagePref')}
                 </Text>
-                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>With Baggage</Text>
+                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>{t('flights.baggagePref')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -1056,7 +1149,7 @@ export default function FlightSearchScreen({ navigation }) {
             ) : null}
 
             <Button
-              title="Search Flights"
+              title={t('flights.searchCta')}
               onPress={handleSearch}
               loading={isLoadingFlights}
               style={styles.searchButton}
@@ -1082,7 +1175,7 @@ export default function FlightSearchScreen({ navigation }) {
                 testID="quick-filter-all"
               >
                 <Text style={getQuickFilterTextStyle('all')}>
-                  All ({flights.length})
+                  {t('explore.cat.all')} ({flights.length})
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1091,7 +1184,7 @@ export default function FlightSearchScreen({ navigation }) {
                 testID="quick-filter-direct"
               >
                 <Text style={getQuickFilterTextStyle('direct')}>
-                  Direct
+                  {t('flights.direct')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1100,7 +1193,7 @@ export default function FlightSearchScreen({ navigation }) {
                 testID="quick-filter-transit"
               >
                 <Text style={getQuickFilterTextStyle('transit')}>
-                  Connecting
+                  {t('flights.transitPref')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1109,7 +1202,7 @@ export default function FlightSearchScreen({ navigation }) {
                 testID="quick-filter-baggage"
               >
                 <Text style={getQuickFilterTextStyle('baggage')}>
-                  🧳 With Baggage
+                  🧳 {t('flights.baggagePref')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1118,7 +1211,7 @@ export default function FlightSearchScreen({ navigation }) {
                 testID="quick-filter-cheap"
               >
                 <Text style={getQuickFilterTextStyle('cheap')}>
-                  🏷 Cheapest
+                  🏷 {t('flights.cheapest')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1127,7 +1220,7 @@ export default function FlightSearchScreen({ navigation }) {
                 testID="quick-filter-early"
               >
                 <Text style={getQuickFilterTextStyle('early')}>
-                  🌅 Early Flight
+                  🌅 {t('flights.earlyFlight')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1136,7 +1229,7 @@ export default function FlightSearchScreen({ navigation }) {
                 testID="quick-filter-late"
               >
                 <Text style={getQuickFilterTextStyle('late')}>
-                  🌙 Late Flight
+                  🌙 {t('flights.lateFlight')}
                 </Text>
               </TouchableOpacity>
             </ScrollView>
@@ -1148,7 +1241,9 @@ export default function FlightSearchScreen({ navigation }) {
               onPress={() => setIsFilterVisible(true)}
               testID="open-flight-filter-btn"
             >
-              <Text style={[styles.filterModalButtonText, { color: themeColors.text }]}>Filters ⚙</Text>
+              <Text style={[styles.filterModalButtonText, { color: themeColors.text }]}>
+                {language === 'vi' ? 'Lọc ⚙' : 'Filter ⚙'}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1175,8 +1270,12 @@ export default function FlightSearchScreen({ navigation }) {
             ListHeaderComponent={
               filteredFlights.length > 0 ? (
                 <View style={styles.availableSectionRow}>
-                  <Text style={[styles.availableTitle, { color: themeColors.text }]}>Available flights</Text>
-                  <Text style={[styles.availableCount, { color: themeColors.textMuted }]}>{filteredFlights.length} results</Text>
+                  <Text style={[styles.availableTitle, { color: themeColors.text }]}>
+                    {t('flights.available')}
+                  </Text>
+                  <Text style={[styles.availableCount, { color: themeColors.textMuted }]}>
+                    {filteredFlights.length} {t('flights.resultsCount')}
+                  </Text>
                 </View>
               ) : null
             }
@@ -1185,13 +1284,13 @@ export default function FlightSearchScreen({ navigation }) {
                 flights.length > 0 ? (
                   <View style={styles.emptyContainer}>
                     <Text style={[styles.emptyText, { color: themeColors.textMuted }]}>
-                      No flights matching your filter criteria
+                      {t('flights.noMatch')}
                     </Text>
                   </View>
                 ) : (
                   <View style={styles.enrichedEmptyContainer}>
                     <Text style={[styles.emptyPromptText, { color: themeColors.textMuted }]}>
-                      Enter your route to search for best flight deals, or tap a trending route below:
+                      {t('flights.helperRouteBanner')}
                     </Text>
 
                     {/* Trending Flight Deals Section (Mini Boarding-Pass Monochrome Concept) */}
@@ -1207,7 +1306,7 @@ export default function FlightSearchScreen({ navigation }) {
                             <FlightIcon size={12} color="#FFFFFF" />
                           </View>
                           <Text style={[styles.trendingTitle, { color: themeColors.text }]}>
-                            Trending Flight Deals
+                            {language === 'vi' ? t('flights.trendingDealsUpper') : t('flights.trendingTitle')}
                           </Text>
                         </View>
                         <TouchableOpacity
@@ -1222,7 +1321,7 @@ export default function FlightSearchScreen({ navigation }) {
                           ]}
                         >
                           <Text style={[styles.monochromeMetaPillText, { color: themeColors.text }]}>
-                            LIVE NDC ↻
+                            {t('flights.liveNdc')} ↻
                           </Text>
                         </TouchableOpacity>
                       </View>
@@ -1260,7 +1359,13 @@ export default function FlightSearchScreen({ navigation }) {
                               </View>
                               <View style={[styles.dealFooterWrap, { borderTopColor: isDark ? '#2A2D35' : '#E2E8F0' }]}>
                                 <Text style={[styles.trendingPriceLabel, { color: themeColors.textMuted }]}>
-                                  {isLoadingDiscovery ? 'Syncing Duffel...' : 'Live Route'}
+                                  {isLoadingDiscovery
+                                    ? language === 'vi'
+                                      ? 'Đang đồng bộ...'
+                                      : 'Syncing Duffel...'
+                                    : language === 'vi'
+                                    ? 'Chặng trực tiếp'
+                                    : 'Live Route'}
                                 </Text>
                               </View>
                             </View>
@@ -1312,7 +1417,7 @@ export default function FlightSearchScreen({ navigation }) {
 
                                   <View style={styles.dealMonochromeTag}>
                                     <Text style={styles.dealMonochromeTagText}>
-                                      {deal.badgeLabel || 'LIVE FARE'}
+                                      {formatDealBadgeLabel(deal, language)}
                                     </Text>
                                   </View>
                                 </View>
@@ -1340,8 +1445,11 @@ export default function FlightSearchScreen({ navigation }) {
                                   </View>
 
                                   <Text style={[styles.dealCityMeta, { color: themeColors.textMuted }]} numberOfLines={1}>
-                                    {deal.city} • {formatDealDuration(deal.durationMinutes)} •{' '}
-                                    {deal.stops === 0 ? 'Direct' : `${deal.stops} stop`}
+                                    {localizeFlightCityLabel(deal.city || getCityNameByIata(deal.destination, deal.destination), language)} •{' '}
+                                    {formatDealDuration(deal.durationMinutes, language)} •{' '}
+                                    {deal.stops === 0
+                                      ? t('flights.direct')
+                                      : t('flights.stopsCount', { count: deal.stops })}
                                   </Text>
                                 </View>
 
@@ -1364,10 +1472,10 @@ export default function FlightSearchScreen({ navigation }) {
                                 <View style={styles.dealFooterWrap}>
                                   <View>
                                     <Text style={[styles.trendingPriceLabel, { color: themeColors.textMuted }]}>
-                                      LOWEST FARE
+                                      {t('flights.lowestFare')}
                                     </Text>
                                     <Text style={[styles.dealDateSub, { color: themeColors.textMuted }]}>
-                                      {deal.departureDate || 'Upcoming'}
+                                      {deal.departureDate || deal.date || t('account.upcoming')}
                                     </Text>
                                   </View>
                                   <Text
@@ -1399,7 +1507,7 @@ export default function FlightSearchScreen({ navigation }) {
                             <SparkleIcon size={12} color="#FFFFFF" />
                           </View>
                           <Text style={[styles.trendingTitle, { color: themeColors.text }]}>
-                            Popular Direct Routes
+                            {language === 'vi' ? t('flights.popularDirectUpper') : t('flights.popularTitle')}
                           </Text>
                         </View>
                         <View
@@ -1412,7 +1520,7 @@ export default function FlightSearchScreen({ navigation }) {
                           ]}
                         >
                           <Text style={[styles.monochromeMetaPillText, { color: themeColors.textMuted }]}>
-                            NON-STOP
+                            {t('flights.nonStopUpper')}
                           </Text>
                         </View>
                       </View>
@@ -1481,7 +1589,7 @@ export default function FlightSearchScreen({ navigation }) {
                                         { color: isDark ? '#0E1B2C' : '#FFFFFF' },
                                       ]}
                                     >
-                                      NON-STOP
+                                      {t('flights.nonStopUpper')}
                                     </Text>
                                   </View>
                                 </View>
@@ -1490,7 +1598,8 @@ export default function FlightSearchScreen({ navigation }) {
                                   style={[styles.directRouteName, { color: themeColors.textMuted }]}
                                   numberOfLines={1}
                                 >
-                                  {route.city} • {formatDealDuration(route.durationMinutes)}
+                                  {localizeFlightCityLabel(route.city || getCityNameByIata(destCode, destCode), language)} •{' '}
+                                  {formatDealDuration(route.durationMinutes, language)}
                                 </Text>
 
                                 <View
@@ -1537,8 +1646,8 @@ export default function FlightSearchScreen({ navigation }) {
             setValidationError('');
           }}
           onClose={() => setIsDeparturePickerVisible(false)}
-          title="Select Departure Date"
-          minDate={new Date().toISOString().split('T')[0]}
+          title={language === 'vi' ? 'Chọn ngày khởi hành' : 'Select Departure Date'}
+          minDate={toLocalYyyyMmDd(new Date())}
         />
 
         <CalendarPickerModal
@@ -1549,8 +1658,8 @@ export default function FlightSearchScreen({ navigation }) {
             setValidationError('');
           }}
           onClose={() => setIsReturnPickerVisible(false)}
-          title="Select Return Date"
-          minDate={departureDate || new Date().toISOString().split('T')[0]}
+          title={language === 'vi' ? 'Chọn ngày về' : 'Select Return Date'}
+          minDate={departureDate || toLocalYyyyMmDd(new Date())}
         />
 
         {/* Modals */}

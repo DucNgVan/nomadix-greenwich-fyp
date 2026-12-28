@@ -9,23 +9,24 @@ import {
   Dimensions,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT, translateCategoryBadge } from '../../stores/language.store';
 import { colors } from '../../theme/colors';
 
 const { width, height } = Dimensions.get('window');
 
 const CITIES = [
-  { key: 'danang', name: 'Da Nang', lat: 16.0610, lng: 108.2272, zoom: 12 },
-  { key: 'hoian', name: 'Hoi An', lat: 15.8771, lng: 108.3260, zoom: 13 },
-  { key: 'hanoi', name: 'Hanoi', lat: 21.0285, lng: 105.8542, zoom: 12 },
-  { key: 'tokyo', name: 'Tokyo', lat: 35.6595, lng: 139.7004, zoom: 12 },
-  { key: 'paris', name: 'Paris', lat: 48.8584, lng: 2.2945, zoom: 12 },
-  { key: 'newyork', name: 'New York', lat: 40.7580, lng: -73.9855, zoom: 12 },
+  { key: 'danang', name: 'Da Nang', nameVi: 'Đà Nẵng', lat: 16.0610, lng: 108.2272, zoom: 12 },
+  { key: 'hoian', name: 'Hoi An', nameVi: 'Hội An', lat: 15.8771, lng: 108.3260, zoom: 13 },
+  { key: 'hanoi', name: 'Hanoi', nameVi: 'Hà Nội', lat: 21.0285, lng: 105.8542, zoom: 12 },
+  { key: 'tokyo', name: 'Tokyo', nameVi: 'Tokyo', lat: 35.6595, lng: 139.7004, zoom: 12 },
+  { key: 'paris', name: 'Paris', nameVi: 'Paris', lat: 48.8584, lng: 2.2945, zoom: 12 },
+  { key: 'newyork', name: 'New York', nameVi: 'New York', lat: 40.7580, lng: -73.9855, zoom: 12 },
 ];
 
 const BUDGET_TIERS = [
-  { key: 'budget', label: '🎒 Budget', desc: '~$40/day', multiplier: 1000000 },
-  { key: 'standard', label: '☕ Standard', desc: '~$100/day', multiplier: 2500000 },
-  { key: 'luxury', label: '👑 Luxury', desc: '~$200/day', multiplier: 5000000 },
+  { key: 'budget', label: '🎒 Budget', labelVi: '🎒 Tiết kiệm', desc: '~$40/day', descVi: '~$40/ngày', multiplier: 1000000 },
+  { key: 'standard', label: '☕ Standard', labelVi: '☕ Tiêu chuẩn', desc: '~$100/day', descVi: '~$100/ngày', multiplier: 2500000 },
+  { key: 'luxury', label: '👑 Luxury', labelVi: '👑 Cao cấp', desc: '~$200/day', descVi: '~$200/ngày', multiplier: 5000000 },
 ];
 
 export default function MultiCityPlanWizard({
@@ -34,7 +35,10 @@ export default function MultiCityPlanWizard({
   onCancel,
 }) {
   const { colors: themeColors, mode } = useThemeStore();
+  const { t, language } = useT();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
+  const getCityLabel = (c) => (language === 'vi' && c?.nameVi ? c.nameVi : c?.name || '');
+  const getTierLabel = (tier) => (language === 'vi' && tier?.labelVi ? tier.labelVi : tier?.label || '');
 
   const mapboxToken =
     process.env.EXPO_PUBLIC_MAPBOX_TOKEN ||
@@ -126,7 +130,10 @@ export default function MultiCityPlanWizard({
   const totalEstimatedCost = allSelectedPlaces.reduce((acc, p) => acc + (p.estimatedCost || 100000), 0);
 
   const formatVND = (amount) => {
-    return (Number(amount) || 0).toLocaleString('en-US') + ' VND';
+    return (
+      (Number(amount) || 0).toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US') +
+      (language === 'vi' ? ' ₫' : ' VND')
+    );
   };
 
   // =========================================================================
@@ -139,11 +146,11 @@ export default function MultiCityPlanWizard({
         <View style={styles.topBar}>
           {onCancel && (
             <TouchableOpacity onPress={onCancel} style={styles.backPillBtn}>
-              <Text style={styles.backPillText}>✕ Close</Text>
+              <Text style={styles.backPillText}>{language === 'vi' ? '✕ Đóng' : '✕ Close'}</Text>
             </TouchableOpacity>
           )}
           <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>STEP 1 OF 3</Text>
+            <Text style={styles.stepBadgeText}>{language === 'vi' ? 'BƯỚC 1 / 3' : 'STEP 1 OF 3'}</Text>
           </View>
         </View>
 
@@ -153,15 +160,21 @@ export default function MultiCityPlanWizard({
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.heroSection}>
-            <Text style={styles.heroTitle}>Smart Multi-City Journey Planner ✨</Text>
+            <Text style={styles.heroTitle}>
+              {language === 'vi' ? 'Lập lịch trình liên tỉnh thông minh ✨' : 'Smart Multi-City Journey Planner ✨'}
+            </Text>
             <Text style={styles.heroSubtitle}>
-              Select your destinations, stay durations, and travel style. The interactive map will guide you stage by stage!
+              {language === 'vi'
+                ? 'Chọn điểm đến, thời gian lưu trú và phong cách du lịch. Bản đồ tương tác sẽ hướng dẫn bạn từng chặng!'
+                : 'Select your destinations, stay durations, and travel style. The interactive map will guide you stage by stage!'}
             </Text>
           </View>
 
           {/* Section 1: Choose Cities */}
           <View style={styles.cardSection}>
-            <Text style={styles.sectionLabel}>1. Select your destinations</Text>
+            <Text style={styles.sectionLabel}>
+              {language === 'vi' ? '1. Chọn các điểm đến' : '1. Select your destinations'}
+            </Text>
             <View style={styles.citiesGrid}>
               {CITIES.map((c) => {
                 const isSelected = selectedCityKeys.includes(c.key);
@@ -173,7 +186,7 @@ export default function MultiCityPlanWizard({
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.cityName, isSelected && styles.cityNameActive]}>
-                      {c.name}
+                      {getCityLabel(c)}
                     </Text>
                     {isSelected && (
                       <View style={styles.checkPill}>
@@ -188,14 +201,16 @@ export default function MultiCityPlanWizard({
 
           {/* Section 2: Duration per city */}
           <View style={styles.cardSection}>
-            <Text style={styles.sectionLabel}>2. Allocate days per destination</Text>
+            <Text style={styles.sectionLabel}>
+              {language === 'vi' ? '2. Phân bổ số ngày cho từng điểm' : '2. Allocate days per destination'}
+            </Text>
             {selectedCityKeys.map((k) => {
               const city = CITIES.find((c) => c.key === k);
               const days = cityDurations[k] || 1;
               return (
                 <View key={k} style={styles.durationRow}>
                   <Text style={styles.durationCityName}>
-                    {city?.name}
+                    {getCityLabel(city)}
                   </Text>
                   <View style={styles.counterBox}>
                     <TouchableOpacity
@@ -204,7 +219,9 @@ export default function MultiCityPlanWizard({
                     >
                       <Text style={styles.counterBtnText}>-</Text>
                     </TouchableOpacity>
-                    <Text style={styles.counterValue}>{days} {days === 1 ? 'day' : 'days'}</Text>
+                    <Text style={styles.counterValue}>
+                      {language === 'vi' ? `${days} ngày` : `${days} ${days === 1 ? 'day' : 'days'}`}
+                    </Text>
                     <TouchableOpacity
                       onPress={() => updateDuration(k, 1)}
                       style={styles.counterBtn}
@@ -219,7 +236,9 @@ export default function MultiCityPlanWizard({
 
           {/* Section 3: Budget Tier */}
           <View style={styles.cardSection}>
-            <Text style={styles.sectionLabel}>3. Estimated budget tier</Text>
+            <Text style={styles.sectionLabel}>
+              {language === 'vi' ? '3. Mức ngân sách dự kiến' : '3. Estimated budget tier'}
+            </Text>
             <View style={styles.budgetTiersRow}>
               {BUDGET_TIERS.map((tier) => {
                 const isSelected = selectedBudget === tier.key;
@@ -231,9 +250,11 @@ export default function MultiCityPlanWizard({
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.budgetLabel, isSelected && styles.budgetLabelActive]}>
-                      {tier.label}
+                      {getTierLabel(tier)}
                     </Text>
-                    <Text style={styles.budgetDesc}>{tier.desc}</Text>
+                    <Text style={styles.budgetDesc}>
+                      {language === 'vi' ? tier.descVi : tier.desc}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
@@ -245,10 +266,12 @@ export default function MultiCityPlanWizard({
         <View testID="wizard-bottom-action-bar" style={styles.bottomActionBar}>
           <View style={styles.summaryInfo}>
             <Text style={styles.summaryCitiesCount}>
-              {selectedCityKeys.length} {selectedCityKeys.length === 1 ? 'city' : 'cities'} • {totalDays} {totalDays === 1 ? 'day' : 'days'}
+              {language === 'vi'
+                ? `${selectedCityKeys.length} thành phố • ${totalDays} ngày`
+                : `${selectedCityKeys.length} ${selectedCityKeys.length === 1 ? 'city' : 'cities'} • ${totalDays} ${totalDays === 1 ? 'day' : 'days'}`}
             </Text>
             <Text style={styles.summaryBudgetText}>
-              {BUDGET_TIERS.find((t) => t.key === selectedBudget)?.label}
+              {getTierLabel(BUDGET_TIERS.find((tier) => tier.key === selectedBudget))}
             </Text>
           </View>
 
@@ -261,7 +284,9 @@ export default function MultiCityPlanWizard({
             }}
             activeOpacity={0.85}
           >
-            <Text style={styles.primaryCtaText}>Start Stage 1 →</Text>
+            <Text style={styles.primaryCtaText}>
+              {language === 'vi' ? 'Bắt đầu chặng 1 →' : 'Start Stage 1 →'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -288,21 +313,26 @@ export default function MultiCityPlanWizard({
             }}
             style={styles.backPillBtn}
           >
-            <Text style={styles.backPillText}>← Back</Text>
+            <Text style={styles.backPillText}>{language === 'vi' ? '← Quay lại' : '← Back'}</Text>
           </TouchableOpacity>
 
           <View style={styles.stageTitleCenter}>
             <Text style={styles.stageSubtitle}>
-              Stage {currentCityIndex + 1} of {selectedCityKeys.length}
+              {language === 'vi'
+                ? `Chặng ${currentCityIndex + 1} / ${selectedCityKeys.length}`
+                : `Stage ${currentCityIndex + 1} of ${selectedCityKeys.length}`}
             </Text>
             <Text style={styles.stageMainCity}>
-              {currentCityObj.emoji} {currentCityObj.name} ({cityDurations[currentCityKey] || 1} {cityDurations[currentCityKey] === 1 ? 'day' : 'days'})
+              {currentCityObj.emoji} {getCityLabel(currentCityObj)} ({cityDurations[currentCityKey] || 1}{' '}
+              {language === 'vi' ? 'ngày' : cityDurations[currentCityKey] === 1 ? 'day' : 'days'})
             </Text>
           </View>
 
           <View style={styles.stageCounterBadge}>
             <Text style={styles.stageCounterText}>
-              {currentCitySelectedCount} {currentCitySelectedCount === 1 ? 'place' : 'places'}
+              {language === 'vi'
+                ? `${currentCitySelectedCount} điểm`
+                : `${currentCitySelectedCount} ${currentCitySelectedCount === 1 ? 'place' : 'places'}`}
             </Text>
           </View>
         </View>
@@ -321,7 +351,9 @@ export default function MultiCityPlanWizard({
           {/* Floating Map Badge */}
           <View style={styles.mapFloatingBadge}>
             <Text style={styles.mapFloatingBadgeText}>
-              🗺️ Mapbox Engine • {currentCityObj.name.toUpperCase()} ({currentCityPlaces.length} places)
+              {language === 'vi'
+                ? `🗺️ Bản đồ Mapbox • ${getCityLabel(currentCityObj).toUpperCase()} (${currentCityPlaces.length} điểm)`
+                : `🗺️ Mapbox Engine • ${currentCityObj.name.toUpperCase()} (${currentCityPlaces.length} places)`}
             </Text>
           </View>
 
@@ -350,7 +382,7 @@ export default function MultiCityPlanWizard({
                       <Text style={styles.mapPinChipNumText}>{idx + 1}</Text>
                     </View>
                     <Text style={styles.mapPinChipName} numberOfLines={1}>
-                      Stop {idx + 1}
+                      {language === 'vi' ? `Điểm ${idx + 1}` : `Stop ${idx + 1}`}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -363,10 +395,14 @@ export default function MultiCityPlanWizard({
         <View style={styles.carouselSection}>
           <View style={styles.carouselTitleRow}>
             <Text style={styles.carouselTitleText}>
-              📍 Recommended places in {currentCityObj.name}
+              {language === 'vi'
+                ? `📍 Địa điểm gợi ý tại ${getCityLabel(currentCityObj)}`
+                : `📍 Recommended places in ${currentCityObj.name}`}
             </Text>
             <Text style={styles.carouselSubtitleText}>
-              {currentCitySelectedCount} {currentCitySelectedCount === 1 ? 'place' : 'places'} selected for this stage
+              {language === 'vi'
+                ? `Đã chọn ${currentCitySelectedCount} điểm cho chặng này`
+                : `${currentCitySelectedCount} ${currentCitySelectedCount === 1 ? 'place' : 'places'} selected for this stage`}
             </Text>
           </View>
 
@@ -394,7 +430,9 @@ export default function MultiCityPlanWizard({
                         <Text style={styles.placeIndexText}>{idx + 1}</Text>
                       </View>
                       <Text style={styles.placeCategoryTag}>
-                        {place.categoryName || place.category}
+                        {language === 'vi'
+                          ? translateCategoryBadge(place.categoryName || place.category, t)
+                          : place.categoryName || place.category}
                       </Text>
                       <Text style={styles.placeRatingTag}>★ {place.rating || '4.8'}</Text>
                     </View>
@@ -408,7 +446,7 @@ export default function MultiCityPlanWizard({
 
                     {place.estimatedCost !== undefined && (
                       <Text style={styles.placeCostText}>
-                        Est. Cost: {formatVND(place.estimatedCost)}
+                        {language === 'vi' ? 'Chi phí dự kiến' : 'Est. Cost'}: {formatVND(place.estimatedCost)}
                       </Text>
                     )}
                   </TouchableOpacity>
@@ -420,7 +458,13 @@ export default function MultiCityPlanWizard({
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.placePickBtnText, isSelected && styles.placePickBtnTextSelected]}>
-                      {isSelected ? '✓ Added to Journey' : '+ Add to Journey'}
+                      {isSelected
+                        ? language === 'vi'
+                          ? '✓ Đã thêm vào hành trình'
+                          : '✓ Added to Journey'
+                        : language === 'vi'
+                        ? '+ Thêm vào hành trình'
+                        : '+ Add to Journey'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -433,10 +477,12 @@ export default function MultiCityPlanWizard({
         <View style={styles.bottomActionBar}>
           <View style={styles.summaryInfo}>
             <Text style={styles.summaryCitiesCount}>
-              {currentCitySelectedCount} {currentCitySelectedCount === 1 ? 'place selected' : 'places selected'}
+              {language === 'vi'
+                ? `Đã chọn ${currentCitySelectedCount} điểm`
+                : `${currentCitySelectedCount} ${currentCitySelectedCount === 1 ? 'place selected' : 'places selected'}`}
             </Text>
             <Text style={styles.summaryBudgetText}>
-              Stage {currentCityIndex + 1}/{selectedCityKeys.length}: {currentCityObj.name}
+              {language === 'vi' ? 'Chặng' : 'Stage'} {currentCityIndex + 1}/{selectedCityKeys.length}: {getCityLabel(currentCityObj)}
             </Text>
           </View>
 
@@ -453,7 +499,13 @@ export default function MultiCityPlanWizard({
             activeOpacity={0.85}
           >
             <Text style={styles.primaryCtaText}>
-              {isLastCity ? 'Finish & Review Plan ✨' : 'Next Stage →'}
+              {isLastCity
+                ? language === 'vi'
+                  ? 'Hoàn tất & Xem lại ✨'
+                  : 'Finish & Review Plan ✨'
+                : language === 'vi'
+                ? 'Chặng tiếp theo →'
+                : 'Next Stage →'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -475,10 +527,12 @@ export default function MultiCityPlanWizard({
           }}
           style={styles.backPillBtn}
         >
-          <Text style={styles.backPillText}>← Back to Stages</Text>
+          <Text style={styles.backPillText}>
+            {language === 'vi' ? '← Quay lại các chặng' : '← Back to Stages'}
+          </Text>
         </TouchableOpacity>
         <View style={styles.stepBadge}>
-          <Text style={styles.stepBadgeText}>SUMMARY</Text>
+          <Text style={styles.stepBadgeText}>{language === 'vi' ? 'TỔNG KẾT' : 'SUMMARY'}</Text>
         </View>
       </View>
 
@@ -488,9 +542,13 @@ export default function MultiCityPlanWizard({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.heroSection}>
-          <Text style={styles.heroTitle}>Your Custom Itinerary 🎉</Text>
+          <Text style={styles.heroTitle}>
+            {language === 'vi' ? 'Lịch trình riêng của bạn 🎉' : 'Your Custom Itinerary 🎉'}
+          </Text>
           <Text style={styles.heroSubtitle}>
-            Multi-city journey across {selectedCityKeys.length} destinations in {totalDays} {totalDays === 1 ? 'day' : 'days'} is ready!
+            {language === 'vi'
+              ? `Hành trình qua ${selectedCityKeys.length} điểm đến trong ${totalDays} ngày đã sẵn sàng!`
+              : `Multi-city journey across ${selectedCityKeys.length} destinations in ${totalDays} ${totalDays === 1 ? 'day' : 'days'} is ready!`}
           </Text>
         </View>
 
@@ -514,16 +572,21 @@ export default function MultiCityPlanWizard({
             <View key={k} style={styles.cardSection}>
               <View style={styles.citySummaryHeader}>
                 <Text style={styles.citySummaryTitle}>
-                  Stage {cIdx + 1}: {cityObj?.emoji} {cityObj?.name} ({days} {days === 1 ? 'day' : 'days'})
+                  {language === 'vi' ? 'Chặng' : 'Stage'} {cIdx + 1}: {cityObj?.emoji} {getCityLabel(cityObj)} ({days}{' '}
+                  {language === 'vi' ? 'ngày' : days === 1 ? 'day' : 'days'})
                 </Text>
                 <Text style={styles.citySummaryCount}>
-                  {cityPlaces.length} {cityPlaces.length === 1 ? 'place' : 'places'}
+                  {language === 'vi'
+                    ? `${cityPlaces.length} địa điểm`
+                    : `${cityPlaces.length} ${cityPlaces.length === 1 ? 'place' : 'places'}`}
                 </Text>
               </View>
 
               {cityPlaces.length === 0 ? (
                 <Text style={styles.emptyCityPlaceText}>
-                  No places selected yet (will auto-recommend top landmarks)
+                  {language === 'vi'
+                    ? 'Chưa chọn địa điểm nào (hệ thống sẽ tự gợi ý điểm nổi bật)'
+                    : 'No places selected yet (will auto-recommend top landmarks)'}
                 </Text>
               ) : (
                 cityPlaces.map((place, pIdx) => (
@@ -547,16 +610,22 @@ export default function MultiCityPlanWizard({
 
         {/* Estimated Budget vs Selected Tier */}
         <View style={styles.cardSection}>
-          <Text style={styles.sectionLabel}>Cost Estimate & Budget</Text>
+          <Text style={styles.sectionLabel}>
+            {language === 'vi' ? 'Dự toán chi phí & Ngân sách' : 'Cost Estimate & Budget'}
+          </Text>
           <View style={styles.budgetCompareBox}>
             <View style={styles.budgetRow}>
-              <Text style={styles.budgetMutedText}>Travel Style:</Text>
+              <Text style={styles.budgetMutedText}>
+                {language === 'vi' ? 'Phong cách du lịch:' : 'Travel Style:'}
+              </Text>
               <Text style={styles.budgetHighlightText}>
-                {BUDGET_TIERS.find((t) => t.key === selectedBudget)?.label}
+                {getTierLabel(BUDGET_TIERS.find((tier) => tier.key === selectedBudget))}
               </Text>
             </View>
             <View style={styles.budgetRow}>
-              <Text style={styles.budgetMutedText}>Est. Places Cost:</Text>
+              <Text style={styles.budgetMutedText}>
+                {language === 'vi' ? 'Chi phí địa điểm dự kiến:' : 'Est. Places Cost:'}
+              </Text>
               <Text style={styles.budgetPriceTotal}>
                 {formatVND(totalEstimatedCost)}
               </Text>
@@ -572,10 +641,13 @@ export default function MultiCityPlanWizard({
           onPress={() => {
             if (onCompletePlan) {
               const cityNames = selectedCityKeys.map(
-                (k) => CITIES.find((c) => c.key === k)?.name || k
+                (k) => getCityLabel(CITIES.find((c) => c.key === k)) || k
               );
               onCompletePlan({
-                title: `Journey ${cityNames.join(' - ')} (${totalDays} Days)`,
+                title:
+                  language === 'vi'
+                    ? `Hành trình ${cityNames.join(' - ')} (${totalDays} ngày)`
+                    : `Journey ${cityNames.join(' - ')} (${totalDays} Days)`,
                 cities: cityNames,
                 places: allSelectedPlaces,
                 totalEstimatedCost,
@@ -586,7 +658,9 @@ export default function MultiCityPlanWizard({
           }}
           activeOpacity={0.85}
         >
-          <Text style={styles.primaryCtaText}>Save Plan to Itinerary ✨</Text>
+          <Text style={styles.primaryCtaText}>
+            {language === 'vi' ? 'Lưu vào lịch trình ✨' : 'Save Plan to Itinerary ✨'}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>

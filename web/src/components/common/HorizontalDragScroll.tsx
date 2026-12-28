@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useT } from '../../stores/language.store';
 
 interface HorizontalDragScrollProps {
   children: React.ReactNode;
@@ -22,6 +23,8 @@ export default function HorizontalDragScroll({
   nextTestId,
   'data-testid': dataTestId,
 }: HorizontalDragScrollProps) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({
     active: false,
@@ -101,7 +104,7 @@ export default function HorizontalDragScroll({
           <button
             type="button"
             data-testid={prevTestId}
-            aria-label="Scroll left"
+            aria-label={isVi ? 'Cuộn sang trái' : 'Scroll left'}
             onClick={(e) => {
               e.stopPropagation();
               scrollByOffset(-scrollStep);
@@ -113,7 +116,7 @@ export default function HorizontalDragScroll({
           <button
             type="button"
             data-testid={nextTestId}
-            aria-label="Scroll right"
+            aria-label={isVi ? 'Cuộn sang phải' : 'Scroll right'}
             onClick={(e) => {
               e.stopPropagation();
               scrollByOffset(scrollStep);

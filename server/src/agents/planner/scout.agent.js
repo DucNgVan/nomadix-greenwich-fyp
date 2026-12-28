@@ -156,7 +156,9 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
     selectedSpots = [],
     cityCoords = null,
     preferencesNote = '',
+    language = 'en',
   } = state.input;
+  const isVi = String(language || 'en').toLowerCase() === 'vi';
 
   state.parsedPreferences = parsePreferencesConstraints(preferencesNote);
 
@@ -272,14 +274,14 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
 
   // Priority 2: Supplement with 3-Tier Local Curated DB + External Places
   try {
-    const tiered = await service.searchPlacesTiered({ city, category: 'all' });
+    const tiered = await service.searchPlacesTiered({ city, category: 'all', language });
     pushUnique(tiered?.places || []);
   } catch (_) {}
 
   const minNeeded = Math.max(12, daysCount * 5);
   if (collected.length < minNeeded) {
     try {
-      const searched = await service.searchPlaces({ city, category: 'all' });
+      const searched = await service.searchPlaces({ city, category: 'all', language });
       pushUnique(searched || []);
     } catch (_) {}
   }
@@ -300,14 +302,23 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
     const cLat = Number(cityCenter.lat || 0);
     const cLng = Number(cityCenter.lng || 0);
     const localSeen = new Set(cleaned.map((c) => String(c.name || '').toLowerCase().trim()));
-    const emergencySeeds = [
-      { title: `${city} Historic Plaza`, category: 'landmark', desc: 'Historic town core and civic square.' },
-      { title: `${city} Botanical Garden`, category: 'nature', desc: 'Shaded green garden and lakeside footpath.' },
-      { title: `${city} Riverside Promenade`, category: 'nature', desc: 'Scenic waterside promenade and golden-hour viewpoint.' },
-      { title: `${city} Regional Heritage Museum`, category: 'culture', desc: 'Local history, art, and cultural museum.' },
-      { title: `${city} Central Cathedral & Temple`, category: 'culture', desc: 'Historic architectural landmark and quiet courtyard.' },
-      { title: `${city} Panoramic Viewpoint`, category: 'attraction', desc: 'Elevated scenic overlook across the city.' },
-    ];
+    const emergencySeeds = isVi
+      ? [
+          { title: `Quảng trường lịch sử ${city}`, category: 'landmark', desc: `Quảng trường trung tâm và không gian lịch sử tại ${city}.` },
+          { title: `Vườn thực vật ${city}`, category: 'nature', desc: 'Khu vườn cây xanh thoáng mát và lối dạo ven hồ.' },
+          { title: `Đường dạo ven sông ${city}`, category: 'nature', desc: 'Tuyến dạo bộ ven sông và điểm ngắm hoàng hôn đẹp.' },
+          { title: `Bảo tàng di sản ${city}`, category: 'culture', desc: 'Bảo tàng lịch sử, nghệ thuật và văn hóa địa phương.' },
+          { title: `Đền & Nhà thờ trung tâm ${city}`, category: 'culture', desc: 'Công trình kiến trúc cổ kính và khuôn viên yên tĩnh.' },
+          { title: `Điểm ngắm toàn cảnh ${city}`, category: 'attraction', desc: 'Điểm ngắm toàn cảnh thành phố từ trên cao.' },
+        ]
+      : [
+          { title: `${city} Historic Plaza`, category: 'landmark', desc: 'Historic town core and civic square.' },
+          { title: `${city} Botanical Garden`, category: 'nature', desc: 'Shaded green garden and lakeside footpath.' },
+          { title: `${city} Riverside Promenade`, category: 'nature', desc: 'Scenic waterside promenade and golden-hour viewpoint.' },
+          { title: `${city} Regional Heritage Museum`, category: 'culture', desc: 'Local history, art, and cultural museum.' },
+          { title: `${city} Central Cathedral & Temple`, category: 'culture', desc: 'Historic architectural landmark and quiet courtyard.' },
+          { title: `${city} Panoramic Viewpoint`, category: 'attraction', desc: 'Elevated scenic overlook across the city.' },
+        ];
     for (let idx = 0; idx < emergencySeeds.length && cleaned.length < hardFloor; idx++) {
       const seed = emergencySeeds[idx];
       const key = seed.title.toLowerCase().trim();
@@ -324,7 +335,7 @@ async function runScoutAgent(state, { placesService = null, discoveryFn = null }
           lng: Number((cLng + Math.cos(angle) * delta).toFixed(5)),
           rating: 4.5,
           description: seed.desc,
-          address: `${city} Center`,
+          address: isVi ? `Trung tâm ${city}` : `${city} Center`,
           estimatedDuration: 75,
           estimatedCost: 100000,
         },

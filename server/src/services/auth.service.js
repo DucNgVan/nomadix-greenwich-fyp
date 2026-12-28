@@ -64,14 +64,14 @@ function serializeAuthUser(user, { sanction = null, authProvider = undefined } =
 }
 
 class AuthService {
-  async sendOtp({ identifier, type = 'email' }) {
+  async sendOtp({ identifier, type = 'email', language = 'en' }) {
     const normalizedId = String(identifier || '').trim().toLowerCase();
 
     if (type === 'email' && firebaseAuthProvider.isConfigured()) {
-      return this.sendFirebaseEmailVerification({ email: normalizedId });
+      return this.sendFirebaseEmailVerification({ email: normalizedId, language });
     }
 
-    const result = await otpService.generateAndStoreOtp(identifier, type);
+    const result = await otpService.generateAndStoreOtp(identifier, type, { language });
     return {
       identifier: result.identifier,
       type: result.type,
@@ -83,7 +83,7 @@ class AuthService {
     };
   }
 
-  async sendFirebaseEmailVerification({ email }) {
+  async sendFirebaseEmailVerification({ email, language = 'en' }) {
     const normalizedEmail = String(email || '').trim().toLowerCase();
     if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       const err = new Error('Invalid email format');
@@ -114,7 +114,7 @@ class AuthService {
       throw err;
     }
 
-    const fbRes = await firebaseAuthProvider.sendVerificationEmail(normalizedEmail);
+    const fbRes = await firebaseAuthProvider.sendVerificationEmail(normalizedEmail, { language });
     const cooldownSeconds = 60;
     const expiresInSeconds = 900;
     await otpService._setEntry(
@@ -674,7 +674,7 @@ class AuthService {
     };
   }
 
-  async requestPasswordReset({ phoneNumber }) {
+  async requestPasswordReset({ phoneNumber, language = 'en' }) {
     const normalizedPhone = normalizePhoneE164(phoneNumber);
     if (!normalizedPhone || normalizedPhone.length < 10) {
       const err = new Error('Please enter a valid phone number');
@@ -692,7 +692,7 @@ class AuthService {
     }
 
     const otpKey = `pwdreset:${normalizedPhone}`;
-    const result = await otpService.generateAndStoreOtp(otpKey, 'phone');
+    const result = await otpService.generateAndStoreOtp(otpKey, 'phone', { language });
 
     return {
       phoneNumber: normalizedPhone,

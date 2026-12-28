@@ -301,9 +301,15 @@ class ItineraryEditorService {
       sourceStopId = '',
       replacementStop = null,
       preserveOrder = false,
+      language = '',
     } = {}
   ) {
     const trip = await this.assertEditorAccess(userId, tripId);
+    const activeLanguage =
+      String(language || trip.language || trip.aiAgentMeta?.language || 'en').toLowerCase() === 'vi'
+        ? 'vi'
+        : 'en';
+    const isVi = activeLanguage === 'vi';
     const targetDayNum = Number(dayNumber) || 1;
     const days = (Array.isArray(trip.days) ? trip.days : []).map((d, idx) => ({
       ...d,
@@ -398,6 +404,7 @@ class ItineraryEditorService {
           city: trip.destinationCity,
           tripPace: trip.tripPace || 'BALANCED',
           stayInfo: days[dIdx].startPoint?.isHotel ? days[dIdx].startPoint : null,
+          language: activeLanguage,
         });
         if (optimized) {
           days[dIdx] = optimized;
@@ -406,7 +413,9 @@ class ItineraryEditorService {
 
       if (Number(days[dIdx].distanceKm || 0) > 35) {
         warnings.push(
-          `Day ${days[dIdx].dayNumber} route is ${days[dIdx].distanceKm} km — consider moving a far stop to another day.`
+          isVi
+            ? `Lộ trình Ngày ${days[dIdx].dayNumber} dài ${days[dIdx].distanceKm} km — cân nhắc chuyển bớt điểm xa sang ngày khác.`
+            : `Day ${days[dIdx].dayNumber} route is ${days[dIdx].distanceKm} km — consider moving a far stop to another day.`
         );
       }
     }

@@ -18,6 +18,7 @@ import {
 import { usePaymentStore } from '../../stores/payment.store';
 import apiClient from '../../api/client';
 import { formatVND } from '../../utils/format';
+import { useT } from '../../stores/language.store';
 
 interface TicketPostBookingModalProps {
   ticket: BookedTicket | null;
@@ -33,20 +34,31 @@ function formatCountdown(expiresAt?: string): string {
 }
 
 function describeCondition(
-  rule?: { allowed?: boolean; penalty_amount?: string | null; penalty_currency?: string | null } | null
+  rule?: { allowed?: boolean; penalty_amount?: string | null; penalty_currency?: string | null } | null,
+  isVi = false
 ): string {
-  if (!rule) return 'Subject to airline fare rules / Confirm with Support';
-  if (rule.allowed === false) return 'Not permitted under airline fare rules';
-  if (rule.penalty_amount) {
-    return `Allowed (Airline penalty: ${rule.penalty_amount} ${rule.penalty_currency || 'USD'})`;
+  if (!rule) {
+    return isVi
+      ? 'Theo quy định giá vé hãng bay / Liên hệ Hỗ trợ để xác nhận'
+      : 'Subject to airline fare rules / Confirm with Support';
   }
-  return 'Allowed before departure';
+  if (rule.allowed === false) {
+    return isVi ? 'Không áp dụng theo điều kiện giá vé hãng bay' : 'Not permitted under airline fare rules';
+  }
+  if (rule.penalty_amount) {
+    return isVi
+      ? `Cho phép (Phí phạt hãng bay: ${rule.penalty_amount} ${rule.penalty_currency || 'USD'})`
+      : `Allowed (Airline penalty: ${rule.penalty_amount} ${rule.penalty_currency || 'USD'})`;
+  }
+  return isVi ? 'Cho phép trước giờ khởi hành' : 'Allowed before departure';
 }
 
 export default function TicketPostBookingModal({
   ticket,
   onClose,
 }: TicketPostBookingModalProps) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const fetchBookings = useBookingStore((s) => s.fetchBookings);
   const fetchBookingLiveState = useBookingStore((s) => s.fetchBookingLiveState);
   const requestCancellationQuote = useBookingStore((s) => s.requestCancellationQuote);
@@ -161,7 +173,12 @@ export default function TicketPostBookingModal({
       setQuote(nextQuote);
       setAckChecked(false);
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || 'Unable to generate cancellation quote right now.');
+      setErrorMsg(
+        (err as Error)?.message ||
+          (isVi
+            ? 'Hiện không thể tạo báo giá hoàn vé.'
+            : 'Unable to generate cancellation quote right now.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -179,16 +196,30 @@ export default function TicketPostBookingModal({
         setDoneBanner(
           String(
             result.slaMessage ||
-              `Escalated to Nomadix Back-Office (${String(result.supportTicketNumber || 'Ticket Opened')}).`
+              (isVi
+                ? `Đã chuyển lên bộ phận Vận hành Nomadix (${String(
+                    result.supportTicketNumber || 'Đã mở phiếu'
+                  )}).`
+                : `Escalated to Nomadix Back-Office (${String(
+                    result.supportTicketNumber || 'Ticket Opened'
+                  )}).`)
           )
         );
       } else if (result?.refundTo === 'voucher') {
-        setDoneBanner('Cancellation confirmed. Airline voucher/credit has been issued.');
+        setDoneBanner(
+          isVi
+            ? 'Đã xác nhận hủy vé. Voucher / tín dụng hãng bay đã được phát hành.'
+            : 'Cancellation confirmed. Airline voucher/credit has been issued.'
+        );
       } else {
         setDoneBanner(
-          `Cancellation confirmed. Net refund of ${formatVND(
-            quote.estimatedCustomerRefundVnd
-          )} is queued for Back-Office reconciliation.`
+          isVi
+            ? `Đã xác nhận hủy vé. Số tiền hoàn ròng ${formatVND(
+                quote.estimatedCustomerRefundVnd
+              )} đã được đưa vào hàng đợi đối soát.`
+            : `Cancellation confirmed. Net refund of ${formatVND(
+                quote.estimatedCustomerRefundVnd
+              )} is queued for Back-Office reconciliation.`
         );
       }
       if (typeof fetchBookings === 'function') {
@@ -204,9 +235,16 @@ export default function TicketPostBookingModal({
       if (refreshed) {
         setQuote(refreshed);
         setAckChecked(false);
-        setErrorMsg('Quote expired. A fresh quote has been loaded below — please review before confirming.');
+        setErrorMsg(
+          isVi
+            ? 'Báo giá đã hết hạn. Báo giá mới vừa được tải bên dưới — vui lòng kiểm tra trước khi xác nhận.'
+            : 'Quote expired. A fresh quote has been loaded below — please review before confirming.'
+        );
       } else {
-        setErrorMsg((err as Error)?.message || 'Unable to confirm cancellation.');
+        setErrorMsg(
+          (err as Error)?.message ||
+            (isVi ? 'Không thể xác nhận hủy vé.' : 'Unable to confirm cancellation.')
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -219,11 +257,16 @@ export default function TicketPostBookingModal({
     try {
       const res = await submitManualPostBookingRequest(ticket.id, {
         requestType: 'PARTIAL_SPLIT_CANCEL',
-        details: 'Customer requested single passenger or single leg modification via Nomadix Back-Office.',
+        details: isVi
+          ? 'Khách hàng yêu cầu điều chỉnh riêng 1 hành khách hoặc 1 chặng qua bộ phận Vận hành Nomadix.'
+          : 'Customer requested single passenger or single leg modification via Nomadix Back-Office.',
       });
       setSplitTicketRef(res?.ticketNumber || res?.ticketId || 'OPENED');
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || 'Unable to send manual support request.');
+      setErrorMsg(
+        (err as Error)?.message ||
+          (isVi ? 'Không thể gửi yêu cầu hỗ trợ thủ công.' : 'Unable to send manual support request.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -238,10 +281,15 @@ export default function TicketPostBookingModal({
       setChangeOffers(Array.isArray(res?.offers) ? res.offers : []);
       setAncillariesNotice(
         res?.ancillariesMessage ||
-          'Paid seats, extra baggage, and pre-ordered meals may not transfer automatically on schedule changes.'
+          (isVi
+            ? 'Ghế trả phí, hành lý mua thêm và suất ăn đặt trước có thể không tự động chuyển sang chuyến bay mới.'
+            : 'Paid seats, extra baggage, and pre-ordered meals may not transfer automatically on schedule changes.')
       );
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || 'Unable to fetch flight change offers.');
+      setErrorMsg(
+        (err as Error)?.message ||
+          (isVi ? 'Không thể tải danh sách đề nghị đổi chuyến bay.' : 'Unable to fetch flight change offers.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -283,18 +331,32 @@ export default function TicketPostBookingModal({
       });
       if (res?.escalatedToManualReview) {
         setDoneBanner(
-          String(res.slaMessage || 'Flight change escalated to Nomadix Back-Office.')
+          String(
+            res.slaMessage ||
+              (isVi
+                ? 'Yêu cầu đổi chuyến bay đã được chuyển cho bộ phận Vận hành Nomadix.'
+                : 'Flight change escalated to Nomadix Back-Office.')
+          )
         );
       } else {
         setDoneBanner(
-          `Flight rescheduled (Revision #${String(res?.revisionCount || 1)}). Please re-verify baggage & seat assignments.`
+          isVi
+            ? `Đã đổi lịch chuyến bay (Lần điều chỉnh #${String(
+                res?.revisionCount || 1
+              )}). Vui lòng kiểm tra lại hành lý và vị trí ghế.`
+            : `Flight rescheduled (Revision #${String(
+                res?.revisionCount || 1
+              )}). Please re-verify baggage & seat assignments.`
         );
       }
       if (typeof fetchBookings === 'function') {
         Promise.resolve(fetchBookings()).catch(() => {});
       }
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || 'Unable to confirm flight change.');
+      setErrorMsg(
+        (err as Error)?.message ||
+          (isVi ? 'Không thể xác nhận đổi chuyến bay.' : 'Unable to confirm flight change.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -309,17 +371,32 @@ export default function TicketPostBookingModal({
     try {
       const res = await respondToAirlineChange(ticket.id, pendingAirlineChange.id, choice);
       if (choice === 'ACCEPT') {
-        setDoneBanner('New airline schedule accepted and confirmed on your itinerary.');
+        setDoneBanner(
+          isVi
+            ? 'Đã chấp nhận lịch bay mới của hãng và cập nhật vào hành trình của bạn.'
+            : 'New airline schedule accepted and confirmed on your itinerary.'
+        );
       } else {
         setDoneBanner(
-          `Request submitted (${String(res?.supportTicketNumber || 'Priority Desk')}). Our team will finalize your fee-free option.`
+          isVi
+            ? `Đã gửi yêu cầu (${String(
+                res?.supportTicketNumber || 'Quầy Ưu tiên'
+              )}). Đội ngũ sẽ hoàn tất phương án miễn phí cho bạn.`
+            : `Request submitted (${String(
+                res?.supportTicketNumber || 'Priority Desk'
+              )}). Our team will finalize your fee-free option.`
         );
       }
       if (typeof fetchBookings === 'function') {
         Promise.resolve(fetchBookings()).catch(() => {});
       }
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || 'Unable to submit airline schedule response.');
+      setErrorMsg(
+        (err as Error)?.message ||
+          (isVi
+            ? 'Không thể gửi phản hồi thay đổi lịch bay của hãng.'
+            : 'Unable to submit airline schedule response.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -334,18 +411,19 @@ export default function TicketPostBookingModal({
         <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#2A2D35] flex items-center justify-between">
           <div>
             <h3 className="text-base font-extrabold text-[#0E1B2C] dark:text-white">
-              Manage Booking &amp; Refunds
+              {isVi ? 'Quản lý đặt chỗ & Hoàn tiền' : 'Manage Booking & Refunds'}
             </h3>
             <p className="text-xs text-slate-500 font-mono">
               PNR: {ticket.pnr}
-              {ticket.duffelOrderId ? ` · ${ticket.duffelOrderId}` : ''} · State:{' '}
-              {liveState?.postBookingStatus || ticket.postBookingStatus || 'BOOKED'}
+              {ticket.duffelOrderId ? ` · ${ticket.duffelOrderId}` : ''} ·{' '}
+              {isVi ? 'Trạng thái' : 'State'}:{' '}
+              {liveState?.postBookingStatus || ticket.postBookingStatus || (isVi ? 'ĐÃ ĐẶT' : 'BOOKED')}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={isVi ? 'Đóng hộp thoại' : 'Close modal'}
             className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center text-slate-600 dark:text-slate-300"
           >
             <X className="w-4 h-4" />
@@ -373,12 +451,16 @@ export default function TicketPostBookingModal({
               {ticket.flight.flightNumber})
             </div>
             <div className="text-xs text-slate-600 dark:text-slate-300">
-              <span className="font-bold">Refund Rule:</span>{' '}
-              {describeCondition(conditions.refund_before_departure)}
+              <span className="font-bold">
+                {isVi ? 'Quy định hoàn vé:' : 'Refund Rule:'}
+              </span>{' '}
+              {describeCondition(conditions.refund_before_departure, isVi)}
             </div>
             <div className="text-xs text-slate-600 dark:text-slate-300">
-              <span className="font-bold">Change Rule:</span>{' '}
-              {describeCondition(conditions.change_before_departure)}
+              <span className="font-bold">
+                {isVi ? 'Quy định đổi vé:' : 'Change Rule:'}
+              </span>{' '}
+              {describeCondition(conditions.change_before_departure, isVi)}
             </div>
           </div>
 
@@ -390,9 +472,15 @@ export default function TicketPostBookingModal({
               <div className="flex items-start gap-2.5">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                 <div>
-                  <p className="font-extrabold">Airline Schedule Change Pending</p>
+                  <p className="font-extrabold">
+                    {isVi
+                      ? 'Hãng hàng không vừa điều chỉnh lịch bay'
+                      : 'Airline Schedule Change Pending'}
+                  </p>
                   <p className="mt-0.5">
-                    Voluntary cancellation is locked so you are not charged unfair airline penalties. Choose one of the airline-approved options below:
+                    {isVi
+                      ? 'Thao tác tự hủy được khóa để tránh bạn bị trừ phí phạt oan. Hãy chọn một trong các phương án được hãng phê duyệt bên dưới:'
+                      : 'Voluntary cancellation is locked so you are not charged unfair airline penalties. Choose one of the airline-approved options below:'}
                   </p>
                 </div>
               </div>
@@ -405,7 +493,7 @@ export default function TicketPostBookingModal({
                     onClick={() => handleRespondAirlineChange('ACCEPT')}
                     className="h-9 px-3.5 rounded-xl bg-[#0B7A75] hover:bg-[#096560] text-white text-xs font-extrabold cursor-pointer"
                   >
-                    Accept New Schedule
+                    {isVi ? 'Chấp nhận lịch bay mới' : 'Accept New Schedule'}
                   </button>
                   <button
                     type="button"
@@ -414,7 +502,7 @@ export default function TicketPostBookingModal({
                     onClick={() => handleRespondAirlineChange('INVOLUNTARY_REFUND')}
                     className="h-9 px-3.5 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold cursor-pointer"
                   >
-                    Request Fee-Free Refund
+                    {isVi ? 'Yêu cầu hoàn tiền miễn phí' : 'Request Fee-Free Refund'}
                   </button>
                 </div>
               )}
@@ -434,7 +522,7 @@ export default function TicketPostBookingModal({
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                Cancel &amp; Refund
+                {isVi ? 'Hủy vé & Hoàn tiền' : 'Cancel & Refund'}
               </button>
               <button
                 type="button"
@@ -446,7 +534,7 @@ export default function TicketPostBookingModal({
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                Change Flight Date
+                {isVi ? 'Đổi ngày bay' : 'Change Flight Date'}
               </button>
             </div>
           )}
@@ -455,10 +543,16 @@ export default function TicketPostBookingModal({
           {!doneBanner && activeTab === 'cancel' && (
             <div className="space-y-3">
               {isSyncing ? (
-                <p className="text-xs text-slate-500">Syncing live order actions from Duffel...</p>
+                <p className="text-xs text-slate-500">
+                  {isVi
+                    ? 'Đang đồng bộ thao tác đơn hàng trực tiếp từ Duffel...'
+                    : 'Syncing live order actions from Duffel...'}
+                </p>
               ) : !canCancelOnline ? (
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#16181D] border border-slate-200 dark:border-[#2A2D35] text-xs text-slate-600 dark:text-slate-300">
-                  Online self-service cancellation is unavailable for this fare or carrier. Submit a manual Back-Office ticket below.
+                  {isVi
+                    ? 'Tính năng tự hủy trực tuyến không khả dụng cho hạng vé hoặc hãng bay này. Vui lòng gửi phiếu yêu cầu thủ công bên dưới.'
+                    : 'Online self-service cancellation is unavailable for this fare or carrier. Submit a manual Back-Office ticket below.'}
                 </div>
               ) : !quote ? (
                 <button
@@ -468,42 +562,54 @@ export default function TicketPostBookingModal({
                   onClick={handleGetQuote}
                   className="w-full h-11 rounded-2xl bg-[#0E1B2C] hover:bg-[#162942] dark:bg-white dark:text-[#0E1B2C] text-white text-xs font-extrabold transition"
                 >
-                  {isSubmitting ? 'Fetching Live Quote...' : 'Get Live Cancellation Quote'}
+                  {isSubmitting
+                    ? isVi
+                      ? 'Đang lấy báo giá trực tiếp...'
+                      : 'Fetching Live Quote...'
+                    : isVi
+                    ? 'Xem báo giá hủy vé trực tiếp'
+                    : 'Get Live Cancellation Quote'}
                 </button>
               ) : (
                 <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#2A2D35] bg-white dark:bg-[#16181D] space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
-                      Cancellation Refund Quote
+                      {isVi ? 'Báo giá hủy vé & hoàn tiền' : 'Cancellation Refund Quote'}
                     </span>
                     <span
                       data-testid="web-cancel-quote-countdown"
                       className="inline-flex items-center gap-1 text-[11px] font-mono font-extrabold text-amber-600 dark:text-amber-400"
                     >
                       <Clock className="w-3.5 h-3.5" />
-                      Expires in {countdown || '09:00'}
+                      {isVi ? 'Hết hạn sau' : 'Expires in'} {countdown || '09:00'}
                     </span>
                   </div>
 
                   <div className="space-y-1.5 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Airline / Duffel Refund:</span>
+                      <span className="text-slate-500">
+                        {isVi ? 'Hoàn từ hãng bay / Duffel:' : 'Airline / Duffel Refund:'}
+                      </span>
                       <span className="font-mono font-bold">
                         {quote.providerRefundAmount} {quote.providerRefundCurrency}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Nomadix Service Fee (Retained):</span>
+                      <span className="text-slate-500">
+                        {isVi ? 'Phí dịch vụ Nomadix (giữ lại):' : 'Nomadix Service Fee (Retained):'}
+                      </span>
                       <span className="font-mono font-bold text-rose-600">
                         -{formatVND(quote.nomadixServiceFeeRetained)}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Refund Channel:</span>
+                      <span className="text-slate-500">
+                        {isVi ? 'Kênh hoàn tiền:' : 'Refund Channel:'}
+                      </span>
                       <span className="font-mono font-bold uppercase">{quote.refundTo}</span>
                     </div>
                     <div className="pt-2 border-t border-slate-200 dark:border-[#2A2D35] flex justify-between text-sm font-extrabold">
-                      <span>Estimated Net Refund:</span>
+                      <span>{isVi ? 'Số tiền hoàn ròng dự kiến:' : 'Estimated Net Refund:'}</span>
                       <span className="text-emerald-600 dark:text-emerald-400 font-mono">
                         {formatVND(quote.estimatedCustomerRefundVnd)}
                       </span>
@@ -520,7 +626,9 @@ export default function TicketPostBookingModal({
                         className="mt-0.5"
                       />
                       <span>
-                        I have read carefully and confirm this cancellation returns 0 VND cash or an airline voucher only.
+                        {isVi
+                          ? 'Tôi đã đọc kỹ và xác nhận yêu cầu hủy vé này hoàn 0 VND tiền mặt hoặc chỉ hoàn bằng voucher hãng bay.'
+                          : 'I have read carefully and confirm this cancellation returns 0 VND cash or an airline voucher only.'}
                       </span>
                     </label>
                   )}
@@ -532,7 +640,13 @@ export default function TicketPostBookingModal({
                     onClick={handleConfirmCancel}
                     className="w-full h-11 rounded-2xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-extrabold transition"
                   >
-                    {isSubmitting ? 'Confirming with Duffel...' : 'Confirm Cancellation & Refund'}
+                    {isSubmitting
+                      ? isVi
+                        ? 'Đang xác nhận với Duffel...'
+                        : 'Confirming with Duffel...'
+                      : isVi
+                      ? 'Xác nhận Hủy vé & Hoàn tiền'
+                      : 'Confirm Cancellation & Refund'}
                   </button>
                 </div>
               )}
@@ -545,7 +659,7 @@ export default function TicketPostBookingModal({
               <div className="p-4 rounded-2xl border border-[#E2E8F0] dark:border-[#2A2D35] bg-white dark:bg-[#16181D] space-y-3">
                 <div className="flex items-center gap-2 text-xs font-extrabold text-[#0E1B2C] dark:text-white">
                   <CalendarClock className="w-4 h-4 text-[#0B7A75]" />
-                  <span>Select New Departure Date</span>
+                  <span>{isVi ? 'Chọn ngày khởi hành mới' : 'Select New Departure Date'}</span>
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -562,7 +676,13 @@ export default function TicketPostBookingModal({
                     onClick={handleSearchChangeOffers}
                     className="h-10 px-4 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
                   >
-                    {isSubmitting ? 'Searching...' : 'Find Options'}
+                    {isSubmitting
+                      ? isVi
+                        ? 'Đang tìm...'
+                        : 'Searching...'
+                      : isVi
+                      ? 'Tìm lựa chọn'
+                      : 'Find Options'}
                   </button>
                 </div>
               </div>
@@ -596,7 +716,11 @@ export default function TicketPostBookingModal({
                             {offer.departureTime ? offer.departureTime.slice(0, 10) : newDepartureDate}
                           </span>
                           <span className="font-mono font-bold text-[#0B7A75]">
-                            {offer.totalPayableVnd > 0 ? `+${formatVND(offer.totalPayableVnd)}` : 'Even Exchange'}
+                            {offer.totalPayableVnd > 0
+                              ? `+${formatVND(offer.totalPayableVnd)}`
+                              : isVi
+                              ? 'Đổi ngang giá'
+                              : 'Even Exchange'}
                           </span>
                         </div>
                         <div
@@ -604,27 +728,28 @@ export default function TicketPostBookingModal({
                           className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#121316] border border-[#EEF0EB] dark:border-[#2A2D35] space-y-1 text-[11px] text-slate-600 dark:text-slate-300"
                         >
                           <div className="flex items-center justify-between">
-                            <span>Fare Difference</span>
+                            <span>{isVi ? 'Chênh lệch giá vé' : 'Fare Difference'}</span>
                             <span className="font-mono font-bold">{formatVND(fareDiffVnd)}</span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span>Airline Penalty</span>
+                            <span>{isVi ? 'Phí phạt hãng bay' : 'Airline Penalty'}</span>
                             <span className="font-mono font-bold">{formatVND(penaltyVnd)}</span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span>Nomadix Service Fee</span>
+                            <span>{isVi ? 'Phí dịch vụ Nomadix' : 'Nomadix Service Fee'}</span>
                             <span className="font-mono font-bold">{formatVND(nomadixFeeVnd)}</span>
                           </div>
                           {newTotalVnd > 0 && (
                             <div className="flex items-center justify-between pt-1 border-t border-[#E2E8F0] dark:border-[#2A2D35] text-slate-500">
-                              <span>New Ticket Total</span>
+                              <span>{isVi ? 'Tổng tiền vé mới' : 'New Ticket Total'}</span>
                               <span className="font-mono font-semibold">{formatVND(newTotalVnd)}</span>
                             </div>
                           )}
                         </div>
                         <div className="flex items-center justify-end text-[11px] text-slate-500">
                           <span className="font-mono">
-                            Expires {new Date(offer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {isVi ? 'Hết hạn' : 'Expires'}{' '}
+                            {new Date(offer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
                         <button
@@ -635,7 +760,11 @@ export default function TicketPostBookingModal({
                           className="w-full h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096560] text-white text-xs font-extrabold"
                         >
                           {offer.totalPayableVnd > 0
-                            ? `Pay ${formatVND(offer.totalPayableVnd)} & Confirm Change`
+                            ? isVi
+                              ? `Thanh toán ${formatVND(offer.totalPayableVnd)} & Xác nhận đổi`
+                              : `Pay ${formatVND(offer.totalPayableVnd)} & Confirm Change`
+                            : isVi
+                            ? 'Xác nhận đổi chuyến bay'
                             : 'Confirm Flight Change'}
                         </button>
                       </div>
@@ -651,12 +780,16 @@ export default function TicketPostBookingModal({
             <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
               <span>
-                Online cancellation applies to the entire booking. To cancel or change 1 passenger or 1 leg separately, submit a specialist request to Nomadix Back-Office.
+                {isVi
+                  ? 'Hủy vé trực tuyến áp dụng cho toàn bộ đơn đặt chỗ. Để hủy hoặc đổi riêng 1 hành khách hay 1 chặng bay, hãy gửi yêu cầu chuyên viên tới bộ phận Vận hành Nomadix.'
+                  : 'Online cancellation applies to the entire booking. To cancel or change 1 passenger or 1 leg separately, submit a specialist request to Nomadix Back-Office.'}
               </span>
             </div>
             {splitTicketRef ? (
               <div className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                ✓ Back-Office ticket created ({splitTicketRef}). Our desk will respond shortly.
+                {isVi
+                  ? `✓ Đã tạo phiếu Vận hành (${splitTicketRef}). Bộ phận hỗ trợ sẽ phản hồi sớm.`
+                  : `✓ Back-Office ticket created (${splitTicketRef}). Our desk will respond shortly.`}
               </div>
             ) : (
               <button
@@ -667,7 +800,11 @@ export default function TicketPostBookingModal({
                 className="w-full h-10 rounded-xl border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-100 dark:hover:bg-[#1E293B] text-xs font-extrabold text-[#0E1B2C] dark:text-white inline-flex items-center justify-center gap-1.5 transition"
               >
                 <Headphones className="w-3.5 h-3.5" />
-                <span>Request Split 1 Passenger / 1 Leg (Back-Office)</span>
+                <span>
+                  {isVi
+                    ? 'Yêu cầu tách 1 hành khách / 1 chặng (Vận hành)'
+                    : 'Request Split 1 Passenger / 1 Leg (Back-Office)'}
+                </span>
               </button>
             )}
           </div>

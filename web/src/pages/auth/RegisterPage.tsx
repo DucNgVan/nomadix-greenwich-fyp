@@ -4,7 +4,7 @@ import { ArrowLeft, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth.store';
 import ServerStatusBanner from '../../components/common/ServerStatusBanner';
 import { launchGoogleOAuth } from '../../utils/googleOAuth';
-import { useT } from '../../stores/language.store';
+import { translateServerErrorMessage, useT } from '../../stores/language.store';
 
 const HERO_BG_URL =
   'https://images.unsplash.com/photo-1528127269322-539801943592?q=80&w=1400&auto=format&fit=crop';
@@ -40,18 +40,18 @@ const COUNTRY_CODES = [
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const MONTHS = [
-  { value: 1, label: 'January' },
-  { value: 2, label: 'February' },
-  { value: 3, label: 'March' },
-  { value: 4, label: 'April' },
-  { value: 5, label: 'May' },
-  { value: 6, label: 'June' },
-  { value: 7, label: 'July' },
-  { value: 8, label: 'August' },
-  { value: 9, label: 'September' },
-  { value: 10, label: 'October' },
-  { value: 11, label: 'November' },
-  { value: 12, label: 'December' },
+  { value: 1, labelEn: 'January', labelVi: 'Tháng 1' },
+  { value: 2, labelEn: 'February', labelVi: 'Tháng 2' },
+  { value: 3, labelEn: 'March', labelVi: 'Tháng 3' },
+  { value: 4, labelEn: 'April', labelVi: 'Tháng 4' },
+  { value: 5, labelEn: 'May', labelVi: 'Tháng 5' },
+  { value: 6, labelEn: 'June', labelVi: 'Tháng 6' },
+  { value: 7, labelEn: 'July', labelVi: 'Tháng 7' },
+  { value: 8, labelEn: 'August', labelVi: 'Tháng 8' },
+  { value: 9, labelEn: 'September', labelVi: 'Tháng 9' },
+  { value: 10, labelEn: 'October', labelVi: 'Tháng 10' },
+  { value: 11, labelEn: 'November', labelVi: 'Tháng 11' },
+  { value: 12, labelEn: 'December', labelVi: 'Tháng 12' },
 ];
 const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: 80 }, (_, i) => CURRENT_YEAR - 10 - i);
@@ -59,7 +59,8 @@ const YEARS = Array.from({ length: 80 }, (_, i) => CURRENT_YEAR - 10 - i);
 const SPECIAL_REGEX = /[!@#$%^&*(),.?":{}|<>_~`\-+=\\[\]\\/]/;
 
 export default function RegisterPage() {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const { register, sendOtp, verifyOtp, verifyFirebaseEmail, isLoading, error, clearError } =
     useAuthStore();
   const [fullName, setFullName] = useState('');
@@ -107,30 +108,30 @@ export default function RegisterPage() {
     clearError();
 
     if (fullName.trim().length < 2) {
-      setLocalError('Full name must be at least 2 characters.');
+      setLocalError(t('reg.errNameMin'));
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      setLocalError('Please enter a valid email address.');
+      setLocalError(t('reg.errEmailValid'));
       return;
     }
 
     if (!hasLength) {
-      setLocalError('Password must be at least 8 characters.');
+      setLocalError(t('reg.errPwLen'));
       return;
     }
     if (!hasUppercase) {
-      setLocalError('Password must contain at least 1 uppercase letter.');
+      setLocalError(t('reg.errPwUpper'));
       return;
     }
     if (!hasSpecial) {
-      setLocalError('Password must contain at least 1 special character.');
+      setLocalError(t('reg.errPwSpecial'));
       return;
     }
     if (!confirmPassword || confirmPassword !== password) {
-      setLocalError('Passwords do not match.');
+      setLocalError(t('reg.errPwMismatch'));
       return;
     }
 
@@ -147,7 +148,10 @@ export default function RegisterPage() {
       }
       setOtpStep(true);
     } catch (err: unknown) {
-      setLocalError((err as Error)?.message || 'Could not send verification email');
+      setLocalError(
+        (err as Error)?.message ||
+          (isVi ? 'Không thể gửi email xác thực' : 'Could not send verification email')
+      );
     }
   };
 
@@ -167,10 +171,7 @@ export default function RegisterPage() {
       });
       navigate('/explore');
     } catch (err: unknown) {
-      setLocalError(
-        (err as Error)?.message ||
-          'Email has not been verified yet. Please click the verification link in your inbox first.'
-      );
+      setLocalError((err as Error)?.message || t('reg.errEmailNotVerified'));
     }
   };
 
@@ -179,9 +180,12 @@ export default function RegisterPage() {
     setResendNotice('');
     try {
       await sendOtp(email.trim(), 'email');
-      setResendNotice(`Verification link resent to ${email.trim()}.`);
+      setResendNotice(t('reg.verifLinkSentMsg').replace('{email}', email.trim()));
     } catch (err: unknown) {
-      setLocalError((err as Error)?.message || 'Please wait before resending.');
+      setLocalError(
+        (err as Error)?.message ||
+          (isVi ? 'Vui lòng chờ một lát trước khi gửi lại.' : 'Please wait before resending.')
+      );
     }
   };
 
@@ -201,7 +205,9 @@ export default function RegisterPage() {
       });
       navigate('/explore');
     } catch (err: unknown) {
-      setLocalError((err as Error)?.message || 'Verification failed');
+      setLocalError(
+        (err as Error)?.message || (isVi ? 'Xác thực thất bại' : 'Verification failed')
+      );
     }
   };
 
@@ -210,14 +216,11 @@ export default function RegisterPage() {
     try {
       await launchGoogleOAuth();
     } catch (err: unknown) {
-      setLocalError(
-        (err as Error)?.message ||
-          'Google Sign-In is temporarily unavailable. Please try again later.'
-      );
+      setLocalError((err as Error)?.message || t('reg.googleFailed'));
     }
   };
 
-  const displayError = localError || error;
+  const displayError = translateServerErrorMessage(localError || error, language);
 
   const selectClass =
     'w-full h-11 px-3 rounded-2xl border border-slate-200 dark:border-[#2A2D35] bg-[#F8FAFC] dark:bg-[#121316] text-xs font-semibold text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F172A]/20 dark:focus:ring-white/25';
@@ -230,7 +233,7 @@ export default function RegisterPage() {
       {/* Full-Bleed Scenic Hero Background — 1:1 with Mobile RegisterScreen.js */}
       <img
         src={HERO_BG_URL}
-        alt="Nomadix Scenic Landscape"
+        alt={isVi ? 'Phong cảnh Nomadix' : 'Nomadix Scenic Landscape'}
         className="absolute inset-0 w-full h-full object-cover"
       />
       <div className="absolute inset-0 bg-[#0F172A]/85" />
@@ -295,13 +298,13 @@ export default function RegisterPage() {
                       </label>
                       <div className="grid grid-cols-3 gap-2">
                         <select
-                          aria-label="Birth Day"
+                          aria-label={isVi ? 'Ngày sinh' : 'Birth Day'}
                           data-testid="web-register-dob-day"
                           value={dobDay}
                           onChange={(e) => setDobDay(e.target.value)}
                           className={selectClass}
                         >
-                          <option value="">Day</option>
+                          <option value="">{t('auth.day')}</option>
                           {DAYS.map((d) => (
                             <option key={d} value={String(d)}>
                               {String(d).padStart(2, '0')}
@@ -310,28 +313,28 @@ export default function RegisterPage() {
                         </select>
 
                         <select
-                          aria-label="Birth Month"
+                          aria-label={isVi ? 'Tháng sinh' : 'Birth Month'}
                           data-testid="web-register-dob-month"
                           value={dobMonth}
                           onChange={(e) => setDobMonth(e.target.value)}
                           className={selectClass}
                         >
-                          <option value="">Month</option>
+                          <option value="">{t('auth.month')}</option>
                           {MONTHS.map((m) => (
                             <option key={m.value} value={String(m.value)}>
-                              {m.label}
+                              {isVi ? m.labelVi : m.labelEn}
                             </option>
                           ))}
                         </select>
 
                         <select
-                          aria-label="Birth Year"
+                          aria-label={isVi ? 'Năm sinh' : 'Birth Year'}
                           data-testid="web-register-dob-year"
                           value={dobYear}
                           onChange={(e) => setDobYear(e.target.value)}
                           className={selectClass}
                         >
-                          <option value="">Year</option>
+                          <option value="">{t('auth.year')}</option>
                           {YEARS.map((y) => (
                             <option key={y} value={String(y)}>
                               {y}
@@ -348,7 +351,7 @@ export default function RegisterPage() {
                       </label>
                       <div className="flex items-center h-11 rounded-2xl border border-slate-200 dark:border-[#2A2D35] bg-[#F8FAFC] dark:bg-[#121316] overflow-hidden focus-within:ring-2 focus-within:ring-[#0F172A]/20 dark:focus-within:ring-white/25">
                         <select
-                          aria-label="Country Dial Code"
+                          aria-label={isVi ? 'Mã vùng quốc gia' : 'Country Dial Code'}
                           data-testid="web-register-country-select"
                           value={dialCode}
                           onChange={(e) => setDialCode(e.target.value)}
@@ -365,7 +368,7 @@ export default function RegisterPage() {
                           type="tel"
                           value={phoneLocal}
                           onChange={(e) => setPhoneLocal(e.target.value)}
-                          placeholder="Phone Number (e.g. +84 912 345 678)"
+                          placeholder={t('reg.phonePlaceholder')}
                           className="flex-1 h-full px-3 bg-transparent text-sm text-[#0F172A] dark:text-white placeholder:text-slate-400 focus:outline-none"
                         />
                       </div>
@@ -381,7 +384,7 @@ export default function RegisterPage() {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="Enter your email (e.g. alex@example.com)"
+                        placeholder={t('reg.emailPlaceholder')}
                         className={inputClass}
                       />
                     </div>
@@ -403,7 +406,7 @@ export default function RegisterPage() {
                         <button
                           type="button"
                           onClick={() => setShowPass((v) => !v)}
-                          aria-label="Toggle password visibility"
+                          aria-label={isVi ? 'Ẩn hoặc hiện mật khẩu' : 'Toggle password visibility'}
                           className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                         >
                           {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -452,7 +455,9 @@ export default function RegisterPage() {
                         <button
                           type="button"
                           onClick={() => setShowConfirmPass((v) => !v)}
-                          aria-label="Toggle confirm password visibility"
+                          aria-label={
+                            isVi ? 'Ẩn hoặc hiện xác nhận mật khẩu' : 'Toggle confirm password visibility'
+                          }
                           className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                         >
                           {showConfirmPass ? (
@@ -470,7 +475,7 @@ export default function RegisterPage() {
                       disabled={isLoading}
                       className="w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 disabled:opacity-60 transition mt-1"
                     >
-                      {isLoading ? 'Sending OTP...' : t('auth.signUp')}
+                      {isLoading ? (isVi ? 'Đang gửi OTP...' : 'Sending OTP...') : t('auth.signUp')}
                     </button>
                   </form>
 
@@ -541,7 +546,11 @@ export default function RegisterPage() {
                     disabled={isLoading}
                     className="w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 disabled:opacity-60 transition"
                   >
-                    {isLoading ? 'Verifying...' : t('auth.iveVerifiedEmail')}
+                    {isLoading
+                      ? isVi
+                        ? 'Đang xác minh...'
+                        : 'Verifying...'
+                      : t('auth.iveVerifiedEmail')}
                   </button>
 
                   <button
@@ -567,20 +576,22 @@ export default function RegisterPage() {
                   <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Demo OTP ready: {devOtpHint}</span>
+                      <span>
+                        {isVi ? `Mã OTP thử nghiệm sẵn sàng: ${devOtpHint}` : `Demo OTP ready: ${devOtpHint}`}
+                      </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setOtpCode(devOtpHint)}
                       className="px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[11px] font-bold"
                     >
-                      Auto-fill
+                      {t('auth.autoFill')}
                     </button>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold mb-1 text-[#0F172A] dark:text-slate-200">
-                      6-Digit Verification Code
+                      {isVi ? 'Mã xác thực 6 chữ số' : '6-Digit Verification Code'}
                     </label>
                     <input
                       data-testid="web-register-otp-input"
@@ -597,7 +608,11 @@ export default function RegisterPage() {
                     disabled={isLoading}
                     className="w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 disabled:opacity-60 transition"
                   >
-                    {isLoading ? 'Creating account...' : t('auth.verifyCreateBtn')}
+                    {isLoading
+                      ? isVi
+                        ? 'Đang tạo tài khoản...'
+                        : 'Creating account...'
+                      : t('auth.verifyCreateBtn')}
                   </button>
                 </form>
               )}

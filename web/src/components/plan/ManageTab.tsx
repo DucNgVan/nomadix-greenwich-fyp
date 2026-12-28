@@ -39,7 +39,8 @@ export default function ManageTab({
   isViewerReadOnly = false,
   onTripDeletedOrLeft,
 }: Props) {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const authUser = useAuthStore((s) => s.user);
   const {
     inviteCollaborator,
@@ -108,12 +109,12 @@ export default function ManageTab({
     list.push({
       key: '__ALL_SQUAD__',
       label: 'All Squad',
-      displayLabel: 'All Squad',
+      displayLabel: isVi ? 'Cả nhóm' : 'All Squad',
       userId: null,
       testId: 'web-packing-assignee-All Squad',
     });
     return list;
-  }, [members]);
+  }, [members, isVi]);
 
   const toggleAssignee = (entryKey: string) => {
     setSelectedAssigneeKeys((prev) => {
@@ -152,9 +153,9 @@ export default function ManageTab({
     const res = await inviteCollaborator(trip.id, inviteEmail.trim(), 'USER');
     if (res.ok) {
       setInviteEmail('');
-      setInviteFeedback('Invitation sent!');
+      setInviteFeedback(isVi ? 'Đã gửi lời mời!' : 'Invitation sent!');
     } else {
-      setInviteFeedback(res.error || 'Could not invite user.');
+      setInviteFeedback(res.error || (isVi ? 'Không thể mời thành viên.' : 'Could not invite user.'));
     }
   };
 
@@ -206,10 +207,12 @@ export default function ManageTab({
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-extrabold truncate">
-                      {req.fullName || 'Traveler'}
+                      {req.fullName || (isVi ? 'Du khách' : 'Traveler')}
                     </div>
                     <div className="text-[10px] font-semibold text-amber-600">
-                      Requested to join · Pending approval
+                      {isVi
+                        ? 'Đã yêu cầu tham gia · Chờ phê duyệt'
+                        : 'Requested to join · Pending approval'}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -346,7 +349,7 @@ export default function ManageTab({
                       userId: m.userId,
                       seed: {
                         id: m.userId,
-                        displayName: m.fullName || 'Traveler',
+                        displayName: m.fullName || (isVi ? 'Du khách' : 'Traveler'),
                         avatarUrl: m.avatarUrl,
                       },
                     })
@@ -369,10 +372,22 @@ export default function ManageTab({
                   )}
                   <div className="min-w-0">
                     <div className="text-xs font-extrabold truncate">
-                      {m.fullName || 'Squad Member'}
+                      {m.fullName || (isVi ? 'Thành viên nhóm' : 'Squad Member')}
                     </div>
                     <div className="text-[10px] font-bold text-slate-500">
-                      {normalizeCollaboratorRole(m.role)} · {m.status}
+                      {isVi
+                        ? normalizeCollaboratorRole(m.role) === 'OWNER'
+                          ? 'Trưởng nhóm'
+                          : 'Thành viên'
+                        : normalizeCollaboratorRole(m.role)}{' '}
+                      ·{' '}
+                      {isVi
+                        ? m.status === 'ACCEPTED'
+                          ? 'Đã tham gia'
+                          : m.status === 'PENDING'
+                          ? 'Đang chờ'
+                          : m.status
+                        : m.status}
                     </div>
                   </div>
                 </button>
@@ -380,12 +395,16 @@ export default function ManageTab({
                 {isOwner && normalizeCollaboratorRole(m.role) !== 'OWNER' && (
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-[#2A2D35] text-[10px] font-extrabold text-slate-700 dark:text-slate-200">
-                      USER
+                      {isVi ? 'Thành viên' : 'USER'}
                     </span>
                     <button
                       type="button"
                       data-testid={`web-kick-member-${m.userId}`}
-                      aria-label={`Kick ${m.fullName || 'member'}`}
+                      aria-label={
+                        isVi
+                          ? `Mời ${m.fullName || 'thành viên'} rời nhóm`
+                          : `Kick ${m.fullName || 'member'}`
+                      }
                       onClick={() => removeCollaborator(trip.id, m.userId)}
                       className="h-8 px-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 text-red-600 dark:text-red-400 text-[11px] font-extrabold inline-flex items-center gap-1"
                     >
@@ -462,10 +481,10 @@ export default function ManageTab({
                 onChange={(e) => setPackingCat(e.target.value)}
                 className="h-10 px-2.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold"
               >
-                <option value="Essentials">Essentials</option>
-                <option value="Tech">Tech</option>
-                <option value="Clothing">Clothing</option>
-                <option value="Health">Health</option>
+                <option value="Essentials">{isVi ? 'Thiết yếu' : 'Essentials'}</option>
+                <option value="Tech">{isVi ? 'Công nghệ' : 'Tech'}</option>
+                <option value="Clothing">{isVi ? 'Trang phục' : 'Clothing'}</option>
+                <option value="Health">{isVi ? 'Y tế' : 'Health'}</option>
               </select>
               <button
                 type="submit"
@@ -511,10 +530,24 @@ export default function ManageTab({
         ) : (
           <div className="space-y-2">
             {packingList.map((item) => {
-              const assigneeLabel =
+              const rawAssigneeLabel =
                 Array.isArray(item.assignees) && item.assignees.length > 0
                   ? item.assignees.join(', ')
                   : item.assignee || item.assignedTo || '';
+              const assigneeLabel = isVi
+                ? rawAssigneeLabel.replace(/\bAll Squad\b/g, 'Cả nhóm')
+                : rawAssigneeLabel;
+              const packingCatLabel = isVi
+                ? item.category === 'Essentials'
+                  ? 'Thiết yếu'
+                  : item.category === 'Tech'
+                  ? 'Công nghệ'
+                  : item.category === 'Clothing'
+                  ? 'Trang phục'
+                  : item.category === 'Health'
+                  ? 'Y tế'
+                  : item.category
+                : item.category;
               const canToggleItem = isOwner || isPackingAssignedToUser(item, authUser, trip);
               return (
                 <div
@@ -543,7 +576,7 @@ export default function ManageTab({
                       <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                         {item.category && (
                           <span className="px-2 py-0.5 rounded-md bg-[#F5F6F2] dark:bg-[#121316] text-[10px] font-bold text-slate-500">
-                            {item.category}
+                            {packingCatLabel}
                           </span>
                         )}
                         {assigneeLabel && (
@@ -557,7 +590,7 @@ export default function ManageTab({
                   {isOwner && (
                     <button
                       type="button"
-                      aria-label="Delete packing item"
+                      aria-label={isVi ? 'Xóa vật dụng' : 'Delete packing item'}
                       onClick={() => deletePackingItem(trip.id, item.id)}
                       className="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center"
                     >

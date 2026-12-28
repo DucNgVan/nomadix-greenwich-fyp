@@ -35,7 +35,7 @@ class FirebaseAuthProvider {
     return `${digest}Nx1!`;
   }
 
-  async _postIdentity(endpoint, body) {
+  async _postIdentity(endpoint, body, { locale = null } = {}) {
     const apiKey = this.getApiKey();
     if (!apiKey) {
       const err = new Error('Firebase email verification is not configured on the server');
@@ -44,13 +44,18 @@ class FirebaseAuthProvider {
       throw err;
     }
 
+    const headers = { 'Content-Type': 'application/json' };
+    if (locale) {
+      headers['X-Firebase-Locale'] = String(locale).toLowerCase() === 'vi' ? 'vi' : 'en';
+    }
+
     let response;
     try {
       response = await fetch(
         `${FIREBASE_IDENTITY_BASE}/${endpoint}?key=${encodeURIComponent(apiKey)}`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify(body),
         }
       );
@@ -132,7 +137,7 @@ class FirebaseAuthProvider {
     return fbUser;
   }
 
-  async sendVerificationEmail(email) {
+  async sendVerificationEmail(email, { language = 'en' } = {}) {
     const normalizedEmail = String(email || '').trim().toLowerCase();
     const idToken = await this._obtainIdToken(normalizedEmail, { allowCreate: true });
     const fbUser = await this._lookupUser(idToken);
@@ -156,7 +161,8 @@ class FirebaseAuthProvider {
       oobBody.continueUrl = `${webUrl}/login`;
     }
 
-    const sendRes = await this._postIdentity('accounts:sendOobCode', oobBody);
+    const locale = String(language || 'en').toLowerCase() === 'vi' ? 'vi' : 'en';
+    const sendRes = await this._postIdentity('accounts:sendOobCode', oobBody, { locale });
     if (!sendRes.ok) {
       const msg = sendRes.payload?.error?.message || '';
       const err = new Error(

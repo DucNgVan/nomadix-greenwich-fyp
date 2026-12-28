@@ -16,6 +16,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { usePaymentStore, isValidLuhnCard } from '../../stores/payment.store';
 import { useBookingStore } from '../../stores/booking.store';
+import { useT } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 
 const CURATED_HOTEL_PHOTOS = [
@@ -37,6 +38,7 @@ export default function HotelBookingModal({
   onClose,
   onConfirm,
 }) {
+  const { t, language } = useT();
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
   const authUser = useAuthStore((s) => s.user);
@@ -166,19 +168,19 @@ export default function HotelBookingModal({
   const handleSaveInlineCard = async () => {
     const cleanNum = newCardNumber.replace(/\D/g, '');
     if (cleanNum.length < 13 || !isValidLuhnCard(cleanNum)) {
-      setPaymentError('Please enter a valid card number (Luhn check failed).');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập số thẻ hợp lệ.' : 'Please enter a valid card number (Luhn check failed).');
       return;
     }
     if (!newCardHolder.trim()) {
-      setPaymentError('Please enter the cardholder name.');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập tên chủ thẻ.' : 'Please enter the cardholder name.');
       return;
     }
     if (newExpiry.length < 5) {
-      setPaymentError('Please enter expiry in MM/YY format.');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập ngày hết hạn theo dạng MM/YY.' : 'Please enter expiry in MM/YY format.');
       return;
     }
     if (newCvv.length < 3) {
-      setPaymentError('Please enter a 3 or 4 digit CVV.');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập mã CVV gồm 3 hoặc 4 số.' : 'Please enter a 3 or 4 digit CVV.');
       return;
     }
 
@@ -205,14 +207,18 @@ export default function HotelBookingModal({
       setPaymentError('');
       setIsAddCardOpen(false);
     } catch (err) {
-      setPaymentError(err?.message || 'Unable to save this payment card.');
+      setPaymentError(err?.message || (language === 'vi' ? 'Không thể lưu thẻ thanh toán này.' : 'Unable to save this payment card.'));
     }
   };
 
   const handleBooking = async () => {
     const isVnpay = paymentMethod === 'VNPAY';
     if (!isVnpay && !activeCard) {
-      setPaymentError('Please add a payment card before confirming your hotel stay.');
+      setPaymentError(
+        language === 'vi'
+          ? 'Vui lòng thêm thẻ thanh toán trước khi xác nhận đặt phòng.'
+          : 'Please add a payment card before confirming your hotel stay.'
+      );
       return;
     }
 
@@ -318,17 +324,19 @@ export default function HotelBookingModal({
               </View>
 
               <Text style={[styles.confirmedTitle, { color: themeColors.text }]}>
-                Hotel Booking Confirmed!
+                {t('hotels.confirmedTitle')}
               </Text>
               <Text style={[styles.confirmedSub, { color: themeColors.textMuted }]}>
-                Your reservation & digital voucher have been saved to Profile → My Bookings.
+                {language === 'vi'
+                  ? 'Đặt phòng & voucher điện tử của bạn đã được lưu tại Hồ sơ → Đặt phòng của tôi.'
+                  : 'Your reservation & digital voucher have been saved to Profile → My Bookings.'}
               </Text>
 
               {/* Voucher Boarding Card */}
               <View style={[styles.voucherCard, { backgroundColor: isDark ? '#121316' : '#F8FAFC', borderColor: themeColors.border }]}>
                 <View style={styles.voucherDarkHeader}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.voucherEyebrow}>NOMADIX STAY VOUCHER</Text>
+                    <Text style={styles.voucherEyebrow}>{t('hotels.stayVoucherUpper')}</Text>
                     <Text style={styles.voucherHotelName} numberOfLines={2}>
                       {confirmedReservation.hotelName}
                     </Text>
@@ -341,26 +349,28 @@ export default function HotelBookingModal({
                 <View style={styles.voucherBody}>
                   <View style={styles.voucherRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>CHECK-IN</Text>
+                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>{t('hotels.checkInUpper')}</Text>
                       <Text style={[styles.voucherVal, { color: themeColors.text }]}>{confirmedReservation.checkIn}</Text>
                     </View>
                     <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>CHECK-OUT</Text>
+                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>{t('hotels.checkOutUpper')}</Text>
                       <Text style={[styles.voucherVal, { color: themeColors.text }]}>{confirmedReservation.checkOut}</Text>
                     </View>
                   </View>
 
                   <View style={[styles.voucherRow, { marginTop: 12 }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>GUEST</Text>
+                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>{t('hotels.guestUpper')}</Text>
                       <Text style={[styles.voucherVal, { color: themeColors.text }]}>
-                        {confirmedReservation.guestDetails?.fullName || 'Guest Traveler'}
+                        {confirmedReservation.guestDetails?.fullName || (language === 'vi' ? 'Khách lưu trú' : 'Guest Traveler')}
                       </Text>
                     </View>
                     <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>STAY</Text>
+                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>{t('hotels.stayUpper')}</Text>
                       <Text style={[styles.voucherVal, { color: themeColors.text }]}>
-                        {confirmedReservation.nights} night{confirmedReservation.nights > 1 ? 's' : ''} · {confirmedReservation.rooms} room{confirmedReservation.rooms > 1 ? 's' : ''}
+                        {language === 'vi'
+                          ? `${confirmedReservation.nights} đêm · ${confirmedReservation.rooms} phòng`
+                          : `${confirmedReservation.nights} night${confirmedReservation.nights > 1 ? 's' : ''} · ${confirmedReservation.rooms} room${confirmedReservation.rooms > 1 ? 's' : ''}`}
                       </Text>
                     </View>
                   </View>
@@ -369,18 +379,22 @@ export default function HotelBookingModal({
 
                   <View style={styles.voucherRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>PAYMENT RECEIPT</Text>
+                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>
+                        {language === 'vi' ? 'BIÊN LAI THANH TOÁN' : 'PAYMENT RECEIPT'}
+                      </Text>
                       <Text style={[styles.voucherRefText, { color: themeColors.text }]}>
                         {confirmedReservation.paymentReceipt?.transactionReference || 'NX-PAY-CONFIRMED'}
                       </Text>
                       {confirmedReservation.cardLast4 ? (
                         <Text style={[styles.voucherCardSub, { color: themeColors.textMuted }]}>
-                          Paid via card •••• {confirmedReservation.cardLast4}
+                          {language === 'vi' ? 'Thanh toán bằng thẻ' : 'Paid via card'} •••• {confirmedReservation.cardLast4}
                         </Text>
                       ) : null}
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>TOTAL PAID</Text>
+                      <Text style={[styles.voucherLabel, { color: themeColors.textMuted }]}>
+                        {language === 'vi' ? 'TỔNG ĐÃ THANH TOÁN' : 'TOTAL PAID'}
+                      </Text>
                       <Text style={[styles.voucherTotal, { color: themeColors.text }]}>
                         ₫{Number(confirmedReservation.totalPrice || 0).toLocaleString('vi-VN')}
                       </Text>
@@ -395,7 +409,7 @@ export default function HotelBookingModal({
                 onPress={handleDone}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.confirmBtnText, { color: primaryText }]}>Done</Text>
+                <Text style={[styles.confirmBtnText, { color: primaryText }]}>{t('loading.done')}</Text>
               </TouchableOpacity>
             </ScrollView>
           ) : (
@@ -407,10 +421,10 @@ export default function HotelBookingModal({
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
                   <Text style={[styles.providerBadge, { color: themeColors.textMuted }]}>
-                    NOMADIX STAY CHECKOUT
+                    {language === 'vi' ? 'THANH TOÁN LƯU TRÚ NOMADIX' : 'NOMADIX STAY CHECKOUT'}
                   </Text>
                   <Text style={[styles.sheetTitle, { color: themeColors.text }]} numberOfLines={1}>
-                    Confirm & Pay Hotel Stay
+                    {language === 'vi' ? 'Xác nhận & Thanh toán phòng' : 'Confirm & Pay Hotel Stay'}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -501,7 +515,9 @@ export default function HotelBookingModal({
                       </View>
                       {hotelDetails?.policies?.checkinStart ? (
                         <Text style={[styles.policyInlineText, { color: themeColors.textMuted }]}>
-                          Check-in {hotelDetails.policies.checkinStart} · Out {hotelDetails.policies.checkout || '12:00 PM'}
+                          {language === 'vi'
+                            ? `Nhận phòng ${hotelDetails.policies.checkinStart} · Trả phòng ${hotelDetails.policies.checkout || '12:00'}`
+                            : `Check-in ${hotelDetails.policies.checkinStart} · Out ${hotelDetails.policies.checkout || '12:00 PM'}`}
                         </Text>
                       ) : null}
                     </View>
@@ -511,7 +527,7 @@ export default function HotelBookingModal({
                       </Text>
                     ) : isLoadingDetails ? (
                       <Text style={[styles.hotelDescText, { color: themeColors.textMuted }]}>
-                        Loading property details & HD photos...
+                        {language === 'vi' ? 'Đang tải thông tin khách sạn & ảnh HD...' : 'Loading property details & HD photos...'}
                       </Text>
                     ) : null}
                   </View>
@@ -520,12 +536,12 @@ export default function HotelBookingModal({
                 {/* Stay Details Grid */}
                 <View style={[styles.stayGrid, { backgroundColor: isDark ? '#121316' : '#F8FAFC', borderColor: themeColors.border }]}>
                   <View style={styles.gridItem}>
-                    <Text style={[styles.gridLabel, { color: themeColors.textMuted }]}>CHECK-IN</Text>
+                    <Text style={[styles.gridLabel, { color: themeColors.textMuted }]}>{t('hotels.checkInUpper')}</Text>
                     <Text style={[styles.gridValue, { color: themeColors.text }]}>{checkIn}</Text>
                   </View>
                   <View style={[styles.gridDivider, { backgroundColor: themeColors.border }]} />
                   <View style={styles.gridItem}>
-                    <Text style={[styles.gridLabel, { color: themeColors.textMuted }]}>CHECK-OUT</Text>
+                    <Text style={[styles.gridLabel, { color: themeColors.textMuted }]}>{t('hotels.checkOutUpper')}</Text>
                     <Text style={[styles.gridValue, { color: themeColors.text }]}>{checkOut}</Text>
                   </View>
                 </View>
@@ -533,38 +549,50 @@ export default function HotelBookingModal({
                 <View style={styles.metadataPillsRow}>
                   <View style={[styles.metaPill, { backgroundColor: isDark ? '#2A2D35' : '#E2E8F0' }]}>
                     <LucideIcon name="moon" size={13} color={themeColors.text} strokeWidth={2.2} />
-                    <Text style={[styles.metaPillText, { color: themeColors.text }]}>{nights} Night{nights > 1 ? 's' : ''}</Text>
+                    <Text style={[styles.metaPillText, { color: themeColors.text }]}>
+                      {language === 'vi' ? `${nights} Đêm` : `${nights} Night${nights > 1 ? 's' : ''}`}
+                    </Text>
                   </View>
                   <View style={[styles.metaPill, { backgroundColor: isDark ? '#2A2D35' : '#E2E8F0' }]}>
                     <LucideIcon name="users" size={13} color={themeColors.text} strokeWidth={2.2} />
-                    <Text style={[styles.metaPillText, { color: themeColors.text }]}>{guests} Guest{guests > 1 ? 's' : ''}</Text>
+                    <Text style={[styles.metaPillText, { color: themeColors.text }]}>
+                      {language === 'vi' ? `${guests} Khách` : `${guests} Guest${guests > 1 ? 's' : ''}`}
+                    </Text>
                   </View>
                   <View style={[styles.metaPill, { backgroundColor: isDark ? '#2A2D35' : '#E2E8F0' }]}>
                     <LucideIcon name="home" size={13} color={themeColors.text} strokeWidth={2.2} />
-                    <Text style={[styles.metaPillText, { color: themeColors.text }]}>{rooms} Room{rooms > 1 ? 's' : ''}</Text>
+                    <Text style={[styles.metaPillText, { color: themeColors.text }]}>
+                      {language === 'vi' ? `${rooms} Phòng` : `${rooms} Room${rooms > 1 ? 's' : ''}`}
+                    </Text>
                   </View>
                 </View>
 
                 {/* Guest Form (Auto-Synced from Authenticated User) */}
-                <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Guest Contact Information</Text>
+                <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
+                  {language === 'vi' ? 'Thông tin liên hệ khách nhận phòng' : 'Guest Contact Information'}
+                </Text>
                 <View style={styles.formGroup}>
-                  <Text style={[styles.inputLabel, { color: themeColors.textMuted }]}>Full Name</Text>
+                  <Text style={[styles.inputLabel, { color: themeColors.textMuted }]}>
+                    {language === 'vi' ? 'Họ và tên' : 'Full Name'}
+                  </Text>
                   <TextInput
                     testID="hotel-guest-fullname-input"
                     value={guestName}
                     onChangeText={setGuestName}
-                    placeholder="Enter guest full name"
+                    placeholder={t('flights.enterGuestName')}
                     placeholderTextColor={themeColors.textMuted}
                     style={[styles.input, { backgroundColor: isDark ? '#121316' : '#FFFFFF', borderColor: themeColors.border, color: themeColors.text }]}
                   />
                 </View>
                 <View style={styles.formGroup}>
-                  <Text style={[styles.inputLabel, { color: themeColors.textMuted }]}>Email Address</Text>
+                  <Text style={[styles.inputLabel, { color: themeColors.textMuted }]}>
+                    {language === 'vi' ? 'Địa chỉ Email' : 'Email Address'}
+                  </Text>
                   <TextInput
                     testID="hotel-guest-email-input"
                     value={guestEmail}
                     onChangeText={setGuestEmail}
-                    placeholder="Enter email address"
+                    placeholder={t('flights.enterEmailAddress')}
                     placeholderTextColor={themeColors.textMuted}
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -572,12 +600,14 @@ export default function HotelBookingModal({
                   />
                 </View>
                 <View style={styles.formGroup}>
-                  <Text style={[styles.inputLabel, { color: themeColors.textMuted }]}>Phone Number</Text>
+                  <Text style={[styles.inputLabel, { color: themeColors.textMuted }]}>
+                    {language === 'vi' ? 'Số điện thoại' : 'Phone Number'}
+                  </Text>
                   <TextInput
                     testID="hotel-guest-phone-input"
                     value={guestPhone}
                     onChangeText={setGuestPhone}
-                    placeholder="Enter phone number"
+                    placeholder={t('flights.enterPhoneNumber')}
                     placeholderTextColor={themeColors.textMuted}
                     keyboardType="phone-pad"
                     style={[styles.input, { backgroundColor: isDark ? '#121316' : '#FFFFFF', borderColor: themeColors.border, color: themeColors.text }]}
@@ -585,7 +615,9 @@ export default function HotelBookingModal({
                 </View>
 
                 {/* Payment Method Section (Saved Cards & Live VNPay Gateway) */}
-                <Text style={[styles.sectionTitle, { color: themeColors.text, marginTop: 8 }]}>Payment Method</Text>
+                <Text style={[styles.sectionTitle, { color: themeColors.text, marginTop: 8 }]}>
+                  {language === 'vi' ? 'Phương thức thanh toán' : 'Payment Method'}
+                </Text>
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                   <TouchableOpacity
                     testID="btn-hotel-method-card"
@@ -611,7 +643,7 @@ export default function HotelBookingModal({
                         color: paymentMethod === 'CREDIT_CARD' ? primaryText : themeColors.text,
                       }}
                     >
-                      Saved Card
+                      {language === 'vi' ? 'Thẻ đã lưu' : 'Saved Card'}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -651,10 +683,12 @@ export default function HotelBookingModal({
                   {paymentMethod === 'VNPAY' ? (
                     <View testID="hotel-vnpay-info" style={styles.noCardBox}>
                       <Text style={[styles.noCardTitle, { color: themeColors.text }]}>
-                        VNPay Secure Payment Gateway
+                        {language === 'vi' ? 'Cổng thanh toán bảo mật VNPay' : 'VNPay Secure Payment Gateway'}
                       </Text>
                       <Text style={[styles.noCardSub, { color: themeColors.textMuted }]}>
-                        Redirects securely to VNPay Sandbox (ATM/NAPAS, Visa, Mastercard, JCB &amp; QR) and returns to Nomadix with a verified receipt.
+                        {language === 'vi'
+                          ? 'Chuyển hướng an toàn tới VNPay Sandbox (ATM/NAPAS, Visa, Mastercard, JCB & QR) và tự động quay lại Nomadix kèm biên lai xác thực.'
+                          : 'Redirects securely to VNPay Sandbox (ATM/NAPAS, Visa, Mastercard, JCB & QR) and returns to Nomadix with a verified receipt.'}
                       </Text>
                     </View>
                   ) : activeCard ? (
@@ -668,7 +702,7 @@ export default function HotelBookingModal({
                             {activeCard.brand === 'MASTERCARD' ? 'Mastercard' : activeCard.brand === 'VISA' ? 'Visa' : activeCard.brand || 'Card'} •••• {activeCard.last4 || activeCard.rawNumber}
                           </Text>
                           <Text style={[styles.cardSubText, { color: themeColors.textMuted }]}>
-                            {activeCard.cardHolder} · Expires {activeCard.expiryDate}
+                            {activeCard.cardHolder} · {language === 'vi' ? 'Hết hạn' : 'Expires'} {activeCard.expiryDate}
                           </Text>
                         </View>
                         <TouchableOpacity
@@ -677,7 +711,7 @@ export default function HotelBookingModal({
                           onPress={() => setIsAddCardOpen(!isAddCardOpen)}
                         >
                           <Text style={[styles.switchCardText, { color: themeColors.text }]}>
-                            {isAddCardOpen ? 'Close' : '+ Card'}
+                            {isAddCardOpen ? t('common.close') : (language === 'vi' ? '+ Thẻ' : '+ Card')}
                           </Text>
                         </TouchableOpacity>
                       </View>
@@ -716,9 +750,13 @@ export default function HotelBookingModal({
                     </View>
                   ) : (
                     <View testID="hotel-no-card-state" style={styles.noCardBox}>
-                      <Text style={[styles.noCardTitle, { color: themeColors.text }]}>No saved payment card</Text>
+                      <Text style={[styles.noCardTitle, { color: themeColors.text }]}>
+                        {language === 'vi' ? 'Chưa có thẻ thanh toán đã lưu' : 'No saved payment card'}
+                      </Text>
                       <Text style={[styles.noCardSub, { color: themeColors.textMuted }]}>
-                        Add a credit or debit card in your account or switch to VNPay to pay for this reservation.
+                        {language === 'vi'
+                          ? 'Thêm thẻ tín dụng/ghi nợ hoặc chuyển sang VNPay để thanh toán đặt phòng này.'
+                          : 'Add a credit or debit card in your account or switch to VNPay to pay for this reservation.'}
                       </Text>
                       <TouchableOpacity
                         testID="btn-hotel-add-card"
@@ -727,7 +765,9 @@ export default function HotelBookingModal({
                         activeOpacity={0.8}
                       >
                         <Text style={[styles.inlineAddCardText, { color: primaryText }]}>
-                          {isAddCardOpen ? 'Hide Card Form' : '+ Add Payment Card'}
+                          {isAddCardOpen
+                            ? (language === 'vi' ? 'Ẩn biểu mẫu thẻ' : 'Hide Card Form')
+                            : (language === 'vi' ? '+ Thêm thẻ thanh toán' : '+ Add Payment Card')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -737,7 +777,7 @@ export default function HotelBookingModal({
                     <View testID="hotel-inline-add-card-form" style={[styles.inlineCardForm, { borderTopColor: themeColors.border }]}>
                       <TextInput
                         testID="hotel-card-number-input"
-                        placeholder="Card Number (13-19 digits)"
+                        placeholder={t('flights.cardNumberPlaceholderHint')}
                         placeholderTextColor={themeColors.textMuted}
                         value={newCardNumber}
                         onChangeText={(t) => setNewCardNumber(formatCardNumber(t))}
@@ -747,7 +787,7 @@ export default function HotelBookingModal({
                       />
                       <TextInput
                         testID="hotel-card-holder-input"
-                        placeholder="Cardholder Name"
+                        placeholder={language === 'vi' ? 'Tên chủ thẻ' : 'Cardholder Name'}
                         placeholderTextColor={themeColors.textMuted}
                         value={newCardHolder}
                         onChangeText={setNewCardHolder}
@@ -757,7 +797,7 @@ export default function HotelBookingModal({
                       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                         <TextInput
                           testID="hotel-card-expiry-input"
-                          placeholder="MM/YY"
+                          placeholder={t('flights.mmYyPlaceholder')}
                           placeholderTextColor={themeColors.textMuted}
                           value={newExpiry}
                           onChangeText={(t) => setNewExpiry(formatExpiry(t))}
@@ -782,7 +822,9 @@ export default function HotelBookingModal({
                         style={[styles.saveInlineCardBtn, { backgroundColor: primaryBg }]}
                         onPress={handleSaveInlineCard}
                       >
-                        <Text style={[styles.inlineAddCardText, { color: primaryText }]}>Save Card & Use</Text>
+                        <Text style={[styles.inlineAddCardText, { color: primaryText }]}>
+                          {language === 'vi' ? 'Lưu thẻ & Sử dụng' : 'Save Card & Use'}
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -798,19 +840,27 @@ export default function HotelBookingModal({
                 <View style={[styles.priceBox, { backgroundColor: isDark ? '#121316' : '#F8FAFC', borderColor: themeColors.border }]}>
                   <View style={styles.priceRow}>
                     <Text style={[styles.priceRowLabel, { color: themeColors.textMuted }]}>
-                      ₫{pricePerNight.toLocaleString('vi-VN')} × {nights} nights ({rooms} room)
+                      {language === 'vi'
+                        ? `₫${pricePerNight.toLocaleString('vi-VN')} × ${nights} đêm (${rooms} phòng)`
+                        : `₫${pricePerNight.toLocaleString('vi-VN')} × ${nights} nights (${rooms} room)`}
                     </Text>
                     <Text style={[styles.priceRowValue, { color: themeColors.text }]}>
                       ₫{totalPrice.toLocaleString('vi-VN')}
                     </Text>
                   </View>
                   <View style={styles.priceRow}>
-                    <Text style={[styles.priceRowLabel, { color: themeColors.textMuted }]}>Taxes & Service Fee</Text>
-                    <Text style={[styles.priceRowValue, { color: '#16A34A' }]}>Included</Text>
+                    <Text style={[styles.priceRowLabel, { color: themeColors.textMuted }]}>
+                      {language === 'vi' ? 'Thuế & Phí dịch vụ' : 'Taxes & Service Fee'}
+                    </Text>
+                    <Text style={[styles.priceRowValue, { color: '#16A34A' }]}>
+                      {language === 'vi' ? 'Đã bao gồm' : 'Included'}
+                    </Text>
                   </View>
                   <View style={[styles.priceDivider, { backgroundColor: themeColors.border }]} />
                   <View style={styles.totalRow}>
-                    <Text style={[styles.totalLabel, { color: themeColors.text }]}>Total Stay Price</Text>
+                    <Text style={[styles.totalLabel, { color: themeColors.text }]}>
+                      {language === 'vi' ? 'Tổng tiền lưu trú' : 'Total Stay Price'}
+                    </Text>
                     <Text style={[styles.totalAmount, { color: themeColors.text }]}>
                       ₫{totalPrice.toLocaleString('vi-VN')}
                     </Text>
@@ -843,10 +893,16 @@ export default function HotelBookingModal({
                       ]}
                     >
                       {paymentMethod === 'VNPAY'
-                        ? `Pay ₫${totalPrice.toLocaleString('vi-VN')} via VNPay`
+                        ? (language === 'vi'
+                            ? `Thanh toán ₫${totalPrice.toLocaleString('vi-VN')} qua VNPay`
+                            : `Pay ₫${totalPrice.toLocaleString('vi-VN')} via VNPay`)
                         : activeCard
-                        ? `Pay ₫${totalPrice.toLocaleString('vi-VN')} & Confirm Stay`
-                        : 'Add Payment Card to Complete Booking'}
+                        ? (language === 'vi'
+                            ? `Thanh toán ₫${totalPrice.toLocaleString('vi-VN')} & Xác nhận`
+                            : `Pay ₫${totalPrice.toLocaleString('vi-VN')} & Confirm Stay`)
+                        : (language === 'vi'
+                            ? 'Thêm thẻ thanh toán để hoàn tất'
+                            : 'Add Payment Card to Complete Booking')}
                     </Text>
                   )}
                 </TouchableOpacity>

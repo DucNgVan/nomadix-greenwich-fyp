@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useT } from '../../stores/language.store';
 
 /**
  * Helper to safely import mapbox-gl in both client-side Next.js, standard React, and test environments.
@@ -26,12 +27,16 @@ export const formatDistance = (meters) => {
 /**
  * Format seconds into human readable duration (e.g. "1 hr 25 min" or "18 min")
  */
-export const formatDuration = (seconds) => {
-  if (!seconds || seconds <= 0) return '0 min';
+export const formatDuration = (seconds, lang = 'en') => {
+  const isVi = lang === 'vi';
+  if (!seconds || seconds <= 0) return isVi ? '0 phút' : '0 min';
   const mins = Math.round(seconds / 60);
-  if (mins < 60) return `${mins} min`;
+  if (mins < 60) return isVi ? `${mins} phút` : `${mins} min`;
   const hours = Math.floor(mins / 60);
   const remainingMins = mins % 60;
+  if (isVi) {
+    return remainingMins > 0 ? `${hours} giờ ${remainingMins} phút` : `${hours} giờ`;
+  }
   return remainingMins > 0 ? `${hours} hr ${remainingMins} min` : `${hours} hr`;
 };
 
@@ -68,6 +73,7 @@ export default function ItineraryMapbox({
             process.env.REACT_APP_MAPBOX_TOKEN)) ||
         '';
 
+  const { language } = useT();
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -124,13 +130,19 @@ export default function ItineraryMapbox({
   useEffect(() => {
     const mapboxgl = getMapboxGL();
     if (!mapboxgl) {
-      setErrorMessage('Mapbox GL library could not be loaded.');
+      setErrorMessage(
+        language === 'vi'
+          ? 'Không thể tải thư viện Mapbox GL.'
+          : 'Mapbox GL library could not be loaded.'
+      );
       return;
     }
 
     if (!token) {
       setErrorMessage(
-        'Mapbox Access Token is missing. Please set NEXT_PUBLIC_MAPBOX_TOKEN.'
+        language === 'vi'
+          ? 'Thiếu Mapbox Access Token. Vui lòng thiết lập NEXT_PUBLIC_MAPBOX_TOKEN.'
+          : 'Mapbox Access Token is missing. Please set NEXT_PUBLIC_MAPBOX_TOKEN.'
       );
       return;
     }
@@ -164,7 +176,7 @@ export default function ItineraryMapbox({
 
         const placeName = feature
           ? feature.text || feature.place_name
-          : `Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+          : `${language === 'vi' ? 'Vị trí' : 'Location'} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
         const fullAddress = feature ? feature.place_name : `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
 
         const newLocation = {
@@ -183,7 +195,11 @@ export default function ItineraryMapbox({
           });
         }
       } catch (err) {
-        setErrorMessage('Failed to identify clicked location.');
+        setErrorMessage(
+          language === 'vi'
+            ? 'Không thể xác định địa điểm vừa chọn.'
+            : 'Failed to identify clicked location.'
+        );
       }
     };
 
@@ -276,7 +292,12 @@ export default function ItineraryMapbox({
         const data = await response.json();
 
         if (data.code !== 'Ok' || !data.routes || data.routes.length === 0) {
-          throw new Error(data.message || 'Could not find a valid driving route');
+          throw new Error(
+            data.message ||
+              (language === 'vi'
+                ? 'Không thể tìm thấy lộ trình lái xe phù hợp'
+                : 'Could not find a valid driving route')
+          );
         }
 
         const bestRoute = data.routes[0];
@@ -284,7 +305,7 @@ export default function ItineraryMapbox({
           distanceMeters: bestRoute.distance,
           durationSeconds: bestRoute.duration,
           distanceFormatted: formatDistance(bestRoute.distance),
-          durationFormatted: formatDuration(bestRoute.duration),
+          durationFormatted: formatDuration(bestRoute.duration, language),
         });
 
         // Add or update route GeoJSON source and layer
@@ -329,13 +350,17 @@ export default function ItineraryMapbox({
           });
         }
       } catch (err) {
-        setErrorMessage(`Routing error: ${err.message}`);
+        setErrorMessage(
+          language === 'vi'
+            ? `Lỗi định tuyến: ${err.message}`
+            : `Routing error: ${err.message}`
+        );
         setRouteSummary(null);
       } finally {
         setIsRouting(false);
       }
     },
-    [token]
+    [token, language]
   );
 
   useEffect(() => {
@@ -370,7 +395,9 @@ export default function ItineraryMapbox({
           );
         }
       } catch (err) {
-        setErrorMessage('Failed to search locations.');
+        setErrorMessage(
+          language === 'vi' ? 'Không thể tìm kiếm địa điểm.' : 'Failed to search locations.'
+        );
       } finally {
         setIsSearching(false);
       }
@@ -479,9 +506,17 @@ export default function ItineraryMapbox({
         }}
       >
         <button
-          aria-label="toggle-fullscreen"
+          aria-label={language === 'vi' ? 'Bản đồ toàn màn hình' : 'toggle-fullscreen'}
           onClick={() => setIsFullScreen((prev) => !prev)}
-          title={isFullScreen ? 'Exit Fullscreen' : 'Fullscreen Map'}
+          title={
+            isFullScreen
+              ? language === 'vi'
+                ? 'Thoát toàn màn hình'
+                : 'Exit Fullscreen'
+              : language === 'vi'
+              ? 'Bản đồ toàn màn hình'
+              : 'Fullscreen Map'
+          }
           style={{
             backgroundColor: '#FFFFFF',
             border: 'none',
@@ -565,7 +600,11 @@ export default function ItineraryMapbox({
           <span style={{ fontSize: '16px', marginRight: '8px', opacity: 0.6 }}>🔍</span>
           <input
             type="text"
-            placeholder="Search places or hotels in Vietnam..."
+            placeholder={
+              language === 'vi'
+                ? 'Tìm kiếm địa điểm hoặc khách sạn tại Việt Nam...'
+                : 'Search places or hotels in Vietnam...'
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -579,7 +618,7 @@ export default function ItineraryMapbox({
           />
           {isSearching && (
             <span style={{ fontSize: '12px', color: '#6B7280', marginRight: '4px' }}>
-              Searching...
+              {language === 'vi' ? 'Đang tìm...' : 'Searching...'}
             </span>
           )}
           {searchQuery && (
@@ -678,11 +717,13 @@ export default function ItineraryMapbox({
           >
             <div>
               <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#0F172A' }}>
-                Trip Itinerary ({selectedLocations.length} {selectedLocations.length === 1 ? 'stop' : 'stops'})
+                {language === 'vi'
+                  ? `Lịch trình chuyến đi (${selectedLocations.length} điểm dừng)`
+                  : `Trip Itinerary (${selectedLocations.length} ${selectedLocations.length === 1 ? 'stop' : 'stops'})`}
               </h3>
               {isRouting ? (
                 <span style={{ fontSize: '12px', color: '#2563EB', fontWeight: '500' }}>
-                  Calculating route...
+                  {language === 'vi' ? 'Đang tính lộ trình...' : 'Calculating route...'}
                 </span>
               ) : routeSummary ? (
                 <div style={{ fontSize: '12px', color: '#059669', fontWeight: '600', marginTop: '2px' }}>
@@ -690,16 +731,26 @@ export default function ItineraryMapbox({
                 </div>
               ) : (
                 <span style={{ fontSize: '12px', color: '#64748B' }}>
-                  Add 2+ places to calculate driving route
+                  {language === 'vi'
+                    ? 'Thêm từ 2 địa điểm để tính quãng đường di chuyển'
+                    : 'Add 2+ places to calculate driving route'}
                 </span>
               )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <button
-                aria-label="toggle-hud-collapse"
+                aria-label={language === 'vi' ? 'Thu gọn danh sách điểm dừng' : 'toggle-hud-collapse'}
                 onClick={() => setIsHudCollapsed((prev) => !prev)}
-                title={isHudCollapsed ? 'Expand Waypoints' : 'Minimize Waypoints'}
+                title={
+                  isHudCollapsed
+                    ? language === 'vi'
+                      ? 'Mở rộng danh sách điểm dừng'
+                      : 'Expand Waypoints'
+                    : language === 'vi'
+                    ? 'Thu gọn danh sách điểm dừng'
+                    : 'Minimize Waypoints'
+                }
                 style={{
                   background: 'none',
                   border: 'none',
@@ -725,7 +776,7 @@ export default function ItineraryMapbox({
                   borderRadius: '4px',
                 }}
               >
-                Reset
+                {language === 'vi' ? 'Đặt lại' : 'Reset'}
               </button>
             </div>
           </div>
@@ -787,7 +838,7 @@ export default function ItineraryMapbox({
 
                   <button
                     onClick={() => handleRemoveLocation(idx)}
-                    title="Remove location"
+                    title={language === 'vi' ? 'Xóa địa điểm' : 'Remove location'}
                     style={{
                       border: 'none',
                       background: 'none',

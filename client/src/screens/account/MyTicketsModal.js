@@ -24,40 +24,47 @@ import BarcodeStripes from '../../components/common/BarcodeStripes';
 import BoardingPassModal from '../../components/booking/BoardingPassModal';
 import TicketSupportModal from '../../components/booking/TicketSupportModal';
 import { getCityNameByIata } from '../../utils/airport.util';
+import { useT, translateCabinClass, formatDurationLocalized } from '../../stores/language.store';
 
-const formatTicketDuration = (minutes) => {
-  if (!minutes && minutes !== 0) return '1h 30m';
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${h}h ${m}m`;
+const formatTicketDuration = (minutes, language = 'en') => {
+  if (!minutes && minutes !== 0) return formatDurationLocalized(90, language);
+  return formatDurationLocalized(minutes, language);
 };
 
-const formatTicketDateHeader = (isoStr, fallbackDate) => {
+const formatTicketDateHeader = (isoStr, fallbackDate, language = 'en') => {
   if (isoStr && String(isoStr).includes('-')) {
     try {
       const d = new Date(isoStr);
       if (!isNaN(d.getTime())) {
+        if (language === 'vi') {
+          const daysVi = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+          return `${daysVi[d.getDay()]} ${d.getDate()} TH${d.getMonth() + 1}`;
+        }
         const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
         const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
         return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
       }
     } catch {}
   }
-  return fallbackDate || 'UPCOMING';
+  return fallbackDate || (language === 'vi' ? 'SẮP TỚI' : 'UPCOMING');
 };
 
-const formatTicketDateReadable = (isoStr, fallbackDate) => {
+const formatTicketDateReadable = (isoStr, fallbackDate, language = 'en') => {
   if (isoStr && String(isoStr).includes('-')) {
     try {
       const d = new Date(isoStr);
       if (!isNaN(d.getTime())) {
+        if (language === 'vi') {
+          const daysVi = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+          return `${daysVi[d.getDay()]}, ${d.getDate()} Th${d.getMonth() + 1}`;
+        }
         const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
       }
     } catch {}
   }
-  return fallbackDate || 'Upcoming';
+  return fallbackDate || (language === 'vi' ? 'Sắp tới' : 'Upcoming');
 };
 
 const extractTime = (isoStr, fallback = '07:00') => {
@@ -68,6 +75,7 @@ const extractTime = (isoStr, fallback = '07:00') => {
 };
 
 export default function MyTicketsModal({ visible, onClose }) {
+  const { t, language } = useT();
   const { user } = useAuthStore();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
@@ -108,11 +116,17 @@ export default function MyTicketsModal({ visible, onClose }) {
   const borderColor = isDark ? '#2A2D35' : '#E2E8F0';
 
   const handleDownload = () => {
-    Alert.alert('Download Ticket', 'Electronic flight ticket PDF saved to device.');
+    Alert.alert(
+      t('flights.downloadTicket'),
+      language === 'vi' ? 'Đã lưu vé điện tử PDF về thiết bị.' : 'Electronic flight ticket PDF saved to device.'
+    );
   };
 
   const handleShare = () => {
-    Alert.alert('Share Ticket', 'Booking reference ready to share with squad.');
+    Alert.alert(
+      t('flights.shareTicket'),
+      language === 'vi' ? 'Mã đặt chỗ sẵn sàng chia sẻ với nhóm.' : 'Booking reference ready to share with squad.'
+    );
   };
 
   const renderTicketItem = (ticketItem, idx) => {
@@ -123,9 +137,9 @@ export default function MyTicketsModal({ visible, onClose }) {
     const destCity = ticketItem?.destinationCity || getCityNameByIata(destCode, destCode);
     const depTime = extractTime(ticketItem?.departureTime, ticketItem?.departs || '07:00');
     const arrTime = extractTime(ticketItem?.arrivalTime, '09:00');
-    const durationText = ticketItem?.duration || formatTicketDuration(ticketItem?.durationMinutes);
-    const dateHeader = formatTicketDateHeader(ticketItem?.departureTime, ticketItem?.date);
-    const dateReadable = formatTicketDateReadable(ticketItem?.departureTime, ticketItem?.date);
+    const durationText = ticketItem?.duration || formatTicketDuration(ticketItem?.durationMinutes, language);
+    const dateHeader = formatTicketDateHeader(ticketItem?.departureTime, ticketItem?.date, language);
+    const dateReadable = formatTicketDateReadable(ticketItem?.departureTime, ticketItem?.date, language);
     const carrierCode = (ticketItem?.airlineCode || ticketItem?.flightNumber?.slice(0, 2) || 'VN').toUpperCase();
     const logoUri = ticketItem?.airlineLogo || `https://images.kiwi.com/airlines/64x64/${carrierCode}.png`;
     const seatCode = ticketItem?.seat?.code || (typeof ticketItem?.seat === 'string' ? ticketItem.seat : '12A');
@@ -172,7 +186,9 @@ export default function MyTicketsModal({ visible, onClose }) {
                       ticketItem.status === 'REFUNDED' && { color: '#FCA5A5' },
                     ]}
                   >
-                    {ticketItem.status === 'REFUNDED' ? 'Refunded' : 'Confirmed'}
+                    {ticketItem.status === 'REFUNDED'
+                      ? (language === 'vi' ? 'Đã hoàn tiền' : 'Refunded')
+                      : (language === 'vi' ? 'Đã xác nhận' : 'Confirmed')}
                   </Text>
                 </View>
               </View>
@@ -198,7 +214,7 @@ export default function MyTicketsModal({ visible, onClose }) {
                 {/* Route Row: FROM | Arc | TO */}
                 <View style={styles.routeRow}>
                   <View style={styles.stationCol}>
-                    <Text style={[styles.fieldLabel, { color: textMuted }]}>FROM</Text>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>{language === 'vi' ? 'ĐIỂM ĐI' : 'FROM'}</Text>
                     <Text
                       style={[styles.airportCode, { color: textColor }]}
                       numberOfLines={1}
@@ -226,7 +242,7 @@ export default function MyTicketsModal({ visible, onClose }) {
                   </View>
 
                   <View style={[styles.stationCol, { alignItems: 'flex-end' }]}>
-                    <Text style={[styles.fieldLabel, { color: textMuted }]}>TO</Text>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>{language === 'vi' ? 'ĐIỂM ĐẾN' : 'TO'}</Text>
                     <Text
                       style={[styles.airportCode, { color: textColor }]}
                       numberOfLines={1}
@@ -245,17 +261,17 @@ export default function MyTicketsModal({ visible, onClose }) {
                 {/* Meta Info Grid: FLIGHT | SEAT | PNR */}
                 <View style={[styles.infoGridRow, { borderTopColor: borderColor }]}>
                   <View style={styles.infoGridCol}>
-                    <Text style={[styles.fieldLabel, { color: textMuted }]}>FLIGHT</Text>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>{language === 'vi' ? 'CHUYẾN BAY' : 'FLIGHT'}</Text>
                     <Text style={[styles.infoGridVal, { color: textColor }]}>
                       {ticketItem.flightNumber || 'VN-0240'}
                     </Text>
                   </View>
                   <View style={styles.infoGridCol}>
-                    <Text style={[styles.fieldLabel, { color: textMuted }]}>SEAT</Text>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>{t('flights.seatUpper')}</Text>
                     <Text style={[styles.infoGridVal, { color: textColor }]}>{seatCode}</Text>
                   </View>
                   <View style={styles.infoGridCol}>
-                    <Text style={[styles.fieldLabel, { color: textMuted }]}>PNR</Text>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>{language === 'vi' ? 'MÃ ĐẶT CHỖ' : 'PNR'}</Text>
                     <Text style={[styles.infoGridVal, { color: textColor }]} numberOfLines={1}>
                       {ticketItem.pnr || 'VN-8X2K9P'}
                     </Text>
@@ -265,7 +281,7 @@ export default function MyTicketsModal({ visible, onClose }) {
                 {/* Passenger & Date Row */}
                 <View style={[styles.passengerMetaRow, { borderTopColor: borderColor }]}>
                   <Text style={[styles.passengerMetaText, { color: textMuted }]} numberOfLines={1}>
-                    {ticketItem.passenger?.fullName || user?.fullName || 'Traveler'} · {dateReadable}
+                    {ticketItem.passenger?.fullName || user?.fullName || (language === 'vi' ? 'Hành khách' : 'Traveler')} · {dateReadable}
                   </Text>
                 </View>
               </View>
@@ -285,7 +301,7 @@ export default function MyTicketsModal({ visible, onClose }) {
               {/* Right Stub (~28%) */}
               <View testID={`flight-ticket-stub${suffix}`} style={[styles.stubBody, { backgroundColor: stubBg }]}>
                 <View style={styles.stubFareGroup}>
-                  <Text style={[styles.fieldLabel, { color: textMuted }]}>PAID</Text>
+                  <Text style={[styles.fieldLabel, { color: textMuted }]}>{t('flights.paidUpper')}</Text>
                   <Text
                     style={[styles.stubPriceText, { color: textColor }]}
                     numberOfLines={1}
@@ -294,7 +310,7 @@ export default function MyTicketsModal({ visible, onClose }) {
                     {formattedPaid}
                   </Text>
                   <Text style={[styles.stubTierText, { color: textMuted }]}>
-                    {ticketItem.fareTier || ticketItem.cabinClass || 'Economy'}
+                    {translateCabinClass(ticketItem.fareTier || ticketItem.cabinClass || 'Economy', t)}
                   </Text>
                 </View>
 
@@ -346,7 +362,7 @@ export default function MyTicketsModal({ visible, onClose }) {
           >
             <TicketIcon size={20} color={isDark ? '#0E1B2C' : '#FFFFFF'} />
             <Text style={[styles.primaryActionText, { color: isDark ? '#0E1B2C' : '#FFFFFF' }]}>
-              Boarding pass
+              {t('flights.boardingPassBtn')}
             </Text>
           </TouchableOpacity>
 
@@ -384,8 +400,8 @@ export default function MyTicketsModal({ visible, onClose }) {
               <SupportIcon size={18} color={textColor} />
             </View>
             <View>
-              <Text style={[styles.supportTitle, { color: textColor }]}>Change or refund ticket</Text>
-              <Text style={[styles.supportSub, { color: textMuted }]}>Ticket Support & Refunds</Text>
+              <Text style={[styles.supportTitle, { color: textColor }]}>{language === 'vi' ? 'Đổi hoặc hoàn vé' : 'Change or refund ticket'}</Text>
+              <Text style={[styles.supportSub, { color: textMuted }]}>{t('flights.ticketSupportTitle')}</Text>
             </View>
           </View>
           <ChevronRightIcon size={18} color={textMuted} />
@@ -406,7 +422,7 @@ export default function MyTicketsModal({ visible, onClose }) {
         >
           <ChevronLeftIcon size={20} color={textColor} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textColor }]}>My Tickets</Text>
+        <Text style={[styles.headerTitle, { color: textColor }]}>{language === 'vi' ? 'Vé máy bay của tôi' : 'My Tickets'}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -431,7 +447,7 @@ export default function MyTicketsModal({ visible, onClose }) {
                 activeTab === 'upcoming' && styles.segmentTextActive,
               ]}
             >
-              Upcoming
+              {t('account.upcoming')}
             </Text>
           </TouchableOpacity>
 
@@ -453,7 +469,7 @@ export default function MyTicketsModal({ visible, onClose }) {
                 activeTab === 'past' && styles.segmentTextActive,
               ]}
             >
-              Past
+              {t('account.past')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -468,9 +484,11 @@ export default function MyTicketsModal({ visible, onClose }) {
             <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? '#1C1D21' : '#F1F5F9' }]}>
               <TicketIcon size={34} color={isDark ? '#64748B' : '#94A3B8'} />
             </View>
-            <Text style={[styles.emptyTitle, { color: textColor }]}>No Active Flight Tickets</Text>
+            <Text style={[styles.emptyTitle, { color: textColor }]}>{language === 'vi' ? 'Chưa có vé máy bay nào' : 'No Active Flight Tickets'}</Text>
             <Text style={[styles.emptySub, { color: textMuted }]}>
-              You have no booked flight tickets yet. When you book a flight, your electronic tickets and boarding passes will appear here.
+              {language === 'vi'
+                ? 'Bạn chưa đặt vé máy bay nào. Khi đặt chuyến bay, vé điện tử và thẻ lên máy bay sẽ xuất hiện tại đây.'
+                : 'You have no booked flight tickets yet. When you book a flight, your electronic tickets and boarding passes will appear here.'}
             </Text>
           </View>
         )}

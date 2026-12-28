@@ -14,6 +14,7 @@ import { useBookingStore } from '../../stores/booking.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useSupportStore } from '../../stores/support.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { useT } from '../../stores/language.store';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,13 +26,15 @@ function formatCountdown(expiresAt) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function describeCondition(rule) {
-  if (!rule) return 'Subject to airline fare rules / Confirm with Support';
-  if (rule.allowed === false) return 'Not permitted under airline fare rules';
+function describeCondition(rule, t, language = 'en') {
+  if (!rule) return t('flights.ruleSubjectConfirm');
+  if (rule.allowed === false) return t('flights.ruleNotPermitted');
   if (rule.penalty_amount) {
-    return `Allowed (Airline penalty: ${rule.penalty_amount} ${rule.penalty_currency || 'USD'})`;
+    return language === 'vi'
+      ? `Cho phép (Phí phạt hãng: ${rule.penalty_amount} ${rule.penalty_currency || 'USD'})`
+      : `Allowed (Airline penalty: ${rule.penalty_amount} ${rule.penalty_currency || 'USD'})`;
   }
-  return 'Allowed before departure';
+  return t('flights.ruleAllowedBeforeDep');
 }
 
 export default function TicketSupportModal({
@@ -40,6 +43,7 @@ export default function TicketSupportModal({
   onClose,
   onSuccess,
 }) {
+  const { t, language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
   const styles = useMemo(() => getStyles(themeColors, isDark), [themeColors, isDark]);
@@ -169,7 +173,10 @@ export default function TicketSupportModal({
       setLiveQuote(quote);
       setAckZeroOrVoucher(false);
     } catch (err) {
-      setErrorBanner(err?.message || 'Unable to fetch cancellation quote right now.');
+      setErrorBanner(
+        err?.message ||
+          (language === 'vi' ? 'Hiện chưa thể lấy báo giá hoàn vé.' : 'Unable to fetch cancellation quote right now.')
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -189,15 +196,22 @@ export default function TicketSupportModal({
         if (result?.escalatedToManualReview) {
           setResultMessage(
             result.slaMessage ||
-              `Escalated to Nomadix Back-Office (${result.supportTicketNumber || 'Ticket Opened'}). Our team will verify with the airline within 2 hours.`
+              (language === 'vi'
+                ? `Đã chuyển bộ phận hỗ trợ Nomadix (${result.supportTicketNumber || 'Đã tạo phiếu'}). Đội ngũ sẽ xác nhận với hãng trong vòng 2 giờ.`
+                : `Escalated to Nomadix Back-Office (${result.supportTicketNumber || 'Ticket Opened'}). Our team will verify with the airline within 2 hours.`)
           );
         } else if (result?.refundTo === 'voucher') {
-          setResultMessage('Airline credit/voucher has been issued for this booking.');
-        } else {
           setResultMessage(
-            `Cancellation confirmed. Net refund of ${Number(
-              liveQuote.estimatedCustomerRefundVnd || 0
-            ).toLocaleString('en-US')} VND is queued for Finance reconciliation.`
+            language === 'vi'
+              ? 'Đã cấp phiếu bảo lưu / voucher hãng bay cho đặt chỗ này.'
+              : 'Airline credit/voucher has been issued for this booking.'
+          );
+        } else {
+          const formattedNet = Number(liveQuote.estimatedCustomerRefundVnd || 0).toLocaleString('en-US');
+          setResultMessage(
+            language === 'vi'
+              ? `Đã xác nhận hủy vé. Số tiền hoàn thực nhận ${formattedNet} VND đang được xử lý đối soát.`
+              : `Cancellation confirmed. Net refund of ${formattedNet} VND is queued for Finance reconciliation.`
           );
         }
         onSuccess?.({
@@ -211,9 +225,15 @@ export default function TicketSupportModal({
         if (refreshed) {
           setLiveQuote(refreshed);
           setAckZeroOrVoucher(false);
-          setErrorBanner('Previous quote expired. Please review the refreshed quote below.');
+          setErrorBanner(
+            language === 'vi'
+              ? 'Báo giá trước đó đã hết hạn. Vui lòng xem lại báo giá mới bên dưới.'
+              : 'Previous quote expired. Please review the refreshed quote below.'
+          );
         } else {
-          setErrorBanner(err?.message || 'Could not confirm cancellation.');
+          setErrorBanner(
+            err?.message || (language === 'vi' ? 'Không thể xác nhận hủy vé.' : 'Could not confirm cancellation.')
+          );
         }
       } finally {
         setIsProcessing(false);
@@ -244,7 +264,9 @@ export default function TicketSupportModal({
       setIsProcessing(false);
       setActionDone('refund');
       setResultMessage(
-        `Duffel API accepted refund request of ${netRefund.toLocaleString('en-US')} VND to your original payment method.`
+        language === 'vi'
+          ? `Duffel API đã tiếp nhận yêu cầu hoàn ${netRefund.toLocaleString('en-US')} VND về phương thức thanh toán ban đầu.`
+          : `Duffel API accepted refund request of ${netRefund.toLocaleString('en-US')} VND to your original payment method.`
       );
       onSuccess?.({ type: 'refund', refundAmount: netRefund, ticketId: ticket.id });
     };
@@ -265,7 +287,11 @@ export default function TicketSupportModal({
       });
       setIsProcessing(false);
       setActionDone('change');
-      setResultMessage('Your updated ticket is now active in your Nomadix account.');
+      setResultMessage(
+        language === 'vi'
+          ? 'Vé cập nhật của bạn đã được kích hoạt trong tài khoản Nomadix.'
+          : 'Your updated ticket is now active in your Nomadix account.'
+      );
       onSuccess?.({ type: 'change', ticketId: ticket.id });
     };
 
@@ -286,10 +312,14 @@ export default function TicketSupportModal({
       setChangeOffers(Array.isArray(res?.offers) ? res.offers : []);
       setAncillariesNotice(
         res?.ancillariesMessage ||
-          'Paid seats, baggage, and meals may not transfer automatically on schedule changes.'
+          (language === 'vi'
+            ? 'Ghế trả phí, hành lý và suất ăn có thể không tự động chuyển sang lịch bay mới.'
+            : 'Paid seats, baggage, and meals may not transfer automatically on schedule changes.')
       );
     } catch (err) {
-      setErrorBanner(err?.message || 'Unable to fetch flight change offers right now.');
+      setErrorBanner(
+        err?.message || (language === 'vi' ? 'Hiện chưa thể tìm phương án đổi chuyến bay.' : 'Unable to fetch flight change offers right now.')
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -331,12 +361,16 @@ export default function TicketSupportModal({
       setActionDone('change');
       setResultMessage(
         res?.escalatedToManualReview
-          ? res.slaMessage || 'Flight change escalated to Nomadix Back-Office.'
-          : `Flight rescheduled (Revision #${res?.revisionCount || 1}). Please check baggage & seats.`
+          ? res.slaMessage || (language === 'vi' ? 'Yêu cầu đổi chuyến đã được chuyển tới bộ phận hỗ trợ Nomadix.' : 'Flight change escalated to Nomadix Back-Office.')
+          : (language === 'vi'
+              ? `Đã đổi lịch bay thành công (Lần #${res?.revisionCount || 1}). Vui lòng kiểm tra lại hành lý và ghế ngồi.`
+              : `Flight rescheduled (Revision #${res?.revisionCount || 1}). Please check baggage & seats.`)
       );
       onSuccess?.({ type: 'change', ticketId: ticket.id, result: res });
     } catch (err) {
-      setErrorBanner(err?.message || 'Unable to confirm flight change.');
+      setErrorBanner(
+        err?.message || (language === 'vi' ? 'Không thể xác nhận đổi chuyến bay.' : 'Unable to confirm flight change.')
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -352,12 +386,16 @@ export default function TicketSupportModal({
       setActionDone(choice === 'INVOLUNTARY_REFUND' ? 'refund' : 'change');
       setResultMessage(
         choice === 'ACCEPT'
-          ? 'New airline schedule accepted and updated on your ticket.'
-          : `Fee-free request submitted (${res?.supportTicketNumber || 'Priority Desk'}).`
+          ? (language === 'vi' ? 'Đã xác nhận lịch bay mới từ hãng hàng không.' : 'New airline schedule accepted and updated on your ticket.')
+          : (language === 'vi'
+              ? `Đã gửi yêu cầu hoàn tiền miễn phí (${res?.supportTicketNumber || 'Bộ phận ưu tiên'}).`
+              : `Fee-free request submitted (${res?.supportTicketNumber || 'Priority Desk'}).`)
       );
       onSuccess?.({ type: choice === 'INVOLUNTARY_REFUND' ? 'refund' : 'change', ticketId: ticket.id, result: res });
     } catch (err) {
-      setErrorBanner(err?.message || 'Unable to submit schedule change choice.');
+      setErrorBanner(
+        err?.message || (language === 'vi' ? 'Không thể gửi phản hồi thay đổi lịch bay.' : 'Unable to submit schedule change choice.')
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -374,7 +412,9 @@ export default function TicketSupportModal({
       });
       setSplitSubmittedTicket(res?.ticketNumber || res?.ticketId || 'OPENED');
     } catch (err) {
-      setErrorBanner(err?.message || 'Unable to submit manual support request.');
+      setErrorBanner(
+        err?.message || (language === 'vi' ? 'Không thể gửi yêu cầu hỗ trợ thủ công.' : 'Unable to submit manual support request.')
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -404,9 +444,9 @@ export default function TicketSupportModal({
           {/* Header */}
           <View style={styles.header}>
             <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={styles.title}>Ticket Support & Refunds</Text>
+              <Text style={styles.title}>{t('flights.ticketSupportTitle')}</Text>
               <Text style={styles.subtitle}>
-                Duffel Ticket Support & Refunds • PNR: {ticket.pnr || 'VN-8X2K9P'}
+                {language === 'vi' ? 'Hỗ trợ vé & hoàn tiền Duffel' : 'Duffel Ticket Support & Refunds'} • {language === 'vi' ? 'Mã đặt chỗ' : 'PNR'}: {ticket.pnr || 'VN-8X2K9P'}
                 {ticket.duffelOrderId ? ` • ${ticket.duffelOrderId}` : ''}
               </Text>
             </View>
@@ -431,7 +471,7 @@ export default function TicketSupportModal({
                   activeTab === 'refund' ? styles.segmentPillTextActive : styles.segmentPillTextInactive,
                 ]}
               >
-                Cancel & Refund
+                {t('flights.cancelAndRefund')}
               </Text>
             </TouchableOpacity>
 
@@ -449,7 +489,7 @@ export default function TicketSupportModal({
                   activeTab === 'change' ? styles.segmentPillTextActive : styles.segmentPillTextInactive,
                 ]}
               >
-                Change Flight
+                {t('flights.changeFlight')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -463,9 +503,11 @@ export default function TicketSupportModal({
 
             {isSyncedServerOrder && liveState?.voluntaryCancelLocked && (
               <View testID="airline-change-lock-banner" style={styles.airlineLockBanner}>
-                <Text style={styles.airlineLockTitle}>Airline Schedule Change Pending</Text>
+                <Text style={styles.airlineLockTitle}>{t('flights.scheduleChangePending')}</Text>
                 <Text style={styles.airlineLockText}>
-                  Voluntary cancellation is locked so you are not charged unfair airline penalties. Please confirm an involuntary option or contact Nomadix Support.
+                  {language === 'vi'
+                    ? 'Hủy tự nguyện đang tạm khóa để tránh phí phạt không đáng có từ hãng. Vui lòng chọn phương án bên dưới hoặc liên hệ Hỗ trợ Nomadix.'
+                    : 'Voluntary cancellation is locked so you are not charged unfair airline penalties. Please confirm an involuntary option or contact Nomadix Support.'}
                 </Text>
                 {pendingAirlineChange?.id && !actionDone && (
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -475,7 +517,7 @@ export default function TicketSupportModal({
                       onPress={() => handleRespondAirlineChange('ACCEPT')}
                       disabled={isProcessing}
                     >
-                      <Text style={[styles.secondaryBtnText, { color: '#FFFFFF' }]}>Accept New Time</Text>
+                      <Text style={[styles.secondaryBtnText, { color: '#FFFFFF' }]}>{t('flights.acceptNewTime')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       testID="mob-btn-involuntary-refund"
@@ -483,7 +525,7 @@ export default function TicketSupportModal({
                       onPress={() => handleRespondAirlineChange('INVOLUNTARY_REFUND')}
                       disabled={isProcessing}
                     >
-                      <Text style={styles.secondaryBtnText}>Fee-Free Refund</Text>
+                      <Text style={styles.secondaryBtnText}>{t('flights.feeFreeRefund')}</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -494,11 +536,13 @@ export default function TicketSupportModal({
               <View style={styles.successBox}>
                 <Text style={styles.successIcon}>✓</Text>
                 <Text style={styles.successTitle}>
-                  {actionDone === 'refund' ? 'Refund Request Submitted Successfully!' : 'Flight Changed Successfully!'}
+                  {actionDone === 'refund'
+                    ? (language === 'vi' ? 'Đã gửi yêu cầu hoàn vé thành công!' : 'Refund Request Submitted Successfully!')
+                    : (language === 'vi' ? 'Đã đổi chuyến bay thành công!' : 'Flight Changed Successfully!')}
                 </Text>
                 <Text style={styles.successDesc}>{resultMessage}</Text>
                 <TouchableOpacity style={styles.doneBtn} onPress={handleClose}>
-                  <Text style={styles.doneBtnText}>Done</Text>
+                  <Text style={styles.doneBtnText}>{t('loading.done')}</Text>
                 </TouchableOpacity>
               </View>
             ) : activeTab === 'refund' ? (
@@ -507,10 +551,12 @@ export default function TicketSupportModal({
                   <Text style={styles.briefRoute}>
                     {ticket.origin} → {ticket.destination} ({ticket.airlineName || 'Vietnam Airlines'})
                   </Text>
-                  <Text style={styles.briefFlightNum}>Flight: {ticket.flightNumber || 'VN-0240'}</Text>
+                  <Text style={styles.briefFlightNum}>
+                    {language === 'vi' ? 'Chuyến bay' : 'Flight'}: {ticket.flightNumber || 'VN-0240'}
+                  </Text>
                   {isSyncedServerOrder && (
                     <Text style={styles.conditionNote}>
-                      Refund Policy: {describeCondition(conditions.refund_before_departure)}
+                      {language === 'vi' ? 'Chính sách hoàn vé' : 'Refund Policy'}: {describeCondition(conditions.refund_before_departure, t, language)}
                     </Text>
                   )}
                 </View>
@@ -520,14 +566,20 @@ export default function TicketSupportModal({
                     <View style={styles.quoteCard}>
                       <ActivityIndicator color={themeColors.text} />
                       <Text style={[styles.quoteLabel, { textAlign: 'center', marginTop: 8 }]}>
-                        Syncing real-time order availability from Duffel...
+                        {language === 'vi'
+                          ? 'Đang đồng bộ tình trạng vé trực tiếp từ Duffel...'
+                          : 'Syncing real-time order availability from Duffel...'}
                       </Text>
                     </View>
                   ) : !canCancelOnline ? (
                     <View style={styles.quoteCard}>
-                      <Text style={styles.quoteTitle}>Online Cancellation Unavailable</Text>
+                      <Text style={styles.quoteTitle}>
+                        {language === 'vi' ? 'Không hỗ trợ hủy trực tuyến' : 'Online Cancellation Unavailable'}
+                      </Text>
                       <Text style={styles.policyNotice}>
-                        Self-service cancellation is locked by the airline or fare rules for this booking. Use Back-Office Support below for manual review.
+                        {language === 'vi'
+                          ? 'Hủy tự động đã bị khóa theo điều kiện hãng hoặc hạng vé. Vui lòng dùng mục hỗ trợ bên dưới để kiểm tra thủ công.'
+                          : 'Self-service cancellation is locked by the airline or fare rules for this booking. Use Back-Office Support below for manual review.'}
                       </Text>
                     </View>
                   ) : !liveQuote ? (
@@ -541,36 +593,38 @@ export default function TicketSupportModal({
                       {isProcessing ? (
                         <ActivityIndicator color={isDark ? '#111827' : '#FFFFFF'} />
                       ) : (
-                        <Text style={styles.actionBtnText}>Get Live Refund Quote</Text>
+                        <Text style={styles.actionBtnText}>
+                          {language === 'vi' ? 'Lấy báo giá hoàn vé trực tiếp' : 'Get Live Refund Quote'}
+                        </Text>
                       )}
                     </TouchableOpacity>
                   ) : (
                     <>
                       <View style={styles.quoteCard}>
                         <View style={styles.quoteHeaderRow}>
-                          <Text style={styles.quoteTitle}>Refund Quote</Text>
+                          <Text style={styles.quoteTitle}>{language === 'vi' ? 'Báo giá hoàn vé' : 'Refund Quote'}</Text>
                           <Text testID="cancel-quote-countdown" style={styles.countdownBadge}>
-                            Expires in {countdownText || '08:00'}
+                            {language === 'vi' ? `Hết hạn sau ${countdownText || '08:00'}` : `Expires in ${countdownText || '08:00'}`}
                           </Text>
                         </View>
                         <View style={styles.quoteRow}>
-                          <Text style={styles.quoteLabel}>Airline / Duffel Refund:</Text>
+                          <Text style={styles.quoteLabel}>{language === 'vi' ? 'Hoàn từ Hãng / Duffel:' : 'Airline / Duffel Refund:'}</Text>
                           <Text style={styles.quoteVal}>
                             {liveQuote.providerRefundAmount} {liveQuote.providerRefundCurrency}
                           </Text>
                         </View>
                         <View style={styles.quoteRow}>
-                          <Text style={styles.quoteLabel}>Nomadix Service Fee (Retained):</Text>
+                          <Text style={styles.quoteLabel}>{language === 'vi' ? 'Phí dịch vụ Nomadix (Giữ lại):' : 'Nomadix Service Fee (Retained):'}</Text>
                           <Text style={[styles.quoteVal, { color: '#EF4444' }]}>
                             -{Number(liveQuote.nomadixServiceFeeRetained || 0).toLocaleString('en-US')} VND
                           </Text>
                         </View>
                         <View style={styles.quoteRow}>
-                          <Text style={styles.quoteLabel}>Refund Channel:</Text>
+                          <Text style={styles.quoteLabel}>{language === 'vi' ? 'Kênh hoàn tiền:' : 'Refund Channel:'}</Text>
                           <Text style={styles.quoteVal}>{String(liveQuote.refundTo || 'balance').toUpperCase()}</Text>
                         </View>
                         <View style={[styles.quoteRow, styles.quoteTotalRow]}>
-                          <Text style={styles.quoteTotalLabel}>Estimated Net Refund:</Text>
+                          <Text style={styles.quoteTotalLabel}>{language === 'vi' ? 'Ước tính thực nhận:' : 'Estimated Net Refund:'}</Text>
                           <Text style={styles.quoteTotalVal}>
                             {Number(liveQuote.estimatedCustomerRefundVnd || 0).toLocaleString('en-US')} VND
                           </Text>
@@ -588,7 +642,9 @@ export default function TicketSupportModal({
                             {ackZeroOrVoucher ? <Text style={styles.checkboxTick}>✓</Text> : null}
                           </View>
                           <Text style={styles.ackText}>
-                            I confirm that I have reviewed this quote returning 0 VND cash or an airline voucher only.
+                            {language === 'vi'
+                              ? 'Tôi xác nhận đã xem báo giá này (hoàn 0 VND tiền mặt hoặc chỉ hoàn voucher hãng).'
+                              : 'I confirm that I have reviewed this quote returning 0 VND cash or an airline voucher only.'}
                           </Text>
                         </TouchableOpacity>
                       )}
@@ -604,7 +660,9 @@ export default function TicketSupportModal({
                         {isProcessing ? (
                           <ActivityIndicator color={isDark ? '#111827' : '#FFFFFF'} />
                         ) : (
-                          <Text style={styles.actionBtnText}>Confirm Cancellation & Refund</Text>
+                          <Text style={styles.actionBtnText}>
+                            {language === 'vi' ? 'Xác nhận hủy & hoàn vé' : 'Confirm Cancellation & Refund'}
+                          </Text>
                         )}
                       </TouchableOpacity>
                     </>
@@ -612,25 +670,27 @@ export default function TicketSupportModal({
                 ) : (
                   <>
                     <View style={styles.quoteCard}>
-                      <Text style={styles.quoteTitle}>Refund Quote</Text>
+                      <Text style={styles.quoteTitle}>{language === 'vi' ? 'Báo giá hoàn vé' : 'Refund Quote'}</Text>
                       <View style={styles.quoteRow}>
-                        <Text style={styles.quoteLabel}>Total Fare Paid:</Text>
+                        <Text style={styles.quoteLabel}>{language === 'vi' ? 'Tổng giá vé đã trả:' : 'Total Fare Paid:'}</Text>
                         <Text style={styles.quoteVal}>{totalPaid.toLocaleString('en-US')} VND</Text>
                       </View>
                       <View style={styles.quoteRow}>
-                        <Text style={styles.quoteLabel}>Airline Cancellation Fee (15%):</Text>
+                        <Text style={styles.quoteLabel}>{language === 'vi' ? 'Phí hủy hãng bay (15%):' : 'Airline Cancellation Fee (15%):'}</Text>
                         <Text style={[styles.quoteVal, { color: '#EF4444' }]}>
                           -{penalty.toLocaleString('en-US')} VND
                         </Text>
                       </View>
                       <View style={[styles.quoteRow, styles.quoteTotalRow]}>
-                        <Text style={styles.quoteTotalLabel}>Net Refund Amount:</Text>
+                        <Text style={styles.quoteTotalLabel}>{language === 'vi' ? 'Số tiền hoàn thực nhận:' : 'Net Refund Amount:'}</Text>
                         <Text style={styles.quoteTotalVal}>{netRefund.toLocaleString('en-US')} VND</Text>
                       </View>
                     </View>
 
                     <Text style={styles.policyNotice}>
-                      ℹ️ In accordance with Duffel API & IATA policies, refunds will be credited to your original payment method within 3-5 business days.
+                      {language === 'vi'
+                        ? 'ℹ️ Theo chính sách Duffel API & IATA, tiền hoàn sẽ được chuyển về phương thức thanh toán ban đầu trong 3–5 ngày làm việc.'
+                        : 'ℹ️ In accordance with Duffel API & IATA policies, refunds will be credited to your original payment method within 3-5 business days.'}
                     </Text>
 
                     <TouchableOpacity
@@ -644,7 +704,9 @@ export default function TicketSupportModal({
                       {isProcessing ? (
                         <ActivityIndicator color={isDark ? '#111827' : '#FFFFFF'} />
                       ) : (
-                        <Text style={styles.actionBtnText}>Confirm Cancellation & Refund</Text>
+                        <Text style={styles.actionBtnText}>
+                          {language === 'vi' ? 'Xác nhận hủy & hoàn vé' : 'Confirm Cancellation & Refund'}
+                        </Text>
                       )}
                     </TouchableOpacity>
                   </>
@@ -657,26 +719,32 @@ export default function TicketSupportModal({
                     {ticket.origin} → {ticket.destination}
                   </Text>
                   <Text style={styles.briefFlightNum}>
-                    Current Flight: {ticket.flightNumber} ({ticket.departureTime ? ticket.departureTime.slice(0, 10) : '2026-10-15'})
+                    {language === 'vi' ? 'Chuyến hiện tại' : 'Current Flight'}: {ticket.flightNumber} ({ticket.departureTime ? ticket.departureTime.slice(0, 10) : '2026-10-15'})
                   </Text>
                   {isSyncedServerOrder && (
                     <Text style={styles.conditionNote}>
-                      Change Policy: {describeCondition(conditions.change_before_departure)}
+                      {language === 'vi' ? 'Chính sách đổi vé' : 'Change Policy'}: {describeCondition(conditions.change_before_departure, t, language)}
                     </Text>
                   )}
                 </View>
 
                 {isSyncedServerOrder && !canChangeOnline ? (
                   <View style={styles.quoteCard}>
-                    <Text style={styles.quoteTitle}>Online Flight Change Unavailable</Text>
+                    <Text style={styles.quoteTitle}>
+                      {language === 'vi' ? 'Không hỗ trợ đổi vé trực tuyến' : 'Online Flight Change Unavailable'}
+                    </Text>
                     <Text style={styles.policyNotice}>
-                      This airline or fare class requires specialist handling to reissue tickets. Submit a request to Nomadix Back-Office below.
+                      {language === 'vi'
+                        ? 'Hãng bay hoặc hạng vé này cần chuyên viên xử lý xuất lại vé. Vui lòng gửi yêu cầu tới Bộ phận hỗ trợ Nomadix bên dưới.'
+                        : 'This airline or fare class requires specialist handling to reissue tickets. Submit a request to Nomadix Back-Office below.'}
                     </Text>
                   </View>
                 ) : isSyncedServerOrder ? (
                   <>
                     <View style={styles.quoteCard}>
-                      <Text style={styles.quoteTitle}>Select New Departure Date (YYYY-MM-DD)</Text>
+                      <Text style={styles.quoteTitle}>
+                        {language === 'vi' ? 'Chọn ngày khởi hành mới (YYYY-MM-DD)' : 'Select New Departure Date (YYYY-MM-DD)'}
+                      </Text>
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
                         <TextInput
                           testID="mob-input-change-date"
@@ -702,7 +770,9 @@ export default function TicketSupportModal({
                           onPress={handleSearchLiveChangeOffers}
                           disabled={isProcessing}
                         >
-                          <Text style={[styles.secondaryBtnText, { color: '#FFFFFF' }]}>Find Options</Text>
+                          <Text style={[styles.secondaryBtnText, { color: '#FFFFFF' }]}>
+                            {language === 'vi' ? 'Tìm lựa chọn' : 'Find Options'}
+                          </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -728,15 +798,20 @@ export default function TicketSupportModal({
                               {offer.flightNumber || ticket.flightNumber} ({offer.departureTime ? offer.departureTime.slice(0, 10) : newDepartureDate})
                             </Text>
                             <Text style={[styles.quoteVal, { color: '#10B981' }]}>
-                              {offer.totalPayableVnd > 0 ? `+${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND` : 'Even Exchange'}
+                              {offer.totalPayableVnd > 0
+                                ? `+${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND`
+                                : (language === 'vi' ? 'Đổi ngang giá' : 'Even Exchange')}
                             </Text>
                           </View>
                           <View testID={`mob-change-offer-breakdown-${offer.id}`} style={{ marginTop: 6, gap: 2 }}>
                             <Text style={styles.quoteLabel}>
-                              Fare Diff: {fareDiffVnd.toLocaleString('en-US')} VND • Airline Penalty: {penaltyVnd.toLocaleString('en-US')} VND
+                              {language === 'vi' ? 'Chênh lệch giá' : 'Fare Diff'}: {fareDiffVnd.toLocaleString('en-US')} VND • {language === 'vi' ? 'Phí phạt hãng' : 'Airline Penalty'}: {penaltyVnd.toLocaleString('en-US')} VND
                             </Text>
                             <Text style={styles.quoteLabel}>
-                              Nomadix Fee: {nomadixFeeVnd.toLocaleString('en-US')} VND{newTotalVnd > 0 ? ` • New Ticket: ${newTotalVnd.toLocaleString('en-US')} VND` : ''}
+                              {language === 'vi' ? 'Phí Nomadix' : 'Nomadix Fee'}: {nomadixFeeVnd.toLocaleString('en-US')} VND
+                              {newTotalVnd > 0
+                                ? ` • ${language === 'vi' ? 'Vé mới' : 'New Ticket'}: ${newTotalVnd.toLocaleString('en-US')} VND`
+                                : ''}
                             </Text>
                           </View>
                           <TouchableOpacity
@@ -747,8 +822,10 @@ export default function TicketSupportModal({
                           >
                             <Text style={styles.actionBtnText}>
                               {offer.totalPayableVnd > 0
-                                ? `Pay ${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND & Confirm`
-                                : 'Confirm Flight Change'}
+                                ? (language === 'vi'
+                                    ? `Thanh toán ${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND & Xác nhận`
+                                    : `Pay ${Number(offer.totalPayableVnd).toLocaleString('en-US')} VND & Confirm`)
+                                : (language === 'vi' ? 'Xác nhận đổi chuyến bay' : 'Confirm Flight Change')}
                             </Text>
                           </TouchableOpacity>
                         </View>
@@ -758,11 +835,19 @@ export default function TicketSupportModal({
                 ) : (
                   <>
                     <View style={styles.quoteCard}>
-                      <Text style={styles.quoteTitle}>Alternative Flight Proposal</Text>
-                      <Text style={styles.quoteLabel}>Available replacement flight: VN-0882 (+3 days later)</Text>
+                      <Text style={styles.quoteTitle}>
+                        {language === 'vi' ? 'Đề xuất chuyến bay thay thế' : 'Alternative Flight Proposal'}
+                      </Text>
+                      <Text style={styles.quoteLabel}>
+                        {language === 'vi'
+                          ? 'Chuyến thay thế khả dụng: VN-0882 (+3 ngày sau)'
+                          : 'Available replacement flight: VN-0882 (+3 days later)'}
+                      </Text>
                       <View style={styles.quoteRow}>
-                        <Text style={styles.quoteLabel}>Fare Difference:</Text>
-                        <Text style={[styles.quoteVal, { color: '#10B981' }]}>0 VND (Free 1st change)</Text>
+                        <Text style={styles.quoteLabel}>{language === 'vi' ? 'Chênh lệch giá vé:' : 'Fare Difference:'}</Text>
+                        <Text style={[styles.quoteVal, { color: '#10B981' }]}>
+                          {language === 'vi' ? '0 VND (Miễn phí đổi lần đầu)' : '0 VND (Free 1st change)'}
+                        </Text>
                       </View>
                     </View>
 
@@ -776,7 +861,9 @@ export default function TicketSupportModal({
                       {isProcessing ? (
                         <ActivityIndicator color={isDark ? '#111827' : '#FFFFFF'} />
                       ) : (
-                        <Text style={styles.actionBtnText}>Confirm Flight Change</Text>
+                        <Text style={styles.actionBtnText}>
+                          {language === 'vi' ? 'Xác nhận đổi chuyến bay' : 'Confirm Flight Change'}
+                        </Text>
                       )}
                     </TouchableOpacity>
                   </>
@@ -787,11 +874,15 @@ export default function TicketSupportModal({
             {isSyncedServerOrder && (
               <View style={[styles.splitNoticeCard, { marginTop: 8, marginBottom: 16 }]}>
                 <Text style={styles.splitNoticeText}>
-                  Online cancellation applies to the entire booking. Need to cancel/change 1 passenger, split 1 leg, or correct a passenger name?
+                  {language === 'vi'
+                    ? 'Hủy trực tuyến áp dụng cho toàn bộ mã đặt chỗ. Cần hủy/đổi 1 hành khách, tách 1 chặng bay hoặc sửa tên hành khách?'
+                    : 'Online cancellation applies to the entire booking. Need to cancel/change 1 passenger, split 1 leg, or correct a passenger name?'}
                 </Text>
                 {splitSubmittedTicket ? (
                   <Text style={styles.splitDoneText}>
-                    Back-Office request submitted ({splitSubmittedTicket}).
+                    {language === 'vi'
+                      ? `Đã gửi yêu cầu hỗ trợ (${splitSubmittedTicket}).`
+                      : `Back-Office request submitted (${splitSubmittedTicket}).`}
                   </Text>
                 ) : (
                   <TouchableOpacity
@@ -800,7 +891,9 @@ export default function TicketSupportModal({
                     onPress={handleRequestPartialSplit}
                     disabled={isProcessing}
                   >
-                    <Text style={styles.secondaryBtnText}>Request Split 1 Passenger / 1 Leg</Text>
+                    <Text style={styles.secondaryBtnText}>
+                      {language === 'vi' ? 'Yêu cầu tách 1 khách / 1 chặng' : 'Request Split 1 Passenger / 1 Leg'}
+                    </Text>
                   </TouchableOpacity>
                 )}
               </View>

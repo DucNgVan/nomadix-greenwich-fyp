@@ -18,8 +18,10 @@ import { REDESIGN_THEME } from '../../theme/designTokens';
 import PhoneNumberInput from '../../components/common/PhoneNumberInput';
 import LucideIcon from '../../components/common/LucideIcon';
 import { pickImageFromDevice } from '../../utils/imagePicker.util';
+import { useT } from '../../stores/language.store';
 
 export default function AccountSettingsModal({ visible, onClose }) {
+  const { t, language } = useT();
   const { user, updateProfile, changePassword } = useAuthStore();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
@@ -53,7 +55,7 @@ export default function AccountSettingsModal({ visible, onClose }) {
         quality: 0.45,
       });
       if (picked?.error) {
-        Alert.alert('Photo Access', picked.error);
+        Alert.alert(language === 'vi' ? 'Quyền truy cập ảnh' : 'Photo Access', picked.error);
         return;
       }
       if (picked?.canceled) return;
@@ -61,14 +63,20 @@ export default function AccountSettingsModal({ visible, onClose }) {
         picked?.dataUri ||
         (picked?.base64 ? `data:image/jpeg;base64,${picked.base64}` : null);
       if (!dataUri) {
-        Alert.alert('Photo Error', 'Could not read the selected photo. Please try another image.');
+        Alert.alert(
+          language === 'vi' ? 'Lỗi ảnh' : 'Photo Error',
+          language === 'vi' ? 'Không thể đọc ảnh đã chọn. Vui lòng thử ảnh khác.' : 'Could not read the selected photo. Please try another image.'
+        );
         return;
       }
       if (typeof updateProfile === 'function') {
         await updateProfile({ avatarFileData: dataUri });
       }
     } catch (err) {
-      Alert.alert('Upload Failed', err?.message || 'Unable to update your profile photo right now.');
+      Alert.alert(
+        language === 'vi' ? 'Tải ảnh thất bại' : 'Upload Failed',
+        err?.message || (language === 'vi' ? 'Hiện chưa thể cập nhật ảnh đại diện.' : 'Unable to update your profile photo right now.')
+      );
     } finally {
       setAvatarUpdating(false);
     }
@@ -87,7 +95,10 @@ export default function AccountSettingsModal({ visible, onClose }) {
 
   const handleSave = async () => {
     if (newPassword && newPassword !== confirmPassword) {
-      Alert.alert('Error', 'New passwords do not match');
+      Alert.alert(
+        language === 'vi' ? 'Lỗi' : 'Error',
+        language === 'vi' ? 'Mật khẩu mới không khớp' : 'New passwords do not match'
+      );
       return;
     }
 
@@ -135,7 +146,7 @@ export default function AccountSettingsModal({ visible, onClose }) {
         >
           <ChevronLeftIcon size={20} color={textColor} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textColor }]}>Account Settings</Text>
+        <Text style={[styles.headerTitle, { color: textColor }]}>{t('account.settingsTitle')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -151,14 +162,18 @@ export default function AccountSettingsModal({ visible, onClose }) {
               </View>
             )}
             <View style={{ flex: 1, marginLeft: 14 }}>
-              <Text style={[styles.avatarNameText, { color: textColor }]}>{fullName || user?.fullName || 'Nomadix Traveler'}</Text>
+              <Text style={[styles.avatarNameText, { color: textColor }]}>
+                {fullName || user?.fullName || (language === 'vi' ? 'Du khách Nomadix' : 'Nomadix Traveler')}
+              </Text>
               {user?.authProvider === 'google' ? (
-                <Text style={[styles.avatarBadgeText, { color: '#0B7A75' }]}>✓ Google Account Verified</Text>
+                <Text style={[styles.avatarBadgeText, { color: '#0B7A75' }]}>
+                  {language === 'vi' ? '✓ Đã xác thực Google' : '✓ Google Account Verified'}
+                </Text>
               ) : null}
               <TouchableOpacity
                 testID="account-change-avatar-btn"
                 accessibilityRole="button"
-                accessibilityLabel="Change profile photo"
+                accessibilityLabel={language === 'vi' ? 'Đổi ảnh đại diện' : 'Change profile photo'}
                 onPress={handleChangeAvatar}
                 disabled={avatarUpdating}
                 style={{
@@ -177,28 +192,28 @@ export default function AccountSettingsModal({ visible, onClose }) {
               >
                 <LucideIcon name="camera" size={12} color="#0B7A75" />
                 <Text style={{ fontSize: 11.5, fontWeight: '800', color: textColor }}>
-                  {avatarUpdating ? 'Updating...' : 'Change Photo'}
+                  {avatarUpdating ? (language === 'vi' ? 'Đang cập nhật...' : 'Updating...') : (language === 'vi' ? 'Đổi ảnh' : 'Change Photo')}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
           {/* Section: Profile Information */}
-          <Text style={[styles.sectionTitle, { color: textMuted }]}>PROFILE INFORMATION</Text>
+          <Text style={[styles.sectionTitle, { color: textMuted }]}>{t('account.profileInfoUpper')}</Text>
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             <View style={styles.inputGroup}>
-              <Text style={[styles.label, { color: textMuted }]}>Full Name</Text>
+              <Text style={[styles.label, { color: textMuted }]}>{language === 'vi' ? 'Họ và tên' : 'Full Name'}</Text>
               <TextInput
                 style={[styles.input, { backgroundColor: inputBg, color: textColor, borderColor }]}
                 value={fullName}
                 onChangeText={setFullName}
-                placeholder="Enter your full name"
+                placeholder={t('account.enterFullName')}
                 placeholderTextColor={textMuted}
               />
             </View>
 
             <View style={[styles.inputGroup, { marginTop: 14 }]}>
-              <Text style={[styles.label, { color: textMuted }]}>Date of Birth</Text>
+              <Text style={[styles.label, { color: textMuted }]}>{language === 'vi' ? 'Ngày sinh' : 'Date of Birth'}</Text>
               <TextInput
                 style={[styles.input, { backgroundColor: inputBg, color: textColor, borderColor }]}
                 value={dateOfBirth}
@@ -210,24 +225,24 @@ export default function AccountSettingsModal({ visible, onClose }) {
           </View>
 
           {/* Section: Contact Details */}
-          <Text style={[styles.sectionTitle, { color: textMuted }]}>CONTACT DETAILS</Text>
+          <Text style={[styles.sectionTitle, { color: textMuted }]}>{t('account.contactDetailsUpper')}</Text>
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             <View style={styles.inputGroup}>
               <PhoneNumberInput
-                label="Phone Number"
+                label={language === 'vi' ? 'Số điện thoại' : 'Phone Number'}
                 value={phone}
                 onChangeText={setPhone}
-                placeholder="Enter phone number"
+                placeholder={language === 'vi' ? 'Nhập số điện thoại' : 'Enter phone number'}
               />
             </View>
 
             <View style={[styles.inputGroup, { marginTop: 14 }]}>
-              <Text style={[styles.label, { color: textMuted }]}>Email Address</Text>
+              <Text style={[styles.label, { color: textMuted }]}>{language === 'vi' ? 'Địa chỉ Email' : 'Email Address'}</Text>
               <TextInput
                 style={[styles.input, { backgroundColor: inputBg, color: textColor, borderColor }]}
                 value={email}
                 onChangeText={setEmail}
-                placeholder="Enter your email"
+                placeholder={language === 'vi' ? 'Nhập email của bạn' : 'Enter your email'}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 placeholderTextColor={textMuted}
@@ -236,30 +251,30 @@ export default function AccountSettingsModal({ visible, onClose }) {
           </View>
 
           {/* Section: Security */}
-          <Text style={[styles.sectionTitle, { color: textMuted }]}>SECURITY</Text>
+          <Text style={[styles.sectionTitle, { color: textMuted }]}>{language === 'vi' ? 'BẢO MẬT' : 'SECURITY'}</Text>
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             {[
               {
                 key: 'current',
                 testID: 'account-current-password-input',
-                label: 'Current Password',
-                placeholder: 'Current password',
+                label: language === 'vi' ? 'Mật khẩu hiện tại' : 'Current Password',
+                placeholder: language === 'vi' ? 'Mật khẩu hiện tại' : 'Current password',
                 value: currentPassword,
                 onChangeText: setCurrentPassword,
               },
               {
                 key: 'next',
                 testID: 'account-new-password-input',
-                label: 'New Password',
-                placeholder: 'New password (min 8 characters)',
+                label: language === 'vi' ? 'Mật khẩu mới' : 'New Password',
+                placeholder: language === 'vi' ? 'Mật khẩu mới (tối thiểu 8 ký tự)' : 'New password (min 8 characters)',
                 value: newPassword,
                 onChangeText: setNewPassword,
               },
               {
                 key: 'confirm',
                 testID: 'account-confirm-password-input',
-                label: 'Confirm New Password',
-                placeholder: 'Confirm new password',
+                label: language === 'vi' ? 'Xác nhận mật khẩu mới' : 'Confirm New Password',
+                placeholder: language === 'vi' ? 'Nhập lại mật khẩu mới' : 'Confirm new password',
                 value: confirmPassword,
                 onChangeText: setConfirmPassword,
               },
@@ -285,7 +300,7 @@ export default function AccountSettingsModal({ visible, onClose }) {
                     <TouchableOpacity
                       testID={`${field.testID}-toggle-visibility`}
                       accessibilityRole="button"
-                      accessibilityLabel={isShown ? 'Hide password' : 'Show password'}
+                      accessibilityLabel={isShown ? (language === 'vi' ? 'Ẩn mật khẩu' : 'Hide password') : (language === 'vi' ? 'Hiện mật khẩu' : 'Show password')}
                       onPress={() => togglePasswordVisibility(field.key)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       style={styles.eyeToggleBtn}
@@ -315,10 +330,10 @@ export default function AccountSettingsModal({ visible, onClose }) {
             {savedSuccess ? (
               <View style={styles.btnRow}>
                 <CheckIcon size={20} color="#FFFFFF" />
-                <Text style={styles.saveBtnText}>Changes Saved</Text>
+                <Text style={styles.saveBtnText}>{language === 'vi' ? 'Đã lưu thay đổi' : 'Changes Saved'}</Text>
               </View>
             ) : (
-              <Text style={styles.saveBtnText}>Save Changes</Text>
+              <Text style={styles.saveBtnText}>{language === 'vi' ? 'Lưu thay đổi' : 'Save Changes'}</Text>
             )}
           </TouchableOpacity>
         </ScrollView>

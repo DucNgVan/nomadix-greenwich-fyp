@@ -9,9 +9,10 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { SupportMessage, SupportTicket, useSupportStore } from '../../stores/support.store';
+import { SupportMessage, SupportTicket, localizeKbArticle, useSupportStore } from '../../stores/support.store';
 import { useBookingStore } from '../../stores/booking.store';
 import { subscribeSocketEvent } from '../../realtime/socket';
+import { useT } from '../../stores/language.store';
 
 interface Props {
   visible: boolean;
@@ -28,6 +29,8 @@ export default function HelpSupportModal({
   initialTab,
   initialTicketId = null,
 }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const {
     kbArticles,
     tickets,
@@ -75,8 +78,12 @@ export default function HelpSupportModal({
       if (ref) {
         opts.push({
           ref,
-          label: `Flight ${ref} (${t.flight?.origin || 'SGN'} -> ${t.flight?.destination || 'HAN'})`,
-          summary: `${t.flight?.origin || 'SGN'} -> ${t.flight?.destination || 'HAN'} · ${t.flight?.airlineName || 'Flight'}`,
+          label: isVi
+            ? `Chuyến bay ${ref} (${t.flight?.origin || 'SGN'} -> ${t.flight?.destination || 'HAN'})`
+            : `Flight ${ref} (${t.flight?.origin || 'SGN'} -> ${t.flight?.destination || 'HAN'})`,
+          summary: `${t.flight?.origin || 'SGN'} -> ${t.flight?.destination || 'HAN'} · ${
+            t.flight?.airlineName || (isVi ? 'Chuyến bay' : 'Flight')
+          }`,
           amount: Number(t.totalAmount || 0),
           defaultCategory: 'FLIGHT_BOOKING',
         });
@@ -87,15 +94,19 @@ export default function HelpSupportModal({
       if (ref) {
         opts.push({
           ref,
-          label: `Hotel ${ref} (${h.hotel?.name || 'Stay'})`,
-          summary: `${h.hotel?.name || 'Hotel Reservation'} · ${h.hotel?.city || ''}`,
+          label: isVi
+            ? `Khách sạn ${ref} (${h.hotel?.name || 'Lưu trú'})`
+            : `Hotel ${ref} (${h.hotel?.name || 'Stay'})`,
+          summary: `${h.hotel?.name || (isVi ? 'Đặt phòng khách sạn' : 'Hotel Reservation')} · ${
+            h.hotel?.city || ''
+          }`,
           amount: Number(h.totalAmount || 0),
           defaultCategory: 'HOTEL_BOOKING',
         });
       }
     });
     return opts;
-  }, [bookedTickets, bookedHotels]);
+  }, [bookedTickets, bookedHotels, isVi]);
 
   useEffect(() => {
     if (!visible) return;
@@ -137,7 +148,7 @@ export default function HelpSupportModal({
       unsubReply();
       unsubUpdate();
     };
-  }, [visible, fetchKb, fetchTickets, appendRealtimeTicketReply, upsertRealtimeTicket]);
+  }, [visible, language, fetchKb, fetchTickets, appendRealtimeTicketReply, upsertRealtimeTicket]);
 
   const effectiveTicketId = activeTicketId || tickets[0]?.id || null;
 
@@ -156,12 +167,13 @@ export default function HelpSupportModal({
   }, [visible, tab, effectiveTicketId, syncTicketDetails]);
 
   const filteredKb = useMemo(() => {
+    const localized = kbArticles.map((art) => localizeKbArticle(art, language));
     const q = kbQuery.trim().toLowerCase();
-    if (!q) return kbArticles;
-    return kbArticles.filter((a) =>
+    if (!q) return localized;
+    return localized.filter((a) =>
       `${a.category} ${a.title} ${a.summary}`.toLowerCase().includes(q)
     );
-  }, [kbArticles, kbQuery]);
+  }, [kbArticles, kbQuery, language]);
 
   if (!visible) return null;
 
@@ -204,10 +216,14 @@ export default function HelpSupportModal({
         setActiveTicketId(res.ticket.id);
       }
       setTicketSuccess(
-        `Live Support Ticket ${res.ticket?.ticketNumber ? `(${res.ticket.ticketNumber}) ` : ''}created! Agents will reply in real time.`
+        isVi
+          ? `Đã tạo phiếu hỗ trợ trực tuyến ${res.ticket?.ticketNumber ? `(${res.ticket.ticketNumber}) ` : ''}! Nhân viên hỗ trợ sẽ phản hồi theo thời gian thực.`
+          : `Live Support Ticket ${res.ticket?.ticketNumber ? `(${res.ticket.ticketNumber}) ` : ''}created! Agents will reply in real time.`
       );
     } else {
-      setTicketError(res.error || 'Could not submit ticket.');
+      setTicketError(
+        res.error || (isVi ? 'Không thể gửi phiếu hỗ trợ.' : 'Could not submit ticket.')
+      );
     }
   };
 
@@ -227,13 +243,16 @@ export default function HelpSupportModal({
         <div className="px-6 py-4 border-b border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B7A75]">
-              3-Tier Support Hub
+              {isVi ? 'Trung tâm hỗ trợ 3 tầng' : '3-Tier Support Hub'}
             </p>
-            <h2 className="text-lg font-extrabold">Help &amp; Support Center</h2>
+            <h2 className="text-lg font-extrabold">
+              {isVi ? 'Trung tâm Trợ giúp & Hỗ trợ' : 'Help & Support Center'}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={isVi ? 'Đóng' : 'Close'}
             className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
@@ -252,7 +271,8 @@ export default function HelpSupportModal({
                 : 'bg-[#F5F6F2] dark:bg-[#121316] text-slate-600 dark:text-slate-300'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" /> 1. Knowledge Base
+            <BookOpen className="w-3.5 h-3.5" />{' '}
+            {isVi ? '1. Kho kiến thức' : '1. Knowledge Base'}
           </button>
           <button
             type="button"
@@ -264,7 +284,8 @@ export default function HelpSupportModal({
                 : 'bg-[#F5F6F2] dark:bg-[#121316] text-slate-600 dark:text-slate-300'
             }`}
           >
-            <Bot className="w-3.5 h-3.5" /> 2. RAG AI Support Chat
+            <Bot className="w-3.5 h-3.5" />{' '}
+            {isVi ? '2. Chat AI Hỗ trợ' : '2. RAG AI Support Chat'}
           </button>
           <button
             type="button"
@@ -276,7 +297,10 @@ export default function HelpSupportModal({
                 : 'bg-[#F5F6F2] dark:bg-[#121316] text-slate-600 dark:text-slate-300'
             }`}
           >
-            <Headphones className="w-3.5 h-3.5" /> 3. Live Tickets ({tickets.length})
+            <Headphones className="w-3.5 h-3.5" />{' '}
+            {isVi
+              ? `3. Phiếu hỗ trợ (${tickets.length})`
+              : `3. Live Tickets (${tickets.length})`}
           </button>
         </div>
 
@@ -291,7 +315,11 @@ export default function HelpSupportModal({
                   type="text"
                   value={kbQuery}
                   onChange={(e) => setKbQuery(e.target.value)}
-                  placeholder="Search 7 categories (Flights, AI Planner, Bill Split, Privacy...)"
+                  placeholder={
+                    isVi
+                      ? 'Tìm trong 7 chuyên mục (Chuyến bay, AI Lập lịch trình, Chia hóa đơn, Riêng tư...)'
+                      : 'Search 7 categories (Flights, AI Planner, Bill Split, Privacy...)'
+                  }
                   className="w-full h-10 pl-10 pr-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-medium"
                 />
               </div>
@@ -318,7 +346,9 @@ export default function HelpSupportModal({
               <div className="rounded-2xl bg-[#F5F6F2] dark:bg-[#121316] p-4 min-h-[240px] max-h-[340px] overflow-y-auto space-y-3">
                 {aiHistory.length === 0 ? (
                   <p className="text-xs text-slate-500 text-center py-8">
-                    Ask our RAG AI Support Assistant anything about Nomadix (bookings, boarding passes, refunds, bill splitting, or privacy).
+                    {isVi
+                      ? 'Hỏi Trợ lý Hỗ trợ AI về bất kỳ vấn đề nào của Nomadix (đặt vé, thẻ lên tàu bay, hoàn tiền, chia hóa đơn hoặc quyền riêng tư).'
+                      : 'Ask our RAG AI Support Assistant anything about Nomadix (bookings, boarding passes, refunds, bill splitting, or privacy).'}
                   </p>
                 ) : (
                   aiHistory.map((entry) => (
@@ -343,14 +373,15 @@ export default function HelpSupportModal({
                               onClick={() => markAiDeflected(entry.id)}
                               className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1"
                             >
-                              <CheckCircle2 className="w-3 h-3" /> Solved!
+                              <CheckCircle2 className="w-3 h-3" />{' '}
+                              {isVi ? 'Đã giải quyết!' : 'Solved!'}
                             </button>
                             <button
                               type="button"
                               onClick={() => setTab('tickets')}
                               className="text-[10px] font-bold text-[#0B7A75] hover:underline"
                             >
-                              Still need a Live Agent →
+                              {isVi ? 'Vẫn cần nhân viên hỗ trợ →' : 'Still need a Live Agent →'}
                             </button>
                           </div>
                         )}
@@ -366,7 +397,11 @@ export default function HelpSupportModal({
                   data-testid="web-support-ai-input"
                   value={aiQuestion}
                   onChange={(e) => setAiQuestion(e.target.value)}
-                  placeholder="Ask AI Support (e.g. Where is my boarding pass?)"
+                  placeholder={
+                    isVi
+                      ? 'Hỏi AI Hỗ trợ (VD: Thẻ lên máy bay của tôi ở đâu?)'
+                      : 'Ask AI Support (e.g. Where is my boarding pass?)'
+                  }
                   className="flex-1 h-10 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-medium"
                 />
                 <button
@@ -375,7 +410,15 @@ export default function HelpSupportModal({
                   className="h-10 px-4 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{isAskingAi ? 'Thinking...' : 'Ask AI'}</span>
+                  <span>
+                    {isAskingAi
+                      ? isVi
+                        ? 'Đang suy nghĩ...'
+                        : 'Thinking...'
+                      : isVi
+                      ? 'Hỏi AI'
+                      : 'Ask AI'}
+                  </span>
                 </button>
               </form>
             </div>
@@ -386,7 +429,7 @@ export default function HelpSupportModal({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
               <form onSubmit={handleCreateTicket} className="md:col-span-5 space-y-3">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Open New Live Ticket
+                  {isVi ? 'Mở phiếu hỗ trợ mới' : 'Open New Live Ticket'}
                 </h4>
                 {ticketError && (
                   <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs font-bold text-red-700 dark:text-red-300 flex items-start gap-2">
@@ -405,7 +448,9 @@ export default function HelpSupportModal({
                   onChange={(e) => setSelectedBookingRef(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold"
                 >
-                  <option value="GENERAL">No linked booking (General inquiry)</option>
+                  <option value="GENERAL">
+                    {isVi ? 'Không gắn đặt chỗ (Yêu cầu chung)' : 'No linked booking (General inquiry)'}
+                  </option>
                   {bookingOptions.map((opt) => (
                     <option key={opt.ref} value={opt.ref}>
                       {opt.label}
@@ -417,7 +462,7 @@ export default function HelpSupportModal({
                   data-testid="web-ticket-subject-input"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Subject (e.g. Flight date change)"
+                  placeholder={isVi ? 'Chủ đề (VD: Đổi ngày bay)' : 'Subject (e.g. Flight date change)'}
                   className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-semibold"
                 />
                 <select
@@ -426,17 +471,27 @@ export default function HelpSupportModal({
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold"
                 >
-                  <option value="FLIGHT_BOOKING">Flight Booking</option>
-                  <option value="HOTEL_BOOKING">Hotel Booking</option>
-                  <option value="REFUND_REQUEST">Payment / Refund Request</option>
-                  <option value="TECHNICAL">Technical Issue</option>
+                  <option value="FLIGHT_BOOKING">
+                    {isVi ? 'Đặt vé máy bay' : 'Flight Booking'}
+                  </option>
+                  <option value="HOTEL_BOOKING">
+                    {isVi ? 'Đặt phòng khách sạn' : 'Hotel Booking'}
+                  </option>
+                  <option value="REFUND_REQUEST">
+                    {isVi ? 'Thanh toán / Yêu cầu hoàn tiền' : 'Payment / Refund Request'}
+                  </option>
+                  <option value="TECHNICAL">{isVi ? 'Sự cố kỹ thuật' : 'Technical Issue'}</option>
                 </select>
                 <textarea
                   data-testid="web-ticket-message-input"
                   rows={3}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Describe your issue & PNR/Voucher if applicable..."
+                  placeholder={
+                    isVi
+                      ? 'Mô tả vấn đề & mã PNR/Voucher nếu có...'
+                      : 'Describe your issue & PNR/Voucher if applicable...'
+                  }
                   className="w-full p-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
                 />
                 <button
@@ -444,17 +499,17 @@ export default function HelpSupportModal({
                   data-testid="web-ticket-submit-btn"
                   className="w-full h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
                 >
-                  Submit Live Ticket
+                  {isVi ? 'Gửi phiếu hỗ trợ' : 'Submit Live Ticket'}
                 </button>
               </form>
 
               <div className="md:col-span-7 space-y-3">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Your Tickets ({tickets.length})
+                  {isVi ? `Phiếu hỗ trợ của bạn (${tickets.length})` : `Your Tickets (${tickets.length})`}
                 </h4>
                 {tickets.length === 0 ? (
                   <p className="text-xs text-slate-500 py-6 text-center">
-                    No support tickets opened yet.
+                    {isVi ? 'Chưa có phiếu hỗ trợ nào được tạo.' : 'No support tickets opened yet.'}
                   </p>
                 ) : (
                   <div className="space-y-2.5">
@@ -479,7 +534,19 @@ export default function HelpSupportModal({
                             <span className="text-xs font-extrabold truncate">{t.subject}</span>
                           </div>
                           <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-[#2A2D35] text-[10px] font-extrabold shrink-0">
-                            {t.refundStatus === 'APPROVED' ? 'REFUND APPROVED' : t.status}
+                            {t.refundStatus === 'APPROVED'
+                              ? isVi
+                                ? 'ĐÃ DUYỆT HOÀN TIỀN'
+                                : 'REFUND APPROVED'
+                              : isVi
+                              ? t.status === 'OPEN'
+                                ? 'ĐANG MỞ'
+                                : t.status === 'RESOLVED' || t.status === 'CLOSED'
+                                ? 'ĐÃ XỬ LÝ'
+                                : t.status === 'IN_PROGRESS'
+                                ? 'ĐANG XỬ LÝ'
+                                : t.status
+                              : t.status}
                           </span>
                         </div>
                         {(t.bookingRef || t.assignedAgent) && (
@@ -489,7 +556,11 @@ export default function HelpSupportModal({
                                 PNR: {t.bookingRef}
                               </span>
                             )}
-                            {t.assignedAgent && <span>· Agent: {t.assignedAgent}</span>}
+                            {t.assignedAgent && (
+                              <span>
+                                · {isVi ? 'Nhân viên' : 'Agent'}: {t.assignedAgent}
+                              </span>
+                            )}
                           </div>
                         )}
                       </button>
@@ -501,7 +572,7 @@ export default function HelpSupportModal({
                           {(selectedTicket.messages || []).map((m) => (
                             <div key={m.id} className="text-xs">
                               <strong className="text-[#0B7A75]">
-                                {m.senderName || m.senderRole || m.sender || 'USER'}:
+                                {m.senderName || m.senderRole || m.sender || (isVi ? 'NGƯỜI DÙNG' : 'USER')}:
                               </strong>{' '}
                               {m.message || m.text}
                             </div>
@@ -520,14 +591,14 @@ export default function HelpSupportModal({
                             type="text"
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
-                            placeholder="Reply to agent..."
+                            placeholder={isVi ? 'Phản hồi nhân viên hỗ trợ...' : 'Reply to agent...'}
                             className="flex-1 h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
                           />
                           <button
                             type="submit"
                             className="px-3 h-9 rounded-lg bg-[#0B7A75] text-white text-xs font-extrabold"
                           >
-                            Send
+                            {isVi ? 'Gửi' : 'Send'}
                           </button>
                         </form>
                       </div>

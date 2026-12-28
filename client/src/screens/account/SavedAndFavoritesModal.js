@@ -8,7 +8,7 @@ import LucideIcon from '../../components/common/LucideIcon';
 import LocationDetailModal from '../../components/explore/LocationDetailModal';
 
 export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -69,12 +69,14 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
         <View style={[styles.emptyBox, { backgroundColor: cardBg, borderColor }]}>
           <LucideIcon name={modeType === 'liked' ? 'heart' : 'bookmark'} size={28} color={textMuted} />
           <Text style={[styles.emptyTitle, { color: textColor }]}>
-            {modeType === 'liked' ? 'No Liked Plans Yet' : 'No Saved Plans Yet'}
+            {modeType === 'liked'
+              ? (language === 'vi' ? 'Chưa có lịch trình yêu thích' : 'No Liked Plans Yet')
+              : (language === 'vi' ? 'Chưa có lịch trình đã lưu' : 'No Saved Plans Yet')}
           </Text>
           <Text style={[styles.emptySub, { color: textMuted }]}>
             {modeType === 'liked'
-              ? 'Tap the heart on verified travel blueprints in Explore.'
-              : 'Bookmark routes in Explore to access them cleanly here.'}
+              ? (language === 'vi' ? 'Chạm biểu tượng trái tim ở lịch trình mẫu trong mục Khám phá.' : 'Tap the heart on verified travel blueprints in Explore.')
+              : (language === 'vi' ? 'Đánh dấu lịch trình trong mục Khám phá để truy cập nhanh tại đây.' : 'Bookmark routes in Explore to access them cleanly here.')}
           </Text>
         </View>
       );
@@ -86,7 +88,7 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
           <View style={{ flex: 1 }}>
             <Text style={[styles.itemTitle, { color: textColor }]}>{bp.title}</Text>
             <Text style={[styles.itemSub, { color: textMuted }]}>
-              {bp.destinationCity} · {bp.totalDays || 1}D · {bp.stopCount || 0} stops
+              {bp.destinationCity} · {bp.totalDays || 1}{language === 'vi' ? 'N' : 'D'} · {bp.stopCount || 0} {t('plan.stops')}
             </Text>
           </View>
           <TouchableOpacity
@@ -108,7 +110,7 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
           activeOpacity={0.85}
         >
           <LucideIcon name="sparkles" size={14} color="#FFFFFF" />
-          <Text style={styles.usePlanBtnText}>Use This Plan</Text>
+          <Text style={styles.usePlanBtnText}>{t('account.useThisPlan')}</Text>
         </TouchableOpacity>
       </View>
     ));
@@ -124,16 +126,18 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
         >
           <LucideIcon name="arrow-left" size={18} color={textColor} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textColor }]}>Saved &amp; Favorites</Text>
+        <Text style={[styles.headerTitle, { color: textColor }]}>
+          {language === 'vi' ? 'Đã lưu & Yêu thích' : 'Saved & Favorites'}
+        </Text>
         <View style={{ width: 42 }} />
       </View>
 
       <View style={styles.bodyPad}>
         <View style={[styles.segmentBar, { backgroundColor: isDark ? '#1C1D21' : '#E2E8F0' }]}>
           {[
-            { id: 'plans', label: `Saved Plans (${savedBlueprints.length})` },
-            { id: 'liked', label: `Liked Plans (${likedBlueprints.length})` },
-            { id: 'places', label: `Saved Places (${favoritePlaces.length})` },
+            { id: 'plans', label: `${language === 'vi' ? 'Lịch trình đã lưu' : 'Saved Plans'} (${savedBlueprints.length})` },
+            { id: 'liked', label: `${language === 'vi' ? 'Đã thích' : 'Liked Plans'} (${likedBlueprints.length})` },
+            { id: 'places', label: `${language === 'vi' ? 'Địa điểm đã lưu' : 'Saved Places'} (${favoritePlaces.length})` },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -168,9 +172,11 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
           favoritePlaces.length === 0 ? (
             <View style={[styles.emptyBox, { backgroundColor: cardBg, borderColor }]}>
               <LucideIcon name="map-pin" size={28} color={textMuted} />
-              <Text style={[styles.emptyTitle, { color: textColor }]}>No Favorite Places Yet</Text>
+              <Text style={[styles.emptyTitle, { color: textColor }]}>{t('account.noFavoritePlaces')}</Text>
               <Text style={[styles.emptySub, { color: textMuted }]}>
-                Tap any destination photo or use Explore → Locate to favorite spots for your next Plan.
+                {language === 'vi'
+                  ? 'Chạm vào ảnh địa điểm hoặc mở Khám phá → Địa điểm để lưu nơi yêu thích cho chuyến đi.'
+                  : 'Tap any destination photo or use Explore → Locate to favorite spots for your next Plan.'}
               </Text>
             </View>
           ) : (
@@ -192,7 +198,7 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
                     {pl.name}
                   </Text>
                   <Text style={[styles.itemSub, { color: textMuted }]} numberOfLines={1}>
-                    {pl.city || 'Worldwide'} · {translateLocateCategory(pl.category, t)}
+                    {pl.city || (language === 'vi' ? 'Toàn cầu' : 'Worldwide')} · {translateLocateCategory(pl.category, t)}
                   </Text>
                 </View>
                 <TouchableOpacity

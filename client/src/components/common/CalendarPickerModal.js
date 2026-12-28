@@ -10,26 +10,49 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
-const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS_OF_WEEK_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS_OF_WEEK_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
-const MONTH_NAMES = [
+const MONTH_NAMES_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
+const MONTH_NAMES_VI = [
+  'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
+  'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'
+];
+
+function parseCalendarInput(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return dateStr ? new Date(dateStr) : new Date(2026, 9, 15);
+}
 
 export default function CalendarPickerModal({
   visible = false,
   selectedDate = '2026-10-15',
   onSelectDate,
   onClose,
-  title = 'Select Departure Date',
+  title,
   minDate,
   testID,
 }) {
+  const { language } = useT();
+  const isVi = language === 'vi';
+  const DAYS_OF_WEEK = isVi ? DAYS_OF_WEEK_VI : DAYS_OF_WEEK_EN;
+  const MONTH_NAMES = isVi ? MONTH_NAMES_VI : MONTH_NAMES_EN;
+  const resolvedTitle = title || (isVi ? 'Chọn ngày khởi hành' : 'Select Departure Date');
   const { colors: themeColors } = useThemeStore();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
-  const todayStr = new Date().toISOString().split('T')[0];
+  const toLocalYyyyMmDd = (d = new Date()) => {
+    const yr = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const da = String(d.getDate()).padStart(2, '0');
+    return `${yr}-${mo}-${da}`;
+  };
+  const todayStr = toLocalYyyyMmDd(new Date());
   const effectiveMinDate =
     minDate !== undefined
       ? minDate
@@ -37,8 +60,8 @@ export default function CalendarPickerModal({
       ? selectedDate
       : todayStr;
 
-  // Parse initial year and month
-  const initialDate = selectedDate ? new Date(selectedDate) : new Date(2026, 9, 15);
+  // Parse initial year and month safely without UTC shift
+  const initialDate = parseCalendarInput(selectedDate);
   const [currentYear, setCurrentYear] = useState(
     isNaN(initialDate.getFullYear()) ? 2026 : initialDate.getFullYear()
   );
@@ -111,7 +134,7 @@ export default function CalendarPickerModal({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.title}>{resolvedTitle}</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} testID="cal-close-btn">
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>

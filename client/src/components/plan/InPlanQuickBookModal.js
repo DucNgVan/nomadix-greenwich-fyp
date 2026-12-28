@@ -41,7 +41,7 @@ export default function InPlanQuickBookModal({
   const { mode, colors: themeColors } = useThemeStore();
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
-  const { t } = useT();
+  const { t, language } = useT();
   const isDark = mode === 'dark';
   const authUser = useAuthStore((s) => s?.user);
   const {
@@ -152,11 +152,15 @@ export default function InPlanQuickBookModal({
       if (quickCardNumber.replace(/\D/g, '').length >= 12 && typeof addCard === 'function') {
         cardToUse = addCard({
           cardNumber: quickCardNumber,
-          cardHolder: quickCardHolder || authUser?.fullName || 'GUEST TRAVELER',
+          cardHolder: quickCardHolder || authUser?.fullName || (language === 'vi' ? 'KHÁCH DU LỊCH' : 'GUEST TRAVELER'),
           expiryDate: '12/28',
         });
       } else {
-        setPayError('Please add a payment card to complete booking.');
+        setPayError(
+          language === 'vi'
+            ? 'Vui lòng thêm thẻ thanh toán để hoàn tất đặt chỗ.'
+            : 'Please add a payment card to complete booking.'
+        );
         return;
       }
     }
@@ -178,7 +182,7 @@ export default function InPlanQuickBookModal({
         });
         const ticket = bookFlightSandbox?.(
           selectedFlight,
-          { fullName: authUser?.fullName || 'Traveler', email: authUser?.email || '' },
+          { fullName: authUser?.fullName || (language === 'vi' ? 'Hành khách' : 'Traveler'), email: authUser?.email || '' },
           null,
           [],
           flightTotal,
@@ -197,14 +201,16 @@ export default function InPlanQuickBookModal({
           currency: selectedHotel.currency || 'VND',
           paymentMethod,
           cardLast4: paymentMethod === 'VNPAY' ? undefined : cardToUse?.last4,
-          description: `${selectedHotel.name || selectedHotel.hotelName} (${nights} nights)`,
+          description: `${selectedHotel.name || selectedHotel.hotelName} (${nights} ${
+            language === 'vi' ? 'đêm' : nights === 1 ? 'night' : 'nights'
+          })`,
         });
         const stay = bookHotelSandbox?.(
           {
             ...selectedHotel,
             name: selectedHotel.name || selectedHotel.hotelName,
           },
-          { fullName: authUser?.fullName || 'Traveler', email: authUser?.email || '' },
+          { fullName: authUser?.fullName || (language === 'vi' ? 'Hành khách' : 'Traveler'), email: authUser?.email || '' },
           safeStart,
           safeEnd,
           1,
@@ -214,7 +220,10 @@ export default function InPlanQuickBookModal({
         onClose?.();
       }
     } catch (err) {
-      setPayError(err?.message || 'Payment could not be verified. Please retry.');
+      setPayError(
+        err?.message ||
+          (language === 'vi' ? 'Không thể xác thực thanh toán. Vui lòng thử lại.' : 'Payment could not be verified. Please retry.')
+      );
     } finally {
       setIsPaying(false);
     }
@@ -231,12 +240,14 @@ export default function InPlanQuickBookModal({
       <SafeAreaView testID="inplan-quickbook-modal" style={[styles.safe, { backgroundColor: bg }]}>
         <View style={[styles.header, { borderBottomColor: borderCol }]}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.eyebrow}>IN-PLAN QUICK BOOK</Text>
+            <Text style={styles.eyebrow}>{language === 'vi' ? 'ĐẶT NHANH TRONG LỊCH TRÌNH' : 'IN-PLAN QUICK BOOK'}</Text>
             <Text style={[styles.title, { color: textCol }]}>
-              {kind === 'FLIGHT' ? `Flights to ${destinationCity} (${destIata})` : `Stays in ${destinationCity}`}
+              {kind === 'FLIGHT'
+                ? (language === 'vi' ? `Chuyến bay tới ${destinationCity} (${destIata})` : `Flights to ${destinationCity} (${destIata})`)
+                : (language === 'vi' ? `Khách sạn tại ${destinationCity}` : `Stays in ${destinationCity}`)}
             </Text>
             <Text style={{ fontSize: 11, color: mutedCol, marginTop: 2 }}>
-              {safeStart} → {safeEnd} · Attaches directly to your itinerary
+              {safeStart} → {safeEnd} · {language === 'vi' ? 'Gắn trực tiếp vào lịch trình của bạn' : 'Attaches directly to your itinerary'}
             </Text>
           </View>
           <TouchableOpacity testID="mob-quickbook-close-btn" onPress={onClose} style={[styles.closeBtn, { borderColor: borderCol }]}>
@@ -250,14 +261,14 @@ export default function InPlanQuickBookModal({
             style={[styles.tabPill, kind === 'FLIGHT' && styles.tabPillActiveDark]}
           >
             <LucideIcon name="plane" size={14} color={kind === 'FLIGHT' ? '#FFFFFF' : mutedCol} />
-            <Text style={[styles.tabText, { color: kind === 'FLIGHT' ? '#FFFFFF' : mutedCol }]}>Book Flight</Text>
+            <Text style={[styles.tabText, { color: kind === 'FLIGHT' ? '#FFFFFF' : mutedCol }]}>{t('plan.quickBookBookFlight')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setKind('HOTEL')}
             style={[styles.tabPill, kind === 'HOTEL' && styles.tabPillActiveTeal]}
           >
             <LucideIcon name="hotel" size={14} color={kind === 'HOTEL' ? '#FFFFFF' : mutedCol} />
-            <Text style={[styles.tabText, { color: kind === 'HOTEL' ? '#FFFFFF' : mutedCol }]}>Book Hotel</Text>
+            <Text style={[styles.tabText, { color: kind === 'HOTEL' ? '#FFFFFF' : mutedCol }]}>{t('plan.quickBookBookHotel')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -279,7 +290,7 @@ export default function InPlanQuickBookModal({
                 ]}
               >
                 <Text style={{ fontSize: 11, fontWeight: '700', color: selectedOrigin === orig ? '#FFFFFF' : textCol }}>
-                  From {orig}
+                  {language === 'vi' ? `Từ ${orig}` : `From ${orig}`}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -291,7 +302,11 @@ export default function InPlanQuickBookModal({
             isLoadingFlights ? (
               <ActivityIndicator size="small" color="#0B7A75" style={{ marginVertical: 20 }} />
             ) : displayFlights.length === 0 ? (
-              <Text style={{ color: mutedCol, fontSize: 12 }}>No live flights found for {selectedOrigin} → {destIata}.</Text>
+              <Text style={{ color: mutedCol, fontSize: 12 }}>
+                {language === 'vi'
+                  ? `Chưa tìm thấy chuyến bay trực tuyến từ ${selectedOrigin} → ${destIata}.`
+                  : `No live flights found for ${selectedOrigin} → ${destIata}.`}
+              </Text>
             ) : (
               displayFlights.slice(0, 6).map((f) => {
                 const active = selectedFlight?.id === f.id;
@@ -314,7 +329,7 @@ export default function InPlanQuickBookModal({
                         {f.airlineName} · {f.flightNumber}
                       </Text>
                       <Text style={{ fontSize: 11, color: mutedCol, marginTop: 2 }}>
-                        {f.origin} → {f.destination} · {f.stops === 0 ? 'Direct' : `${f.stops} stop`}
+                        {f.origin} → {f.destination} · {f.stops === 0 ? t('flights.direct') : t('flights.stopsCount', { count: f.stops })}
                       </Text>
                     </View>
                     <Text style={{ fontSize: 13, fontWeight: '900', color: '#0B7A75' }}>
@@ -327,7 +342,9 @@ export default function InPlanQuickBookModal({
           ) : isLoadingHotels ? (
             <ActivityIndicator size="small" color="#0B7A75" style={{ marginVertical: 20 }} />
           ) : displayHotels.length === 0 ? (
-            <Text style={{ color: mutedCol, fontSize: 12 }}>No stays found right now for {destinationCity}.</Text>
+            <Text style={{ color: mutedCol, fontSize: 12 }}>
+              {language === 'vi' ? `Chưa tìm thấy chỗ ở tại ${destinationCity}.` : `No stays found right now for ${destinationCity}.`}
+            </Text>
           ) : (
             displayHotels.slice(0, 6).map((h) => {
               const active = selectedHotel?.id === h.id;
@@ -351,14 +368,14 @@ export default function InPlanQuickBookModal({
                     </Text>
                     <Text style={{ fontSize: 11, color: mutedCol, marginTop: 2 }}>
                       {h.city || destinationCity}
-                      {h.breakfastIncluded ? ' · Breakfast included' : ''}
+                      {h.breakfastIncluded ? ` · ${language === 'vi' ? 'Gồm bữa sáng' : 'Breakfast included'}` : ''}
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={{ fontSize: 13, fontWeight: '900', color: '#0B7A75' }}>
                       {formatMoneyQuote(h.pricePerNight || 0, h.currency || 'VND')}
                     </Text>
-                    <Text style={{ fontSize: 10, color: mutedCol }}>/ night</Text>
+                    <Text style={{ fontSize: 10, color: mutedCol }}>{t('hotels.perNightShort')}</Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -369,7 +386,7 @@ export default function InPlanQuickBookModal({
         {((kind === 'FLIGHT' && selectedFlight) || (kind === 'HOTEL' && selectedHotel)) && (
           <View style={[styles.checkoutBar, { backgroundColor: cardBg, borderTopColor: borderCol }]}>
             <View style={styles.payRow}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: mutedCol }}>Total Estimate</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: mutedCol }}>{t('plan.quickBookTotalEstimate')}</Text>
               <Text style={{ fontSize: 15, fontWeight: '900', color: textCol }}>
                 {kind === 'FLIGHT' && selectedFlight
                   ? formatMoneyQuote(flightTotal, selectedFlight.price?.currency || 'VND')
@@ -383,14 +400,14 @@ export default function InPlanQuickBookModal({
                 <TextInput
                   value={quickCardNumber}
                   onChangeText={setQuickCardNumber}
-                  placeholder="Card number (4242...)"
+                  placeholder={language === 'vi' ? 'Số thẻ (4242...)' : 'Card number (4242...)'}
                   placeholderTextColor={mutedCol}
                   style={[styles.cardInput, { borderColor: borderCol, color: textCol, flex: 1.3 }]}
                 />
                 <TextInput
                   value={quickCardHolder}
                   onChangeText={setQuickCardHolder}
-                  placeholder="Cardholder"
+                  placeholder={language === 'vi' ? 'Chủ thẻ' : 'Cardholder'}
                   placeholderTextColor={mutedCol}
                   style={[styles.cardInput, { borderColor: borderCol, color: textCol, flex: 1 }]}
                 />
@@ -409,10 +426,10 @@ export default function InPlanQuickBookModal({
             >
               <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
                 {isPaying
-                  ? 'Processing Payment...'
+                  ? (language === 'vi' ? 'Đang xử lý thanh toán...' : 'Processing Payment...')
                   : kind === 'HOTEL'
-                  ? 'Confirm Stay & Attach to Plan'
-                  : 'Confirm Flight & Attach to Plan'}
+                  ? (language === 'vi' ? 'Xác nhận phòng & gắn vào lịch trình' : 'Confirm Stay & Attach to Plan')
+                  : (language === 'vi' ? 'Xác nhận vé & gắn vào lịch trình' : 'Confirm Flight & Attach to Plan')}
               </Text>
             </TouchableOpacity>
           </View>

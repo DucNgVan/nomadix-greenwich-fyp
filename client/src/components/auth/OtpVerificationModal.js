@@ -177,7 +177,11 @@ export default function OtpVerificationModal({
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <LucideIcon name="zap" size={14} color="#92400E" />
-                      <Text style={styles.devBannerText}>[DEMO OTP]: {effectiveDevOtp} (Tap to auto-fill)</Text>
+                      <Text style={styles.devBannerText}>
+                        {language === 'vi'
+                          ? `[OTP THỬ NGHIỆM]: ${effectiveDevOtp} (Chạm để tự điền)`
+                          : `[DEMO OTP]: ${effectiveDevOtp} (Tap to auto-fill)`}
+                      </Text>
                     </View>
                   </TouchableOpacity>
                 ) : null}
@@ -253,7 +257,9 @@ export default function OtpVerificationModal({
           {/* Timer & Cooldown */}
           <View style={styles.timerRow}>
             <Text style={styles.timerText}>
-              {isFirebaseEmailMode ? '🔒 Verified by Firebase Auth' : `⏱️ Expires in: ${formatTime(timeLeft)}`}
+              {isFirebaseEmailMode
+                ? (language === 'vi' ? '🔒 Xác thực qua Firebase Auth' : '🔒 Verified by Firebase Auth')
+                : `${language === 'vi' ? '⏱️ Hết hạn sau:' : '⏱️ Expires in:'} ${formatTime(timeLeft)}`}
             </Text>
             <TouchableOpacity
               testID="otp-resend-btn"

@@ -11,31 +11,32 @@ import {
   Modal,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT, translateCategoryBadge } from '../../stores/language.store';
 import { colors } from '../../theme/colors';
 
 const { width } = Dimensions.get('window');
 
 const CITIES = [
-  { key: 'danang', name: 'Da Nang', center: '16.0610, 108.2272', lat: 16.0610, lng: 108.2272, zoom: 12, costWeight: 1.0 },
-  { key: 'hoian', name: 'Hoi An', center: '15.8770, 108.3262', lat: 15.8770, lng: 108.3262, zoom: 13, costWeight: 0.9 },
-  { key: 'hanoi', name: 'Hanoi', center: '21.0285, 105.8542', lat: 21.0285, lng: 105.8542, zoom: 12, costWeight: 1.0 },
-  { key: 'dalat', name: 'Da Lat', center: '11.9404, 108.4583', lat: 11.9404, lng: 108.4583, zoom: 12, costWeight: 0.95 },
-  { key: 'phuquoc', name: 'Phu Quoc', center: '10.2899, 103.9840', lat: 10.2899, lng: 103.9840, zoom: 12, costWeight: 1.2 },
-  { key: 'tokyo', name: 'Tokyo', center: '35.6595, 139.7004', lat: 35.6595, lng: 139.7004, zoom: 12, costWeight: 1.8 },
-  { key: 'paris', name: 'Paris', center: '48.8584, 2.2945', lat: 48.8584, lng: 2.2945, zoom: 12, costWeight: 2.0 },
-  { key: 'newyork', name: 'New York', center: '40.7580, -73.9855', lat: 40.7580, lng: -73.9855, zoom: 12, costWeight: 2.2 },
-  { key: 'bangkok', name: 'Bangkok', center: '13.7563, 100.5018', lat: 13.7563, lng: 100.5018, zoom: 12, costWeight: 1.1 },
-  { key: 'singapore', name: 'Singapore', center: '1.3521, 103.8198', lat: 1.3521, lng: 103.8198, zoom: 12, costWeight: 1.9 },
-  { key: 'seoul', name: 'Seoul', center: '37.5665, 126.9780', lat: 37.5665, lng: 126.9780, zoom: 12, costWeight: 1.5 },
-  { key: 'london', name: 'London', center: '51.5074, -0.1278', lat: 51.5074, lng: -0.1278, zoom: 12, costWeight: 2.1 },
+  { key: 'danang', name: 'Da Nang', nameVi: 'Đà Nẵng', center: '16.0610, 108.2272', lat: 16.0610, lng: 108.2272, zoom: 12, costWeight: 1.0 },
+  { key: 'hoian', name: 'Hoi An', nameVi: 'Hội An', center: '15.8770, 108.3262', lat: 15.8770, lng: 108.3262, zoom: 13, costWeight: 0.9 },
+  { key: 'hanoi', name: 'Hanoi', nameVi: 'Hà Nội', center: '21.0285, 105.8542', lat: 21.0285, lng: 105.8542, zoom: 12, costWeight: 1.0 },
+  { key: 'dalat', name: 'Da Lat', nameVi: 'Đà Lạt', center: '11.9404, 108.4583', lat: 11.9404, lng: 108.4583, zoom: 12, costWeight: 0.95 },
+  { key: 'phuquoc', name: 'Phu Quoc', nameVi: 'Phú Quốc', center: '10.2899, 103.9840', lat: 10.2899, lng: 103.9840, zoom: 12, costWeight: 1.2 },
+  { key: 'tokyo', name: 'Tokyo', nameVi: 'Tokyo', center: '35.6595, 139.7004', lat: 35.6595, lng: 139.7004, zoom: 12, costWeight: 1.8 },
+  { key: 'paris', name: 'Paris', nameVi: 'Paris', center: '48.8584, 2.2945', lat: 48.8584, lng: 2.2945, zoom: 12, costWeight: 2.0 },
+  { key: 'newyork', name: 'New York', nameVi: 'New York', center: '40.7580, -73.9855', lat: 40.7580, lng: -73.9855, zoom: 12, costWeight: 2.2 },
+  { key: 'bangkok', name: 'Bangkok', nameVi: 'Bangkok', center: '13.7563, 100.5018', lat: 13.7563, lng: 100.5018, zoom: 12, costWeight: 1.1 },
+  { key: 'singapore', name: 'Singapore', nameVi: 'Singapore', center: '1.3521, 103.8198', lat: 1.3521, lng: 103.8198, zoom: 12, costWeight: 1.9 },
+  { key: 'seoul', name: 'Seoul', nameVi: 'Seoul', center: '37.5665, 126.9780', lat: 37.5665, lng: 126.9780, zoom: 12, costWeight: 1.5 },
+  { key: 'london', name: 'London', nameVi: 'London', center: '51.5074, -0.1278', lat: 51.5074, lng: -0.1278, zoom: 12, costWeight: 2.1 },
 ];
 
 const CATEGORIES = [
-  { key: 'all', label: 'All' },
-  { key: 'landmark', label: 'Attractions' },
-  { key: 'beach', label: 'Beaches' },
-  { key: 'food', label: 'Food & Dining' },
-  { key: 'nature', label: 'Nature' },
+  { key: 'all', label: 'All', labelVi: 'Tất cả' },
+  { key: 'landmark', label: 'Attractions', labelVi: 'Tham quan' },
+  { key: 'beach', label: 'Beaches', labelVi: 'Biển đảo' },
+  { key: 'food', label: 'Food & Dining', labelVi: 'Ẩm thực' },
+  { key: 'nature', label: 'Nature', labelVi: 'Thiên nhiên' },
 ];
 
 const CITY_COLORS = ['#2E7D5B', '#0EA5E9', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6'];
@@ -45,114 +46,141 @@ const DEFAULT_GLOBAL_PLACES = [
   {
     id: 'dn-01',
     name: 'Dragon Bridge Da Nang',
+    nameVi: 'Cầu Rồng Đà Nẵng',
     city: 'Da Nang',
     lat: 16.061,
     lng: 108.2272,
     category: 'landmark',
     categoryName: 'Landmarks & Icons',
+    categoryNameVi: 'Biểu tượng & Danh thắng',
     rating: 4.8,
     address: 'Nguyen Van Linh, Hai Chau, Da Nang',
+    addressVi: 'Nguyễn Văn Linh, Hải Châu, Đà Nẵng',
     image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=500&q=80',
   },
   {
     id: 'dn-02',
     name: 'My Khe Beach',
+    nameVi: 'Biển Mỹ Khê',
     city: 'Da Nang',
     lat: 16.0595,
     lng: 108.2464,
     category: 'beach',
     categoryName: 'Beach & Resort',
+    categoryNameVi: 'Biển & Nghỉ dưỡng',
     rating: 4.7,
     address: 'Vo Nguyen Giap, Son Tra, Da Nang',
+    addressVi: 'Võ Nguyên Giáp, Sơn Trà, Đà Nẵng',
     image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=500&q=80',
   },
   {
     id: 'dn-03',
     name: 'Ba Duong Local Pancakes',
+    nameVi: 'Bánh xèo Bà Dưỡng',
     city: 'Da Nang',
     lat: 16.0592,
     lng: 108.214,
     category: 'food',
     categoryName: 'Local Dining',
+    categoryNameVi: 'Ẩm thực địa phương',
     rating: 4.6,
     address: 'K280/23 Hoang Dieu, Hai Chau, Da Nang',
+    addressVi: 'K280/23 Hoàng Diệu, Hải Châu, Đà Nẵng',
     image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80',
   },
   // Hoi An
   {
     id: 'ha-01',
     name: 'Japanese Covered Bridge',
+    nameVi: 'Chùa Cầu Hội An',
     city: 'Hoi An',
     lat: 15.8771,
     lng: 108.326,
     category: 'landmark',
     categoryName: 'Ancient Heritage',
+    categoryNameVi: 'Di sản cổ kính',
     rating: 4.9,
     address: 'Nguyen Thi Minh Khai, Hoi An Ancient Town',
+    addressVi: 'Nguyễn Thị Minh Khai, Phố cổ Hội An',
     image: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=500&q=80',
   },
   {
     id: 'ha-02',
     name: 'Banh Mi Phuong Hoi An',
+    nameVi: 'Bánh mì Phượng Hội An',
     city: 'Hoi An',
     lat: 15.8795,
     lng: 108.332,
     category: 'food',
     categoryName: 'Famous Street Food',
+    categoryNameVi: 'Ẩm thực đường phố nổi tiếng',
     rating: 4.7,
     address: '2B Phan Chau Trinh, Cam Chau, Hoi An',
+    addressVi: '2B Phan Châu Trinh, Cẩm Châu, Hội An',
     image: 'https://images.unsplash.com/photo-1509722747041-616f39b57569?w=500&q=80',
   },
   // Hanoi
   {
     id: 'hn-01',
     name: 'Sword Lake & Turtle Tower',
+    nameVi: 'Hồ Hoàn Kiếm & Tháp Rùa',
     city: 'Hanoi',
     lat: 21.0285,
     lng: 105.8542,
     category: 'landmark',
     categoryName: 'Historical Heritage',
+    categoryNameVi: 'Di tích lịch sử',
     rating: 4.8,
     address: 'Hang Trong, Hoan Kiem, Hanoi',
+    addressVi: 'Hàng Trống, Hoàn Kiếm, Hà Nội',
     image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80',
   },
   // Tokyo
   {
     id: 'tky-01',
     name: 'Shibuya Crossing & Hachiko',
+    nameVi: 'Ngã tư Shibuya & Tượng Hachiko',
     city: 'Tokyo',
     lat: 35.6595,
     lng: 139.7004,
     category: 'landmark',
     categoryName: 'Tokyo Landmark',
+    categoryNameVi: 'Biểu tượng Tokyo',
     rating: 4.8,
     address: 'Shibuya, Tokyo, Japan',
+    addressVi: 'Shibuya, Tokyo, Nhật Bản',
     image: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=500&q=80',
   },
   // Paris
   {
     id: 'prs-01',
     name: 'Eiffel Tower',
+    nameVi: 'Tháp Eiffel',
     city: 'Paris',
     lat: 48.8584,
     lng: 2.2945,
     category: 'landmark',
     categoryName: 'World Wonder',
+    categoryNameVi: 'Kỳ quan thế giới',
     rating: 4.9,
     address: 'Champ de Mars, 5 Av. Anatole France, Paris, France',
+    addressVi: 'Champ de Mars, 5 Av. Anatole France, Paris, Pháp',
     image: 'https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?w=500&q=80',
   },
   // Bangkok
   {
     id: 'bkk-01',
     name: 'Grand Palace Bangkok',
+    nameVi: 'Hoàng cung Grand Palace Bangkok',
     city: 'Bangkok',
     lat: 13.7500,
     lng: 100.4913,
     category: 'landmark',
     categoryName: 'Royal Palace',
+    categoryNameVi: 'Cung điện Hoàng gia',
     rating: 4.9,
     address: 'Na Phra Lan Rd, Bangkok, Thailand',
+    addressVi: 'Na Phra Lan Rd, Bangkok, Thái Lan',
     image: 'https://images.unsplash.com/photo-1508009603885-50cf7c579365?w=500&q=80',
   },
 ];
@@ -164,7 +192,9 @@ export default function PlanMapDiscovery({
   onGenerateAiPlan = null,
 }) {
   const { colors: themeColors } = useThemeStore();
+  const { t, language } = useT();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
+  const getCityLabel = (c) => (language === 'vi' && c?.nameVi ? c.nameVi : c?.name || '');
 
   const mapboxToken =
     process.env.EXPO_PUBLIC_MAPBOX_TOKEN ||
@@ -340,7 +370,7 @@ export default function PlanMapDiscovery({
   };
 
   const formatVND = (num) => {
-    return (Number(num) || 0).toLocaleString('en-US') + ' ₫';
+    return (Number(num) || 0).toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US') + ' ₫';
   };
 
   return (
@@ -355,7 +385,11 @@ export default function PlanMapDiscovery({
         <Text style={styles.searchIcon}>🔍</Text>
         <TextInput
           style={styles.searchInput}
-          placeholder="e.g. Ba Na Hills, Eiffel Tower, Cafe..."
+          placeholder={
+            language === 'vi'
+              ? 'VD: Bà Nà Hills, Tháp Eiffel, Cà phê...'
+              : 'e.g. Ba Na Hills, Eiffel Tower, Cafe...'
+          }
           placeholderTextColor={themeColors.textMuted}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -406,7 +440,7 @@ export default function PlanMapDiscovery({
                       isCurrentActive && styles.journeyCityTextActive,
                     ]}
                   >
-                    {city.name}
+                    {getCityLabel(city)}
                   </Text>
                   {placesInCity > 0 && (
                     <View
@@ -455,7 +489,9 @@ export default function PlanMapDiscovery({
             onPress={() => setShowCityPicker(true)}
             activeOpacity={0.8}
           >
-            <Text style={styles.journeyAddCityText}>+ Add City</Text>
+            <Text style={styles.journeyAddCityText}>
+              {language === 'vi' ? '+ Thêm thành phố' : '+ Add City'}
+            </Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
@@ -471,7 +507,7 @@ export default function PlanMapDiscovery({
           />
         ) : null}
         <View style={styles.mapCityBadge}>
-          <Text style={styles.mapCityBadgeText}>📍 {activeCityObj.name}</Text>
+          <Text style={styles.mapCityBadgeText}>📍 {getCityLabel(activeCityObj)}</Text>
         </View>
       </View>
 
@@ -479,9 +515,13 @@ export default function PlanMapDiscovery({
       <View testID="places-horizontal-carousel" style={styles.carouselContainer}>
         <View style={styles.carouselHeaderRow}>
           <Text style={styles.carouselSectionTitle}>
-            📍 Recommended Places ({filteredPlaces.length})
+            {language === 'vi'
+              ? `📍 Địa điểm gợi ý (${filteredPlaces.length})`
+              : `📍 Recommended Places (${filteredPlaces.length})`}
           </Text>
-          <Text style={styles.carouselSubtitle}>Tap to preview & pick</Text>
+          <Text style={styles.carouselSubtitle}>
+            {language === 'vi' ? 'Chạm để xem & chọn' : 'Tap to preview & pick'}
+          </Text>
         </View>
         <ScrollView
           horizontal
@@ -519,15 +559,17 @@ export default function PlanMapDiscovery({
                   <View style={styles.carouselInfo}>
                     <View style={styles.placeHeaderRow}>
                       <Text style={styles.placeCategory}>
-                        {place.categoryName || place.category || 'Attraction'}
+                        {language === 'vi'
+                          ? place.categoryNameVi || translateCategoryBadge(place.categoryName || place.category || 'Attraction', t)
+                          : place.categoryName || place.category || 'Attraction'}
                       </Text>
                       <Text style={styles.placeRating}>★ {place.rating || '4.8'}</Text>
                     </View>
                     <Text style={styles.carouselPlaceName} numberOfLines={1}>
-                      {place.name}
+                      {language === 'vi' ? place.nameVi || place.name : place.name}
                     </Text>
                     <Text style={styles.carouselPlaceAddress} numberOfLines={1}>
-                      {place.address}
+                      {language === 'vi' ? place.addressVi || place.address : place.address}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -544,7 +586,13 @@ export default function PlanMapDiscovery({
                       isSelected && styles.selectButtonTextActive,
                     ]}
                   >
-                    {isSelected ? '✓ Selected' : '+ Select'}
+                    {isSelected
+                      ? language === 'vi'
+                        ? '✓ Đã chọn'
+                        : '✓ Selected'
+                      : language === 'vi'
+                      ? '+ Chọn'
+                      : '+ Select'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -575,7 +623,7 @@ export default function PlanMapDiscovery({
                   isSelected && styles.categoryChipTextActive,
                 ]}
               >
-                {cat.label}
+                {language === 'vi' ? cat.labelVi : cat.label}
               </Text>
             </TouchableOpacity>
           );
@@ -585,9 +633,13 @@ export default function PlanMapDiscovery({
       {/* 6. Stay Duration Configuration Panel */}
       <View testID="trip-duration-config-panel" style={styles.configSection}>
         <View style={styles.configHeaderRow}>
-          <Text style={styles.configSectionTitle}>Stay Duration</Text>
+          <Text style={styles.configSectionTitle}>
+            {language === 'vi' ? 'Thời gian lưu trú' : 'Stay Duration'}
+          </Text>
           <Text style={styles.configTotalDaysText}>
-            Total: {totalTripDays} days ({Math.max(1, totalTripDays - 1)} nights)
+            {language === 'vi'
+              ? `Tổng: ${totalTripDays} ngày (${Math.max(1, totalTripDays - 1)} đêm)`
+              : `Total: ${totalTripDays} days (${Math.max(1, totalTripDays - 1)} nights)`}
           </Text>
         </View>
         <ScrollView
@@ -600,7 +652,7 @@ export default function PlanMapDiscovery({
             return (
               <View key={city.key} style={styles.durationCard}>
                 <Text style={styles.durationCityName} numberOfLines={1}>
-                  {city.name}
+                  {getCityLabel(city)}
                 </Text>
                 <View style={styles.stepperRow}>
                   <TouchableOpacity
@@ -611,7 +663,9 @@ export default function PlanMapDiscovery({
                   >
                     <Text style={styles.stepperBtnText}>-</Text>
                   </TouchableOpacity>
-                  <Text style={styles.stepperValueText}>{days}d</Text>
+                  <Text style={styles.stepperValueText}>
+                    {language === 'vi' ? `${days} ngày` : `${days}d`}
+                  </Text>
                   <TouchableOpacity
                     testID={`city-duration-inc-${city.key}`}
                     style={styles.stepperBtn}
@@ -630,7 +684,9 @@ export default function PlanMapDiscovery({
       {/* 7. Total Trip Budget & AI Smart Allocation Panel */}
       <View testID="trip-budget-config-panel" style={styles.configSection}>
         <View style={styles.configHeaderRow}>
-          <Text style={styles.configSectionTitle}>Travel Budget per Person</Text>
+          <Text style={styles.configSectionTitle}>
+            {language === 'vi' ? 'Ngân sách du lịch mỗi người' : 'Travel Budget per Person'}
+          </Text>
           <Text style={styles.configBudgetValueText}>{formatVND(totalBudget)}</Text>
         </View>
         <View style={styles.budgetTiersRow}>
@@ -641,7 +697,7 @@ export default function PlanMapDiscovery({
             activeOpacity={0.8}
           >
             <Text style={[styles.budgetTierText, budgetTier === 'economy' && styles.budgetTierTextActive]}>
-              Economy
+              {language === 'vi' ? 'Tiết kiệm' : 'Economy'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -651,7 +707,7 @@ export default function PlanMapDiscovery({
             activeOpacity={0.8}
           >
             <Text style={[styles.budgetTierText, budgetTier === 'standard' && styles.budgetTierTextActive]}>
-              Standard
+              {language === 'vi' ? 'Tiêu chuẩn' : 'Standard'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -661,7 +717,7 @@ export default function PlanMapDiscovery({
             activeOpacity={0.8}
           >
             <Text style={[styles.budgetTierText, budgetTier === 'luxury' && styles.budgetTierTextActive]}>
-              Luxury
+              {language === 'vi' ? 'Cao cấp' : 'Luxury'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -669,8 +725,14 @@ export default function PlanMapDiscovery({
         {/* AI Smart Budget Allocation Breakdown */}
         <View testID="ai-budget-allocation-breakdown" style={styles.aiBudgetBreakdownCard}>
           <View style={styles.aiBreakdownHeader}>
-            <Text style={styles.aiBreakdownTitle}>AI Budget Distribution</Text>
-            <Text style={styles.aiBreakdownSub}>Calculated based on local living costs</Text>
+            <Text style={styles.aiBreakdownTitle}>
+              {language === 'vi' ? 'Phân bổ ngân sách AI' : 'AI Budget Distribution'}
+            </Text>
+            <Text style={styles.aiBreakdownSub}>
+              {language === 'vi'
+                ? 'Tính theo mức chi tiêu thực tế tại địa phương'
+                : 'Calculated based on local living costs'}
+            </Text>
           </View>
 
           {/* Proportional Segmented Progress Bar */}
@@ -703,7 +765,8 @@ export default function PlanMapDiscovery({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={[styles.cityDot, { backgroundColor: dotColor }]} />
                     <Text style={styles.aiBreakdownCity}>
-                      {city.name} ({cityDurations[city.key] || 2}d)
+                      {getCityLabel(city)} ({cityDurations[city.key] || 2}
+                      {language === 'vi' ? ' ngày' : 'd'})
                     </Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -726,7 +789,9 @@ export default function PlanMapDiscovery({
             activeOpacity={0.85}
           >
             <Text style={styles.aiGenerateBtnText}>
-              ✨ AI Itinerary Planning{effectiveSelectedIds.size > 0 ? ` (${effectiveSelectedIds.size} selected)` : ''}
+              {language === 'vi'
+                ? `✨ Lập lịch trình AI${effectiveSelectedIds.size > 0 ? ` (đã chọn ${effectiveSelectedIds.size})` : ''}`
+                : `✨ AI Itinerary Planning${effectiveSelectedIds.size > 0 ? ` (${effectiveSelectedIds.size} selected)` : ''}`}
             </Text>
           </TouchableOpacity>
         </View>
@@ -743,7 +808,9 @@ export default function PlanMapDiscovery({
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Destination to Journey</Text>
+              <Text style={styles.modalTitle}>
+                {language === 'vi' ? 'Thêm điểm đến vào hành trình' : 'Add Destination to Journey'}
+              </Text>
               <TouchableOpacity onPress={() => setShowCityPicker(false)} style={styles.modalCloseBtn}>
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
@@ -760,9 +827,15 @@ export default function PlanMapDiscovery({
                     activeOpacity={0.8}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.cityPickerOptionName}>{c.name}</Text>
+                      <Text style={styles.cityPickerOptionName}>{getCityLabel(c)}</Text>
                       <Text style={styles.cityPickerOptionSub}>
-                        {isAdded ? 'Already in your route' : 'Tap to add to route'}
+                        {isAdded
+                          ? language === 'vi'
+                            ? 'Đã có trong lộ trình'
+                            : 'Already in your route'
+                          : language === 'vi'
+                          ? 'Chạm để thêm vào lộ trình'
+                          : 'Tap to add to route'}
                       </Text>
                     </View>
                     <Text
@@ -771,7 +844,13 @@ export default function PlanMapDiscovery({
                         isAdded && styles.cityPickerOptionActionAdded,
                       ]}
                     >
-                      {isAdded ? '✓ Added' : '+ Add'}
+                      {isAdded
+                        ? language === 'vi'
+                          ? '✓ Đã thêm'
+                          : '✓ Added'
+                        : language === 'vi'
+                        ? '+ Thêm'
+                        : '+ Add'}
                     </Text>
                   </TouchableOpacity>
                 );

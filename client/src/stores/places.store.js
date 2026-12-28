@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
+import { translate, useLanguageStore } from './language.store';
 
 export function resolveMobileSpotImage(place) {
   const raw = String(
@@ -282,12 +283,13 @@ export const usePlacesStore = create((set, get) => ({
     cityCoords = null,
     preferencesNote = '',
   } = {}) => {
+    const activeLang = useLanguageStore.getState().language === 'vi' ? 'vi' : 'en';
     set({
       isGeneratingMultiAgent: true,
       activePlanningCity: city,
       agentProgress: {
         stage: 'SCOUT_RESEARCH',
-        label: `Launching deep AI research for ${city}...`,
+        label: translate('loading.initialStage', activeLang, { city }),
         progressPct: 10,
         iteration: 0,
       },
@@ -306,6 +308,7 @@ export const usePlacesStore = create((set, get) => ({
       selectedSpots,
       anchorPoints,
       stayInfo,
+      language: activeLang,
       ...(typeof hotelBreakfastIncluded === 'boolean' ? { hotelBreakfastIncluded } : {}),
       ...(linkedBookings && typeof linkedBookings === 'object' ? { linkedBookings } : {}),
       ...(cityCoords ? { cityCoords } : {}),

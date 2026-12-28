@@ -80,7 +80,8 @@ function isValidTravelerPhoto(uri?: string | null): boolean {
 }
 
 export default function ExplorePage() {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const navigate = useNavigate();
   const {
     blueprints,
@@ -219,7 +220,11 @@ export default function ExplorePage() {
   }, [blueprints, selectedCity, selectedPace, searchQuery, hiddenIds]);
 
   const handleUsePlan = async (bp: PublicBlueprint) => {
-    setForkStatus(`Creating your private copy of "${bp.title}"...`);
+    setForkStatus(
+      isVi
+        ? `Đang tạo bản sao riêng tư của "${bp.title}"...`
+        : `Creating your private copy of "${bp.title}"...`
+    );
     const res = await forkBlueprint(bp.id, {
       destinationCity: bp.destinationCity,
       tripPace: bp.tripPace,
@@ -228,7 +233,11 @@ export default function ExplorePage() {
       setForkStatus(null);
       navigate(`/plan/${encodeURIComponent(res.itinerary.id)}`);
     } else {
-      setForkStatus('Plan copied to your Travel Plan workspace!');
+      setForkStatus(
+        isVi
+          ? 'Đã sao chép lịch trình vào không gian Lập kế hoạch của bạn!'
+          : 'Plan copied to your Travel Plan workspace!'
+      );
       setTimeout(() => setForkStatus(null), 2500);
     }
   };
@@ -404,7 +413,11 @@ export default function ExplorePage() {
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-extrabold">
-                        {spot.source === 'USER_CONTRIBUTED' ? 'Community Photo' : 'Locate'}
+                        {spot.source === 'USER_CONTRIBUTED'
+                          ? t('locateModal.communityPhoto')
+                          : isVi
+                          ? 'Khám phá'
+                          : 'Locate'}
                       </span>
                     </div>
                     <div className="p-4 flex items-center justify-between gap-3">
@@ -424,7 +437,7 @@ export default function ExplorePage() {
                       <button
                         type="button"
                         data-testid={`web-locate-favorite-btn-${spot.id}`}
-                        aria-label={`Favorite ${spot.name}`}
+                        aria-label={isVi ? `Yêu thích ${spot.name}` : `Favorite ${spot.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleFavoritePlace?.({
@@ -466,7 +479,7 @@ export default function ExplorePage() {
           {searchQuery && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t('explore.clearSearch')}
               onClick={() => {
                 setSearchQuery('');
                 fetchBlueprints({
@@ -562,14 +575,22 @@ export default function ExplorePage() {
             const validPhotos = (bp.approvedPhotos || []).filter((p) =>
               isValidTravelerPhoto(p?.photoUri)
             );
-            const authorName = bp.author?.displayName || 'Nomadix Traveler';
+            const authorName =
+              bp.author?.displayName || (isVi ? 'Lữ khách Nomadix' : 'Nomadix Traveler');
             const authorLevel = Number(bp.author?.level || 1);
-            const frame = getLevelFrameSpec(authorLevel, bp.author?.levelFrame);
+            const frame = getLevelFrameSpec(authorLevel, bp.author?.levelFrame, language);
             const authorBadges = Array.isArray(bp.author?.badges) ? bp.author.badges.slice(0, 2) : [];
             const isSaved = Boolean(bp.isSavedByMe || savedBlueprintIds.includes(bp.id));
             const isLiked = Boolean(bp.isLikedByMe);
             const isExpanded = expandedId === bp.id;
             const paceUpper = String(bp.tripPace || 'BALANCED').toUpperCase();
+            const paceLabel = isVi
+              ? paceUpper === 'RELAXED'
+                ? 'THONG THẢ'
+                : paceUpper === 'PACKED'
+                ? 'DÀY ĐẶC'
+                : 'CÂN BẰNG'
+              : paceUpper;
 
             return (
               <article
@@ -617,7 +638,7 @@ export default function ExplorePage() {
                         style={{ backgroundColor: frame.color }}
                         className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-full text-[9px] font-black text-white shadow-xs whitespace-nowrap"
                       >
-                        Lv.{authorLevel}
+                        {isVi ? `Cấp ${authorLevel}` : `Lv.${authorLevel}`}
                       </span>
                     </div>
 
@@ -626,7 +647,7 @@ export default function ExplorePage() {
                         {authorName}
                       </div>
                       <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                        {frame.label} · Shared Trip
+                        {frame.label} · {isVi ? 'Chuyến đi chia sẻ' : 'Shared Trip'}
                       </div>
                       {authorBadges.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
@@ -675,7 +696,7 @@ export default function ExplorePage() {
                     <button
                       type="button"
                       data-testid={`web-blueprint-more-${bp.id}`}
-                      aria-label="Report or options"
+                      aria-label={isVi ? 'Báo cáo hoặc tùy chọn' : 'Report or options'}
                       onClick={() =>
                         setReportTarget({
                           id: bp.id,
@@ -707,8 +728,8 @@ export default function ExplorePage() {
                         data-testid={`web-blueprint-photo-btn-${bp.id}-${idx}`}
                         onClick={() =>
                           setLocationTarget({
-                            name: ph.locationName || bp.destinationCity || 'Location',
-                            locationName: ph.locationName || bp.destinationCity || 'Location',
+                            name: ph.locationName || bp.destinationCity || (isVi ? 'Địa điểm' : 'Location'),
+                            locationName: ph.locationName || bp.destinationCity || (isVi ? 'Địa điểm' : 'Location'),
                             city: bp.destinationCity,
                             country: bp.country || '',
                             fallbackPhotoUri: ph.photoUri,
@@ -746,12 +767,13 @@ export default function ExplorePage() {
                 {/* Metadata Row: Solid Dark Pill (2D · BALANCED) + City · Stops (ZERO privacy pill!) */}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="px-2.5 py-1 rounded-lg bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[10.5px] font-black tracking-wide">
-                    {bp.totalDays}D · {paceUpper}
+                    {bp.totalDays}
+                    {isVi ? 'N' : 'D'} · {paceLabel}
                   </span>
                   <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold">
                     <MapPin className="w-3.5 h-3.5" />
                     <span>
-                      {bp.destinationCity} · {bp.stopCount} stops
+                      {bp.destinationCity} · {bp.stopCount} {isVi ? 'điểm dừng' : 'stops'}
                     </span>
                   </span>
                 </div>
@@ -769,7 +791,7 @@ export default function ExplorePage() {
                     </span>
                   )}
                   <span className="text-[11px] font-semibold text-slate-500">
-                    {bp.forkCount || 0} forks
+                    {bp.forkCount || 0} {isVi ? 'lượt dùng mẫu' : 'forks'}
                   </span>
                 </div>
 
@@ -782,7 +804,7 @@ export default function ExplorePage() {
                   >
                     <span className="inline-flex items-center gap-2">
                       <MapIcon className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Preview Day-by-Day Route</span>
+                      <span>{t('explore.previewRoute')}</span>
                     </span>
                     {isExpanded ? (
                       <ChevronUp className="w-4 h-4 text-slate-500" />
@@ -796,7 +818,8 @@ export default function ExplorePage() {
                       {(bp.days || []).map((day) => (
                         <div key={day.dayNumber} className="space-y-1">
                           <div className="text-[11px] font-extrabold text-[#0B7A75]">
-                            Day {day.dayNumber} {day.title ? `· ${day.title}` : ''}
+                            {isVi ? `Ngày ${day.dayNumber}` : `Day ${day.dayNumber}`}{' '}
+                            {day.title ? `· ${day.title}` : ''}
                           </div>
                           <ul className="space-y-1">
                             {(day.items || []).map((item, sIdx) => (
@@ -808,7 +831,8 @@ export default function ExplorePage() {
                                   {sIdx + 1}. {item.name}
                                 </span>
                                 <span className="text-[10px] text-slate-500 shrink-0">
-                                  {item.startTime || item.category || ''}
+                                  {item.startTime ||
+                                    (item.category ? translateLocateCategory(item.category, t) : '')}
                                 </span>
                               </li>
                             ))}
@@ -827,7 +851,7 @@ export default function ExplorePage() {
                   className="w-full h-11 rounded-2xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition disabled:opacity-60"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Use This Plan</span>
+                  <span>{t('account.useThisPlan')}</span>
                 </button>
               </article>
             );

@@ -28,7 +28,8 @@ function parseSafeMobileTarget(rawState: string | null): string | null {
 }
 
 export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackPageProps = {}) {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const location = useLocation();
   const navigate = useNavigate();
   const loginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
@@ -57,7 +58,9 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
         const safeTarget = parseSafeMobileTarget(returnedState);
         if (!safeTarget) {
           setErrorMsg(
-            'Invalid mobile return link. Please try signing in again from the Nomadix app.'
+            isVi
+              ? 'Liên kết quay lại ứng dụng di động không hợp lệ. Vui lòng thử đăng nhập lại từ ứng dụng Nomadix.'
+              : 'Invalid mobile return link. Please try signing in again from the Nomadix app.'
           );
           return;
         }
@@ -86,8 +89,10 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
       if (oauthError) {
         setErrorMsg(
           oauthError === 'access_denied'
-            ? 'Google sign-in was cancelled. You can try again anytime.'
-            : oauthErrorDesc || 'Google sign-in could not be completed.'
+            ? isVi
+              ? 'Đã hủy đăng nhập Google. Bạn có thể thử lại bất cứ lúc nào.'
+              : 'Google sign-in was cancelled. You can try again anytime.'
+            : oauthErrorDesc || (isVi ? 'Không thể hoàn tất đăng nhập Google.' : 'Google sign-in could not be completed.')
         );
         return;
       }
@@ -101,12 +106,20 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
       }
 
       if (expectedState && returnedState !== expectedState) {
-        setErrorMsg('Security check failed (state mismatch). Please sign in with Google again.');
+        setErrorMsg(
+          isVi
+            ? 'Kiểm tra bảo mật thất bại (sai lệch trạng thái). Vui lòng đăng nhập lại bằng Google.'
+            : 'Security check failed (state mismatch). Please sign in with Google again.'
+        );
         return;
       }
 
       if (!code && !hashAccessToken && !hashIdToken) {
-        setErrorMsg('Missing Google authorization response. Please try signing in again.');
+        setErrorMsg(
+          isVi
+            ? 'Thiếu phản hồi xác thực Google. Vui lòng thử đăng nhập lại.'
+            : 'Missing Google authorization response. Please try signing in again.'
+        );
         return;
       }
 
@@ -137,13 +150,16 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
         navigate(nextRoute, { replace: true });
       } catch (err: unknown) {
         setErrorMsg(
-          (err as Error)?.message || 'Unable to verify your Google account. Please try again.'
+          (err as Error)?.message ||
+            (isVi
+              ? 'Không thể xác minh tài khoản Google của bạn. Vui lòng thử lại.'
+              : 'Unable to verify your Google account. Please try again.')
         );
       }
     };
 
     run();
-  }, [location.hash, location.search, loginWithGoogle, navigate, onMobileRedirect]);
+  }, [location.hash, location.search, loginWithGoogle, navigate, onMobileRedirect, isVi]);
 
   if (mobileRelayUrl) {
     return (
@@ -155,7 +171,9 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
           <div className="space-y-2">
             <h1 className="text-xl font-black">{t('auth.returningApp')}</h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Your Google account is ready. Tap below if the app does not open automatically.
+              {isVi
+                ? 'Tài khoản Google của bạn đã sẵn sàng. Nhấn bên dưới nếu ứng dụng không tự động mở.'
+                : 'Your Google account is ready. Tap below if the app does not open automatically.'}
             </p>
           </div>
           <a

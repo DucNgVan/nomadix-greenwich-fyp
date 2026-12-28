@@ -1,6 +1,8 @@
 const {
   KB_CATEGORIES,
   KB_ARTICLES,
+  localizeKbCategory,
+  localizeKbArticle,
   searchKnowledgeBase,
   detectUrgentEscalationIntent,
   isVietnameseText,
@@ -21,7 +23,7 @@ class AiSupportService {
     };
   }
 
-  getKnowledgeBase({ category = 'ALL', q = '' } = {}) {
+  getKnowledgeBase({ category = 'ALL', q = '', language = 'en' } = {}) {
     const articles = q
       ? searchKnowledgeBase(q, { category, limit: 25 })
       : category && String(category).toUpperCase() !== 'ALL'
@@ -29,8 +31,8 @@ class AiSupportService {
       : KB_ARTICLES;
 
     return {
-      categories: KB_CATEGORIES,
-      articles,
+      categories: KB_CATEGORIES.map((c) => localizeKbCategory(c, language)),
+      articles: articles.map((a) => localizeKbArticle(a, language)),
       totalArticles: KB_ARTICLES.length,
     };
   }
@@ -78,20 +80,31 @@ class AiSupportService {
     };
   }
 
-  buildDeterministicResponse({ message, bookingRef, matchedArticles, urgent, history }) {
-    const vi = isVietnameseText(message);
+  buildDeterministicResponse({ message, bookingRef, matchedArticles, urgent, history, language = null }) {
+    const explicitLang = language ? String(language).toLowerCase() : '';
+    const vi = explicitLang === 'vi' || (explicitLang !== 'en' && isVietnameseText(message));
+    const targetLang = vi ? 'vi' : 'en';
+    const localizedMatches = (matchedArticles || []).map((a) => localizeKbArticle(a, targetLang));
     const turnCount = (Array.isArray(history) ? history.length : 0) + 1;
 
     if (urgent.needsHuman) {
+      const viReasonLabels = {
+        PAYMENT_DISPUTE: 'Tranh chấp thanh toán',
+        BOOKING_EMERGENCY: 'Sự cố đặt chỗ khẩn cấp',
+        REFUND_DISPUTE: 'Yêu cầu hoàn tiền khẩn cấp',
+        ACCOUNT_LOCK: 'Tài khoản bị khóa / mất quyền truy cập',
+        HUMAN_REQUESTED: 'Yêu cầu hỗ trợ trực tiếp',
+      };
+      const reasonVi = viReasonLabels[urgent.reason] || 'Cần chuyên viên xử lý trực tiếp';
       return {
         reply: vi
-          ? `Tôi nhận thấy đây là trường hợp cần chuyên viên xử lý trực tiếp (${urgent.reason}${bookingRef ? ` · mã ${bookingRef}` : ''}). Bạn hãy bấm nút **"Chuyển nhân viên hỗ trợ trực tiếp"** bên dưới — tôi sẽ đính kèm sẵn tóm tắt cuộc trò chuyện${bookingRef ? ` và mã ${bookingRef}` : ''} để nhân viên ưu tiên xử lý ngay.`
+          ? `Tôi nhận thấy đây là trường hợp cần chuyên viên xử lý trực tiếp (${reasonVi}${bookingRef ? ` · mã ${bookingRef}` : ''}). Bạn hãy bấm nút **"Chuyển nhân viên hỗ trợ trực tiếp"** bên dưới — tôi sẽ đính kèm sẵn tóm tắt cuộc trò chuyện${bookingRef ? ` và mã ${bookingRef}` : ''} để nhân viên ưu tiên xử lý ngay.`
           : `This looks like an urgent case that requires a Live Support Specialist (${urgent.reason}${bookingRef ? ` · Ref ${bookingRef}` : ''}). Tap **"Connect to Live Agent"** below — I will automatically attach a full summary${bookingRef ? ` and booking reference ${bookingRef}` : ''} so our desk can resolve it right away.`,
         resolvedByDocs: false,
         needsHumanAgent: true,
         escalationReason: urgent.reason,
         suggestedCategory: urgent.category || 'GENERAL',
-        suggestedArticles: matchedArticles.slice(0, 2).map((a) => ({
+        suggestedArticles: localizedMatches.slice(0, 2).map((a) => ({
           id: a.id,
           title: a.title,
           category: a.category,
@@ -105,8 +118,8 @@ class AiSupportService {
       };
     }
 
-    if (matchedArticles.length > 0) {
-      const top = matchedArticles[0];
+    if (localizedMatches.length > 0) {
+      const top = localizedMatches[0];
       const stepsText = Array.isArray(top.steps) && top.steps.length > 0
         ? `\n\n${top.steps.map((s, idx) => `${idx + 1}. ${s}`).join('\n')}`
         : '';
@@ -121,14 +134,14 @@ class AiSupportService {
         needsHumanAgent: false,
         escalationReason: null,
         suggestedCategory: top.category,
-        suggestedArticles: matchedArticles.slice(0, 3).map((a) => ({
+        suggestedArticles: localizedMatches.slice(0, 3).map((a) => ({
           id: a.id,
           title: a.title,
           category: a.category,
           summary: a.summary,
           steps: a.steps,
         })),
-        quickReplies: matchedArticles.slice(1, 3).map((a) => a.title),
+        quickReplies: localizedMatches.slice(1, 3).map((a) => a.title),
         source: 'KB_DETERMINISTIC',
       };
     }
@@ -136,7 +149,7 @@ class AiSupportService {
     const canOfferHuman = turnCount >= 2;
     return {
       reply: vi
-        ? 'Tôi chưa tìm thấy bài hướng dẫn khớp hoàn toàn với câu hỏi này. Bạn có thể mô tả rõ hơn tên màn hình (Flights, Hotels, Plan, Squad, Expenses, Explore...) hoặc mã đặt chỗ (PNR/HTL) để tôi tra cứu chính xác, hoặc yêu cầu nhân viên hỗ trợ nếu đang gặp sự cố khẩn cấp.'
+        ? 'Tôi chưa tìm thấy bài hướng dẫn khớp hoàn toàn với câu hỏi này. Bạn có thể mô tả rõ hơn tên màn hình (Chuyến bay, Khách sạn, Lịch trình, Nhóm, Chi phí, Khám phá...) hoặc mã đặt chỗ (PNR/HTL) để tôi tra cứu chính xác, hoặc yêu cầu nhân viên hỗ trợ nếu đang gặp sự cố khẩn cấp.'
         : 'I could not find an exact match in our documentation yet. Could you share which section you are using (Flights, Hotels, Plan, Squad, Expenses, Explore) or your booking reference (PNR/HTL)? If you still need personal assistance, you can escalate to a Live Specialist below.',
       resolvedByDocs: false,
       needsHumanAgent: canOfferHuman,
@@ -144,13 +157,13 @@ class AiSupportService {
       suggestedCategory: 'GENERAL',
       suggestedArticles: [],
       quickReplies: vi
-        ? ['Đổi / hoàn vé máy bay', 'Mời bạn & quyền VIEWER', 'Chia tiền nhóm']
+        ? ['Đổi / hoàn vé máy bay', 'Mời bạn & phân quyền nhóm', 'Chia tiền nhóm']
         : ['Flight refund & changes', 'Squad invite & VIEWER role', 'Group bill splitting'],
       source: 'KB_DETERMINISTIC',
     };
   }
 
-  async chat({ userId, message, history = [], bookingRef = null }) {
+  async chat({ userId, message, history = [], bookingRef = null, language = null }) {
     const cleanMsg = String(message || '').trim();
     if (!cleanMsg) {
       const err = new Error('Message is required');
@@ -162,7 +175,12 @@ class AiSupportService {
     this.enforceAiRateLimit(userId || 'guest');
     this.metrics.aiSessionsCount += 1;
 
-    const matchedArticles = searchKnowledgeBase(cleanMsg, { limit: 4 });
+    const explicitLang = language ? String(language).toLowerCase() : '';
+    const vi = explicitLang === 'vi' || (explicitLang !== 'en' && isVietnameseText(cleanMsg));
+    const targetLang = vi ? 'vi' : 'en';
+    const matchedArticles = searchKnowledgeBase(cleanMsg, { limit: 4 }).map((a) =>
+      localizeKbArticle(a, targetLang)
+    );
     const urgent = detectUrgentEscalationIntent(cleanMsg, bookingRef);
 
     // Always use deterministic grounded response in Jest tests or when GEMINI_API_KEY is absent
@@ -178,6 +196,7 @@ class AiSupportService {
         matchedArticles,
         urgent,
         history,
+        language,
       });
     }
 
@@ -199,7 +218,7 @@ class AiSupportService {
 Your mission is to solve traveler questions accurately using ONLY the grounded Nomadix Knowledge Base provided below so human support agents are reserved strictly for genuine emergencies or complex booking/payment issues.
 
 RULES:
-1. Reply in the EXACT same language as the user's message (Vietnamese if they wrote in Vietnamese, English if they wrote in English).
+1. ${vi ? 'STRICTLY write "reply" and "quickReplies" 100% in natural, idiomatic Vietnamese with ZERO English headings or mixed English sentences.' : 'Reply in the exact language of the user message (natural English).'}
 2. Be concise, warm, clear, and give numbered steps grounded ONLY in the KB context. NEVER invent fake features, phone numbers, or refund promises.
 3. Set "resolvedByDocs": true and "needsHumanAgent": false whenever the KB answers the user's question clearly (e.g., how to invite friends, VIEWER permissions, AI planner, packing list, bill splitting, privacy/explore, reporting fake posts, XP/badges, password reset).
 4. Set "needsHumanAgent": true ONLY when the user has a genuine human-needed issue (double charge / payment dispute, airline cancellation emergency, refund stuck/failed, account locked/hacked, or unresolved after trying docs).
@@ -235,7 +254,9 @@ ${cleanMsg}`;
         : [];
       const suggestedArticles = (
         suggestedIds.length > 0
-          ? KB_ARTICLES.filter((a) => suggestedIds.includes(a.id))
+          ? KB_ARTICLES.filter((a) => suggestedIds.includes(a.id)).map((a) =>
+              localizeKbArticle(a, targetLang)
+            )
           : matchedArticles.slice(0, 3)
       ).map((a) => ({
         id: a.id,
@@ -247,7 +268,16 @@ ${cleanMsg}`;
 
       const needsHuman = Boolean(urgent.needsHuman || llmResult?.needsHumanAgent);
       return {
-        reply: String(llmResult?.reply || '').trim() || this.buildDeterministicResponse({ message: cleanMsg, bookingRef, matchedArticles, urgent, history }).reply,
+        reply:
+          String(llmResult?.reply || '').trim() ||
+          this.buildDeterministicResponse({
+            message: cleanMsg,
+            bookingRef,
+            matchedArticles,
+            urgent,
+            history,
+            language,
+          }).reply,
         resolvedByDocs: needsHuman ? false : Boolean(llmResult?.resolvedByDocs ?? matchedArticles.length > 0),
         needsHumanAgent: needsHuman,
         escalationReason: urgent.reason || llmResult?.escalationReason || null,
@@ -263,6 +293,7 @@ ${cleanMsg}`;
         matchedArticles,
         urgent,
         history,
+        language,
       });
     }
   }

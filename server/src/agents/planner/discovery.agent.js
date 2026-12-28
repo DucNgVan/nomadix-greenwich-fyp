@@ -13,16 +13,17 @@ function slugify(str) {
     .slice(0, 32);
 }
 
-async function geocodeWithMapbox(placeName, city, cityCenter = null) {
+async function geocodeWithMapbox(placeName, city, cityCenter = null, language = 'en') {
   const token = process.env.MAPBOX_ACCESS_TOKEN;
   if (!token || !placeName) return null;
   try {
     const q = encodeURIComponent(`${placeName}, ${city}`);
+    const langParam = String(language || 'en').toLowerCase() === 'vi' ? 'vi' : 'en';
     const proximityParam =
       cityCenter && Number.isFinite(Number(cityCenter.lat)) && Number.isFinite(Number(cityCenter.lng))
         ? `&proximity=${encodeURIComponent(`${Number(cityCenter.lng)},${Number(cityCenter.lat)}`)}`
         : '';
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1${proximityParam}&access_token=${encodeURIComponent(
+    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1&language=${langParam}${proximityParam}&access_token=${encodeURIComponent(
       token
     )}`;
     const controller = new AbortController();
@@ -83,7 +84,9 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     tripPace = 'BALANCED',
     vibes = ['Sights', 'Food'],
     preferencesNote = '',
+    language = 'en',
   } = state.input;
+  const isVi = String(language || 'en').toLowerCase() === 'vi';
   const cityCenter = state.cityCenter || state.input?.cityCoords || null;
   const targetCount = Math.min(36, Math.max(16, daysCount * 7));
   const minIndoor = Math.max(4, Math.ceil(daysCount * 1.5));
@@ -98,7 +101,10 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     '- Golden-hour sunset bridges/riversides & vibrant EVENING walking streets/night markets.',
     'STRICT RULE FOR PREFERENCES NOTE: If preferencesNote specifies dietary needs (e.g. vegetarian, no seafood, halal) or mobility (avoid steep stairs / elderly friendly), ONLY suggest compliant restaurants and accessible venues.',
     'STRICT GOOGLE MAPS BRANDED VENUE REQUIREMENT: Every place, cafe, and restaurant MUST be a real, named, established Google Maps venue with high rating (4.3+ stars and strong reviews). NEVER invent generic/unbranded placeholder names like "Central Kitchen", "Traditional Eatery", "Morning Bakery Stall", "Lantern Bistro", or "Street Food House". Prefer iconic local culinary brands (e.g. Phở Bát Đàn, Bún Chả Hương Liên, Chả Cá Thăng Long, Quán Ăn Ngon) when planning in Vietnam/Asia/worldwide.',
-    'For EVERY place provide accurate GPS (lat, lng), openingHours ("07:30-11:30, 13:30-17:00" or "08:00-22:00"), closedDays ([] or weekday names like ["Monday"]), realistic recommendedDurationMinutes (30-240), bestTimeToVisit, bestTimeReason, insiderTip, recommendedOrderOrHighlight (signature dish or photo spot), reservationRequired boolean, rankScore (1.0-10.0), estimatedCost in VND, and isIndoor boolean.',
+    'For EVERY place provide accurate GPS (lat, lng), openingHours ("07:30-11:30, 13:30-17:00" or "08:00-22:00"), closedDays ([] or weekday names), realistic recommendedDurationMinutes (30-240), bestTimeToVisit, bestTimeReason, insiderTip, recommendedOrderOrHighlight (signature dish or photo spot), reservationRequired boolean, rankScore (1.0-10.0), estimatedCost in VND, and isIndoor boolean.',
+    isVi
+      ? 'STRICT VIETNAMESE OUTPUT RULE: The traveler uses Vietnamese. You MUST write "address", "bestTimeReason", "insiderTip", "recommendedOrderOrHighlight", and "closedDays" (e.g. ["Thứ Hai"] or []) in natural, accurate Vietnamese with ZERO English explanations.'
+      : 'LANGUAGE RULE: Write "bestTimeReason", "insiderTip", "recommendedOrderOrHighlight", "address", and "closedDays" (e.g. ["Monday"] or []) in natural English.',
     'Return ONLY JSON: { "places": [{ "name": string, "category": "Sights"|"Food"|"Nature"|"Adventure"|"Drinks"|"Culture"|"Museum", "address": string, "lat": number, "lng": number, "rating": number, "rankScore": number, "bestTimeToVisit": "BREAKFAST"|"MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "bestTimeReason": string, "openingHours": string, "closedDays": string[], "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "recommendedDurationMinutes": number, "estimatedCost": number, "isIndoor": boolean }] }.',
   ].join('\n');
 
@@ -108,6 +114,7 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     tripPace,
     vibes,
     preferencesNote,
+    language: isVi ? 'vi' : 'en',
     cityCenter,
     alreadySelectedByUser: (state.input.selectedSpots || []).map((s) => s.name),
   });
@@ -134,7 +141,7 @@ async function runDiscoveryAgent(state, { llmClient = callGeminiJson, geocodeFn 
     const coordsValid = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 
     if ((!coordsValid || !isWithinCityBounds(lat, lng, cityCenter)) && geocodeFn) {
-      const geo = await geocodeFn(item.name, city, cityCenter);
+      const geo = await geocodeFn(item.name, city, cityCenter, language);
       if (geo && isWithinCityBounds(geo.lat, geo.lng, cityCenter)) {
         lat = geo.lat;
         lng = geo.lng;

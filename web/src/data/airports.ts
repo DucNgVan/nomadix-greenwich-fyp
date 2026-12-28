@@ -8,13 +8,13 @@ export interface AirportEntry {
 }
 
 export const AIRPORT_REGIONS = [
-  { id: 'ALL', label: 'All Global' },
-  { id: 'VIETNAM', label: 'Vietnam' },
-  { id: 'ASIA', label: 'Asia' },
-  { id: 'EUROPE', label: 'Europe' },
-  { id: 'AMERICAS', label: 'Americas' },
-  { id: 'MIDDLE_EAST_AFRICA', label: 'Middle East & Africa' },
-  { id: 'OCEANIA', label: 'Oceania' },
+  { id: 'ALL', label: 'All Global', labelVi: 'Toàn cầu' },
+  { id: 'VIETNAM', label: 'Vietnam', labelVi: 'Việt Nam' },
+  { id: 'ASIA', label: 'Asia', labelVi: 'Châu Á' },
+  { id: 'EUROPE', label: 'Europe', labelVi: 'Châu Âu' },
+  { id: 'AMERICAS', label: 'Americas', labelVi: 'Châu Mỹ' },
+  { id: 'MIDDLE_EAST_AFRICA', label: 'Middle East & Africa', labelVi: 'Trung Đông & Châu Phi' },
+  { id: 'OCEANIA', label: 'Oceania', labelVi: 'Châu Đại Dương' },
 ] as const;
 
 export const GLOBAL_AIRPORTS: AirportEntry[] = [

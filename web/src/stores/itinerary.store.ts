@@ -4,6 +4,7 @@ import { hasValidPrivateSession, registerSessionReset, useAuthStore } from './au
 import type { LinkedBookingsPayload } from '../utils/tripBookings';
 import { useGamificationStore } from './gamification.store';
 import { loadOfflineTripsSnapshot, saveOfflineTripsSnapshot } from '../utils/offlineCache';
+import { useLanguageStore } from './language.store';
 
 export interface StopItem {
   id: string;
@@ -424,7 +425,8 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
             title: t.title,
             destinationCity: t.destinationCity,
             ownerName:
-              (t.collaborators || []).find((c) => c.role === 'OWNER')?.fullName || 'Squad Owner',
+              (t.collaborators || []).find((c) => c.role === 'OWNER')?.fullName ||
+              (useLanguageStore.getState().language === 'vi' ? 'Trưởng nhóm' : 'Squad Owner'),
             role: 'USER',
           });
         } else {
@@ -919,6 +921,7 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
       sourceDayNumber: payload.sourceDayNumber ?? payload.targetDayNumber ?? null,
       sourceStopId: payload.sourceStopId || '',
       replacementStop: payload.replacementStop || payload.replacementSpot || null,
+      language: useLanguageStore.getState().language,
     };
     try {
       const res = (await apiClient.patch(

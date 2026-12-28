@@ -14,8 +14,75 @@ const VALID_TYPES = new Set([
   'INFO',
 ]);
 
+function localizeServerPushNotification(title, message, language = 'en') {
+  const rawTitle = String(title || '').trim();
+  const rawMsg = String(message || '').trim();
+  if (String(language || 'en').toLowerCase() !== 'vi') {
+    return { title: rawTitle, message: rawMsg };
+  }
+
+  const statusMap = {
+    OPEN: 'ĐANG MỞ',
+    IN_PROGRESS: 'ĐANG XỬ LÝ',
+    RESOLVED: 'ĐÃ GIẢI QUYẾT',
+    CLOSED: 'ĐÃ ĐÓNG',
+    APPROVED: 'ĐÃ DUYỆT',
+  };
+
+  let outTitle = rawTitle;
+  let m;
+  if ((m = /^Refund Approved\s*·\s*(.+)$/i.exec(rawTitle))) {
+    outTitle = `Đã duyệt hoàn tiền · ${m[1]}`;
+  } else if ((m = /^Refund Dispatched\s*·\s*(.+)$/i.exec(rawTitle))) {
+    outTitle = `Đã chuyển khoản hoàn tiền · ${m[1]}`;
+  } else if ((m = /^Flight Rescheduled\s*·\s*(.+)$/i.exec(rawTitle))) {
+    outTitle = `Đổi lịch chuyến bay · ${m[1]}`;
+  } else if ((m = /^Airline Schedule Change\s*·\s*(.+)$/i.exec(rawTitle))) {
+    outTitle = `Hãng bay điều chỉnh lịch · ${m[1]}`;
+  } else if ((m = /^Airline Voucher Issued\s*·\s*(.+)$/i.exec(rawTitle))) {
+    outTitle = `Đã cấp tín dụng hoàn vé · ${m[1]}`;
+  } else if ((m = /^Flight Cancelled\s*·\s*Refund Pending\s*\((.+?)\)$/i.exec(rawTitle))) {
+    outTitle = `Đã hủy chuyến · Đang chờ hoàn tiền (${m[1]})`;
+  } else if ((m = /^Ticket\s+([A-Z_]+)\s*·\s*(.+)$/i.exec(rawTitle))) {
+    outTitle = `Phiếu hỗ trợ (${statusMap[m[1].toUpperCase()] || m[1]}) · ${m[2]}`;
+  } else if (/^Flight Booking Confirmed$|^Flight Confirmed$/i.test(rawTitle)) {
+    outTitle = 'Đặt vé máy bay thành công';
+  } else if (/^Hotel Booking Confirmed$/i.test(rawTitle)) {
+    outTitle = 'Đặt phòng khách sạn thành công';
+  } else if (/^Booking Confirmed$/i.test(rawTitle)) {
+    outTitle = 'Xác nhận đặt chỗ thành công';
+  }
+
+  let outMsg = rawMsg;
+  if ((m = /^Refund of (.+?)(?: for booking ([^\s]+))? has been approved and dispatched\.?$/i.exec(rawMsg))) {
+    const amt = /full eligible amount/i.test(m[1]) ? 'toàn bộ số tiền đủ điều kiện' : m[1];
+    outMsg = `Khoản hoàn tiền ${amt}${m[2] ? ` cho mã đặt chỗ ${m[2]}` : ''} đã được phê duyệt và chuyển xử lý.`;
+  } else if ((m = /^Your refund of (.+?) has been reconciled and sent to your payment method\.?$/i.exec(rawMsg))) {
+    outMsg = `Khoản hoàn tiền ${m[1]} đã được đối soát và gửi về phương thức thanh toán của bạn.`;
+  } else if ((m = /^Your flight ([^\s]+) has been updated \(Revision #(\d+)\)\./i.exec(rawMsg))) {
+    outMsg = `Chuyến bay ${m[1]} của bạn đã được cập nhật (Lần chỉnh sửa #${m[2]}). Vui lòng kiểm tra lại hành lý ký gửi và vị trí ghế.`;
+  } else if ((m = /^The airline updated your flight ([^\s]+)\./i.exec(rawMsg))) {
+    outMsg = `Hãng bay đã thay đổi lịch chuyến bay ${m[1]}. Mở Vé của tôi để xác nhận giờ mới hoặc yêu cầu hoàn tiền miễn phí.`;
+  } else if ((m = /^Your flight ([^\s]+) was cancelled and airline credit was issued\.?$/i.exec(rawMsg))) {
+    outMsg = `Chuyến bay ${m[1]} đã hủy và tín dụng hãng bay đã được cấp.`;
+  } else if ((m = /^Cancellation confirmed\.\s*Refund of (.+?) is queued for disbursement\.?$/i.exec(rawMsg))) {
+    outMsg = `Xác nhận hủy vé thành công. Khoản hoàn tiền ${m[1]} đang chờ giải ngân.`;
+  } else if ((m = /^Your support ticket "(.+?)" is now ([A-Z_]+)\.?$/i.exec(rawMsg))) {
+    outMsg = `Yêu cầu hỗ trợ "${m[1]}" của bạn hiện ở trạng thái ${statusMap[m[2].toUpperCase()] || m[2]}.`;
+  }
+
+  return { title: outTitle, message: outMsg };
+}
+
 class NotificationService {
-  async createAndEmitNotification({ userId, type = 'INFO', title, message, metadata = {} }) {
+  async createAndEmitNotification({
+    userId,
+    type = 'INFO',
+    title,
+    message,
+    metadata = {},
+    language = null,
+  }) {
     if (!userId || !title) return null;
     const normalizedType = VALID_TYPES.has(String(type).toUpperCase())
       ? String(type).toUpperCase()
@@ -39,16 +106,20 @@ class NotificationService {
     try {
       const devices = await notificationRepository.listPushTokensByUser(String(userId));
       if (devices.length > 0) {
-        const pushMessages = devices.map((device) => ({
-          to: device.token,
-          title: saved.title,
-          body: saved.message,
-          data: {
-            notificationId: saved.id,
-            type: saved.type,
-            ...(saved.metadata || {}),
-          },
-        }));
+        const pushMessages = devices.map((device) => {
+          const targetLang = language || metadata?.language || device.language || 'en';
+          const localized = localizeServerPushNotification(saved.title, saved.message, targetLang);
+          return {
+            to: device.token,
+            title: localized.title,
+            body: localized.message,
+            data: {
+              notificationId: saved.id,
+              type: saved.type,
+              ...(saved.metadata || {}),
+            },
+          };
+        });
         await pushProvider.sendExpoPush(pushMessages);
       }
     } catch (_) {

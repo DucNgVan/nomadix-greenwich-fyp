@@ -18,64 +18,86 @@ import { useBookingStore } from '../../stores/booking.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePaymentStore, isValidLuhnCard } from '../../stores/payment.store';
+import { useT, formatDurationLocalized, translateCabinClass } from '../../stores/language.store';
 import { CardIcon, ChevronLeftIcon } from '../common/NomadixIcons';
 import SeatMapSelector from './SeatMapSelector';
 
-const ANCILLARY_OPTIONS = [
-  { id: 'baggage-20kg', name: '+20kg Checked Bag', desc: 'Duffel checked bag', price: 250000, icon: '🧳' },
-  { id: 'meal-chicken', name: 'Hot Meal', desc: 'Chicken rice & drinks', price: 95000, icon: '🍱' },
-  { id: 'priority-checkin', name: 'Priority Access', desc: 'Priority check-in', price: 120000, icon: '⚡' },
+const getAncillaryOptions = (language = 'en') => [
+  {
+    id: 'baggage-20kg',
+    name: language === 'vi' ? '+20kg Hành lý ký gửi' : '+20kg Checked Bag',
+    desc: language === 'vi' ? 'Hành lý ký gửi Duffel' : 'Duffel checked bag',
+    price: 250000,
+    icon: '🧳',
+  },
+  {
+    id: 'meal-chicken',
+    name: language === 'vi' ? 'Suất ăn nóng' : 'Hot Meal',
+    desc: language === 'vi' ? 'Cơm gà & đồ uống' : 'Chicken rice & drinks',
+    price: 95000,
+    icon: '🍱',
+  },
+  {
+    id: 'priority-checkin',
+    name: language === 'vi' ? 'Làm thủ tục ưu tiên' : 'Priority Access',
+    desc: language === 'vi' ? 'Ưu tiên check-in' : 'Priority check-in',
+    price: 120000,
+    icon: '⚡',
+  },
 ];
 
-const FARE_TIERS = {
+const getFareTiers = (language = 'en') => ({
   lite: {
     id: 'lite',
-    name: 'Lite',
+    name: language === 'vi' ? 'Tiết kiệm' : 'Lite',
     multiplier: 0.85,
-    tagline: 'Cabin bag only',
+    tagline: language === 'vi' ? 'Chỉ hành lý xách tay' : 'Cabin bag only',
     badge: null,
     cabinBag: '7 kg',
     checkedBag: '0 kg',
-    seatChoice: 'Auto-assigned',
-    changes: 'Non-changeable',
-    cancellation: 'Non-refundable',
-    desc: 'Essential travel with cabin bag only',
+    seatChoice: language === 'vi' ? 'Tự động xếp chỗ' : 'Auto-assigned',
+    changes: language === 'vi' ? 'Không hỗ trợ đổi' : 'Non-changeable',
+    cancellation: language === 'vi' ? 'Không hoàn tiền' : 'Non-refundable',
+    desc: language === 'vi' ? 'Gói bay cơ bản kèm hành lý xách tay' : 'Essential travel with cabin bag only',
   },
   classic: {
     id: 'classic',
-    name: 'Classic',
+    name: language === 'vi' ? 'Phổ thông' : 'Classic',
     multiplier: 1.0,
-    tagline: '+ 20 kg bag',
-    badge: 'Most popular',
+    tagline: language === 'vi' ? '+ 20 kg ký gửi' : '+ 20 kg bag',
+    badge: language === 'vi' ? 'Phổ biến nhất' : 'Most popular',
     cabinBag: '7 kg',
     checkedBag: '20 kg',
-    seatChoice: 'Standard seats',
-    changes: '$45 per change',
-    cancellation: 'Refund less $35',
-    desc: 'A checked bag and your pick of seats',
+    seatChoice: language === 'vi' ? 'Ghế tiêu chuẩn' : 'Standard seats',
+    changes: language === 'vi' ? '$45 mỗi lần đổi' : '$45 per change',
+    cancellation: language === 'vi' ? 'Hoàn trừ phí $35' : 'Refund less $35',
+    desc: language === 'vi' ? 'Bao gồm hành lý ký gửi & chọn ghế tiêu chuẩn' : 'A checked bag and your pick of seats',
   },
   flex: {
     id: 'flex',
-    name: 'Flex',
+    name: language === 'vi' ? 'Linh hoạt' : 'Flex',
     multiplier: 1.25,
-    tagline: '+ Free changes',
+    tagline: language === 'vi' ? '+ Đổi vé miễn phí' : '+ Free changes',
     badge: null,
     cabinBag: '7 kg',
     checkedBag: '30 kg',
-    seatChoice: 'Free seat choice (Any seat)',
-    changes: 'Free changes',
-    cancellation: 'Full refund',
-    desc: 'Ultimate flexibility, priority perks & free changes',
+    seatChoice: language === 'vi' ? 'Chọn mọi ghế miễn phí' : 'Free seat choice (Any seat)',
+    changes: language === 'vi' ? 'Đổi miễn phí' : 'Free changes',
+    cancellation: language === 'vi' ? 'Hoàn tiền 100%' : 'Full refund',
+    desc: language === 'vi' ? 'Linh hoạt tối đa, ưu tiên & đổi chuyến miễn phí' : 'Ultimate flexibility, priority perks & free changes',
   },
-};
+});
+
+const FARE_TIERS = getFareTiers('en');
 
 const SEAT_ROWS = Array.from({ length: 16 }, (_, i) => i + 1);
 
-const buildPassengersForCount = (count, authUser, existing = []) => {
+const buildPassengersForCount = (count, authUser, existing = [], language = 'en') => {
   const safeCount = Math.max(1, Math.min(9, Number(count) || 1));
   const primaryFullName = authUser?.fullName || authUser?.full_name || '';
   const primaryDob = authUser?.dateOfBirth || authUser?.date_of_birth || '';
   const nextList = [];
+  const defaultCompanion = (n) => (language === 'vi' ? `Hành khách ${n}` : `Companion ${n}`);
 
   for (let i = 0; i < safeCount; i++) {
     const prev = existing[i];
@@ -91,10 +113,12 @@ const buildPassengersForCount = (count, authUser, existing = []) => {
         isPrimary: true,
       });
     } else {
+      const prevName = String(prev?.fullName || '').trim();
+      const isGenericPlaceholder = !prevName || /^(Companion|Hành khách)\s+\d+$/i.test(prevName);
       nextList.push({
         id: prev?.id || `pax-${i + 1}`,
         title: prev?.title || 'Mr',
-        fullName: prev?.fullName || `Companion ${i + 1}`,
+        fullName: isGenericPlaceholder ? defaultCompanion(i + 1) : prevName,
         dob: prev?.dob || '',
         nationality: prev?.nationality || 'Vietnam',
         documentId: prev?.documentId || '',
@@ -114,6 +138,9 @@ const SandboxBookingModal = ({
   onBookingSuccess,
   initialStep = 'fare',
 }) => {
+  const { t, language } = useT();
+  const ancillaryOptions = getAncillaryOptions(language);
+  const fareTiers = getFareTiers(language);
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
   const textColor = isDark ? '#FFFFFF' : '#0F172A';
@@ -153,7 +180,7 @@ const SandboxBookingModal = ({
 
   // Passenger state strictly sized to travellersCount and auto-synced with authUser
   const [passengers, setPassengers] = useState(() =>
-    buildPassengersForCount(safeTravellersCount, authUser, [])
+    buildPassengersForCount(safeTravellersCount, authUser, [], language)
   );
 
   const [contactEmail, setContactEmail] = useState(authUser?.email || '');
@@ -162,7 +189,7 @@ const SandboxBookingModal = ({
   );
 
   useEffect(() => {
-    setPassengers((prev) => buildPassengersForCount(safeTravellersCount, authUser, prev));
+    setPassengers((prev) => buildPassengersForCount(safeTravellersCount, authUser, prev, language));
     if (authUser) {
       setContactEmail(authUser.email || '');
       setContactPhone(authUser.phoneNumber || authUser.phone || authUser.phone_number || '');
@@ -220,9 +247,9 @@ const SandboxBookingModal = ({
     const newPax = {
       id: `pax-${Date.now()}`,
       title: 'Mr',
-      fullName: `Passenger ${nextIdx}`,
+      fullName: language === 'vi' ? `Hành khách ${nextIdx}` : `Passenger ${nextIdx}`,
       dob: '01/01/2000',
-      nationality: 'Vietnam',
+      nationality: language === 'vi' ? 'Việt Nam' : 'Vietnam',
       documentId: 'CCCD ' + Math.floor(100000000000 + Math.random() * 900000000000),
       passportExpires: '01/01/2030',
       isPrimary: false,
@@ -281,7 +308,7 @@ const SandboxBookingModal = ({
 
   const isUsd = flight.price?.currency === 'USD' || (flight.price?.amount && flight.price.amount < 1000);
   const rawBasePrice = flight.price?.amount || 2000000;
-  const currentTier = FARE_TIERS[selectedFareId] || FARE_TIERS.classic;
+  const currentTier = fareTiers[selectedFareId] || fareTiers.classic;
   const paxCount = Math.max(1, passengers.length);
   const tierBasePrice = Math.round(rawBasePrice * currentTier.multiplier) * paxCount;
   const ancillariesTotal = selectedAncillaries.reduce((sum, item) => sum + item.price, 0);
@@ -293,15 +320,19 @@ const SandboxBookingModal = ({
     : Number(totalAmount).toLocaleString('vi-VN') + '₫';
 
   const formatFlightDateShort = (isoStr) => {
-    if (!isoStr || !isoStr.includes('-')) return 'Upcoming';
+    if (!isoStr || !isoStr.includes('-')) return language === 'vi' ? 'Sắp tới' : 'Upcoming';
     try {
       const d = new Date(isoStr);
-      if (isNaN(d.getTime())) return 'Upcoming';
+      if (isNaN(d.getTime())) return language === 'vi' ? 'Sắp tới' : 'Upcoming';
+      if (language === 'vi') {
+        const daysVi = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        return `${daysVi[d.getDay()]}, ${d.getDate()} Th${d.getMonth() + 1}`;
+      }
       const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
     } catch {
-      return 'Upcoming';
+      return language === 'vi' ? 'Sắp tới' : 'Upcoming';
     }
   };
   const flightDateShort = formatFlightDateShort(flight.departureTime);
@@ -311,26 +342,24 @@ const SandboxBookingModal = ({
   const arrTimeDisplay = flight.arrivalTime && flight.arrivalTime.includes('T')
     ? flight.arrivalTime.slice(11, 16)
     : '09:00';
-  const durationDisplay = flight.durationMinutes
-    ? `${Math.floor(flight.durationMinutes / 60)}h ${flight.durationMinutes % 60}m`
-    : '1h 30m';
+  const durationDisplay = formatDurationLocalized(flight.durationMinutes || 90, language);
 
   const handleSaveInlineCard = async () => {
     const cleanNum = newCardNumber.replace(/\D/g, '');
     if (cleanNum.length < 13 || !isValidLuhnCard(cleanNum)) {
-      setPaymentError('Please enter a valid card number (Luhn check failed).');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập số thẻ hợp lệ.' : 'Please enter a valid card number (Luhn check failed).');
       return;
     }
     if (!newCardHolder.trim()) {
-      setPaymentError('Please enter the cardholder name.');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập tên chủ thẻ.' : 'Please enter the cardholder name.');
       return;
     }
     if (newExpiry.length < 5) {
-      setPaymentError('Please enter expiry in MM/YY format.');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập ngày hết hạn theo dạng MM/YY.' : 'Please enter expiry in MM/YY format.');
       return;
     }
     if (newCvv.length < 3) {
-      setPaymentError('Please enter a 3 or 4 digit CVV.');
+      setPaymentError(language === 'vi' ? 'Vui lòng nhập mã CVV gồm 3 hoặc 4 số.' : 'Please enter a 3 or 4 digit CVV.');
       return;
     }
     try {
@@ -356,18 +385,24 @@ const SandboxBookingModal = ({
       setPaymentError('');
       setIsAddCardOpen(false);
     } catch (err) {
-      setPaymentError(err?.message || 'Unable to save this payment card.');
+      setPaymentError(err?.message || (language === 'vi' ? 'Không thể lưu thẻ thanh toán này.' : 'Unable to save this payment card.'));
     }
   };
 
   const getDockSubtext = () => {
     const count = passengers.length;
-    const countText = `${count} traveller${count > 1 ? 's' : ''}`;
-    if (activeStep === 'fare') return `${countText} · incl. $9 taxes`;
-    if (activeStep === 'passengers') return `${countText} · ${currentTier.name} fare`;
-    if (activeStep === 'seats') return `Pick a seat for ${passengers[0]?.fullName?.split(' ')[0] || 'passenger'} · or skip`;
-    if (activeStep === 'pay') return 'Accept the terms below';
-    return `${countText} · ${currentTier.name} fare`;
+    const countText = language === 'vi'
+      ? `${count} hành khách`
+      : `${count} traveller${count > 1 ? 's' : ''}`;
+    if (activeStep === 'fare') return language === 'vi' ? `${countText} · đã gồm $9 thuế` : `${countText} · incl. $9 taxes`;
+    if (activeStep === 'passengers') return language === 'vi' ? `${countText} · hạng ${currentTier.name}` : `${countText} · ${currentTier.name} fare`;
+    if (activeStep === 'seats') {
+      return language === 'vi'
+        ? `Chọn ghế cho ${passengers[0]?.fullName?.split(' ')[0] || 'hành khách'} · hoặc bỏ qua`
+        : `Pick a seat for ${passengers[0]?.fullName?.split(' ')[0] || 'passenger'} · or skip`;
+    }
+    if (activeStep === 'pay') return language === 'vi' ? 'Xác nhận điều khoản bên dưới' : 'Accept the terms below';
+    return language === 'vi' ? `${countText} · hạng ${currentTier.name}` : `${countText} · ${currentTier.name} fare`;
   };
 
   const carrierCode = (flight.airlineCode || flight.flightNumber?.slice(0, 2) || 'VN').toUpperCase();
@@ -384,7 +419,11 @@ const SandboxBookingModal = ({
   const handleConfirm = async () => {
     const isVnpay = paymentMethod === 'VNPAY';
     if (!isVnpay && !activeCard) {
-      setPaymentError('Please add a payment card before completing your booking.');
+      setPaymentError(
+        language === 'vi'
+          ? 'Vui lòng thêm thẻ thanh toán trước khi hoàn tất đặt vé.'
+          : 'Please add a payment card before completing your booking.'
+      );
       return;
     }
 
@@ -416,7 +455,7 @@ const SandboxBookingModal = ({
           err?.code === 'VNPAY_INVALID_SIGNATURE' ||
           err?.statusCode === 400
         ) {
-          setPaymentError(err?.message || 'Payment could not be completed.');
+          setPaymentError(err?.message || (language === 'vi' ? 'Không thể hoàn tất thanh toán.' : 'Payment could not be completed.'));
           setIsProcessing(false);
           return;
         }
@@ -479,11 +518,11 @@ const SandboxBookingModal = ({
 
   const getStepTitle = () => {
     switch (activeStep) {
-      case 'fare': return 'Choose Fare';
-      case 'passengers': return 'Passengers';
-      case 'seats': return 'Choose Seats';
-      case 'pay': return 'Review & Pay';
-      default: return 'Flight Booking';
+      case 'fare': return language === 'vi' ? 'Chọn hạng vé' : 'Choose Fare';
+      case 'passengers': return language === 'vi' ? 'Hành khách' : 'Passengers';
+      case 'seats': return language === 'vi' ? 'Chọn chỗ ngồi' : 'Choose Seats';
+      case 'pay': return language === 'vi' ? 'Kiểm tra & Thanh toán' : 'Review & Pay';
+      default: return language === 'vi' ? 'Đặt vé máy bay' : 'Flight Booking';
     }
   };
 
@@ -512,11 +551,11 @@ const SandboxBookingModal = ({
           </TouchableOpacity>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={styles.headerTitle}>{getStepTitle()}</Text>
-            <Text style={styles.headerSub}>Duffel API Sandbox Payment</Text>
+            <Text style={styles.headerSub}>{t('flights.checkoutTitle')}</Text>
           </View>
           {activeStep === 'seats' ? (
             <TouchableOpacity testID="btn-skip-seats" style={styles.skipBtn} onPress={() => setActiveStep('pay')}>
-              <Text style={styles.skipBtnText}>Skip</Text>
+              <Text style={styles.skipBtnText}>{t('flights.skipStep')}</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity testID="btn-booking-close" style={styles.closeBtn} onPress={handleClose}>
@@ -528,10 +567,10 @@ const SandboxBookingModal = ({
         {/* Stepper Tabs Bar (Fare | Passengers | Seats | Pay) */}
         <View style={styles.stepperBar}>
           {[
-            { id: 'fare', label: 'Fare' },
-            { id: 'passengers', label: 'Passengers' },
-            { id: 'seats', label: 'Seats' },
-            { id: 'pay', label: 'Pay' },
+            { id: 'fare', label: language === 'vi' ? 'Hạng vé' : 'Fare' },
+            { id: 'passengers', label: language === 'vi' ? 'Hành khách' : 'Passengers' },
+            { id: 'seats', label: language === 'vi' ? 'Ghế ngồi' : 'Seats' },
+            { id: 'pay', label: language === 'vi' ? 'Thanh toán' : 'Pay' },
           ].map((step, idx) => {
             const stepOrder = ['fare', 'passengers', 'seats', 'pay'];
             const currentIdx = stepOrder.indexOf(activeStep);
@@ -574,13 +613,15 @@ const SandboxBookingModal = ({
                   <Text style={styles.routeEyebrow}>
                     {flight.origin} → {flight.destination} · {flightDateShort}
                   </Text>
-                  <Text style={styles.sectionHeadline}>Choose your fare</Text>
-                  <Text style={styles.sectionSub}>Economy · per traveller, one way</Text>
+                  <Text style={styles.sectionHeadline}>{t('flights.chooseFare')}</Text>
+                  <Text style={styles.sectionSub}>
+                    {translateCabinClass('Economy', t)} · {language === 'vi' ? 'mỗi hành khách, một chiều' : 'per traveller, one way'}
+                  </Text>
                 </View>
 
                 {/* 3 Fare Tier Cards */}
                 <View style={styles.fareCardsRow}>
-                  {Object.values(FARE_TIERS).map((tier) => {
+                  {Object.values(fareTiers).map((tier) => {
                     const isSelected = selectedFareId === tier.id;
                     const tierPrice = isUsd
                       ? (tier.id === 'classic' ? '$128' : tier.id === 'lite' ? '$110' : '$152')
@@ -628,7 +669,9 @@ const SandboxBookingModal = ({
                       <Text style={{ fontSize: 18 }}>🧳</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.inclusionsTitle}>{currentTier.name} includes</Text>
+                      <Text style={styles.inclusionsTitle}>
+                        {language === 'vi' ? `Gói ${currentTier.name} bao gồm` : `${currentTier.name} includes`}
+                      </Text>
                       <Text style={styles.inclusionsSub}>{currentTier.desc}</Text>
                     </View>
                   </View>
@@ -638,27 +681,27 @@ const SandboxBookingModal = ({
                   <View style={styles.inclusionsList}>
                     <View style={styles.inclusionRow}>
                       <View style={styles.checkCircleSmall}><Text style={styles.checkIconSmall}>✓</Text></View>
-                      <Text style={styles.inclusionLabel}>Cabin bag</Text>
+                      <Text style={styles.inclusionLabel}>{t('flights.cabinBag')}</Text>
                       <Text style={styles.inclusionValue}>{currentTier.cabinBag}</Text>
                     </View>
                     <View style={styles.inclusionRow}>
                       <View style={styles.checkCircleSmall}><Text style={styles.checkIconSmall}>✓</Text></View>
-                      <Text style={styles.inclusionLabel}>Checked bag</Text>
+                      <Text style={styles.inclusionLabel}>{t('flights.checkedBag')}</Text>
                       <Text style={styles.inclusionValue}>{currentTier.checkedBag}</Text>
                     </View>
                     <View style={styles.inclusionRow}>
                       <View style={styles.checkCircleSmall}><Text style={styles.checkIconSmall}>✓</Text></View>
-                      <Text style={styles.inclusionLabel}>Seat choice</Text>
+                      <Text style={styles.inclusionLabel}>{t('flights.seatChoice')}</Text>
                       <Text style={styles.inclusionValue}>{currentTier.seatChoice}</Text>
                     </View>
                     <View style={styles.inclusionRow}>
                       <View style={styles.checkCircleSmall}><Text style={styles.checkIconSmall}>✓</Text></View>
-                      <Text style={styles.inclusionLabel}>Changes</Text>
+                      <Text style={styles.inclusionLabel}>{language === 'vi' ? 'Đổi vé' : 'Changes'}</Text>
                       <Text style={styles.inclusionValue}>{currentTier.changes}</Text>
                     </View>
                     <View style={styles.inclusionRow}>
                       <View style={styles.checkCircleSmall}><Text style={styles.checkIconSmall}>✓</Text></View>
-                      <Text style={styles.inclusionLabel}>Cancellation</Text>
+                      <Text style={styles.inclusionLabel}>{language === 'vi' ? 'Hủy vé' : 'Cancellation'}</Text>
                       <Text style={styles.inclusionValue}>{currentTier.cancellation}</Text>
                     </View>
                   </View>
@@ -666,7 +709,9 @@ const SandboxBookingModal = ({
 
                 {/* Footnote */}
                 <Text style={styles.fareFootnote}>
-                  Fares are per traveller, before taxes and airport fees. Seats we assign for you are always free.
+                  {language === 'vi'
+                    ? 'Giá hiển thị theo mỗi hành khách, chưa bao gồm thuế và lệ phí sân bay. Ghế do hệ thống xếp ngẫu nhiên luôn miễn phí.'
+                    : 'Fares are per traveller, before taxes and airport fees. Seats we assign for you are always free.'}
                 </Text>
 
               </View>
@@ -681,8 +726,12 @@ const SandboxBookingModal = ({
                   <Text style={styles.routeEyebrow}>
                     {flight.origin} → {flight.destination} · {flightDateShort}
                   </Text>
-                  <Text style={styles.sectionHeadline}>Who's flying?</Text>
-                  <Text style={styles.sectionSub}>Enter your details exactly as on your passport</Text>
+                  <Text style={styles.sectionHeadline}>{language === 'vi' ? 'Ai sẽ bay?' : "Who's flying?"}</Text>
+                  <Text style={styles.sectionSub}>
+                    {language === 'vi'
+                      ? 'Nhập thông tin chính xác như trên hộ chiếu / CCCD'
+                      : 'Enter your details exactly as on your passport'}
+                  </Text>
                 </View>
 
                 {/* Passenger Cards List */}
@@ -705,7 +754,9 @@ const SandboxBookingModal = ({
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
                           <Text style={styles.travellerType}>
-                            Traveller {pIdx + 1} · Adult {pax.isPrimary ? '· You' : ''}
+                            {language === 'vi'
+                              ? `Hành khách ${pIdx + 1} · Người lớn ${pax.isPrimary ? '· Bạn' : ''}`
+                              : `Traveller ${pIdx + 1} · Adult ${pax.isPrimary ? '· You' : ''}`}
                           </Text>
                           <Text style={styles.passengerFullNameText}>{pax.fullName}</Text>
                           <TextInput
@@ -729,7 +780,7 @@ const SandboxBookingModal = ({
                             onPress={() => handleOpenEdit(pax, pIdx)}
                             activeOpacity={0.7}
                           >
-                            <Text style={styles.editBtnText}>Edit</Text>
+                            <Text style={styles.editBtnText}>{language === 'vi' ? 'Sửa' : 'Edit'}</Text>
                           </TouchableOpacity>
 
                           {pIdx > 0 && (
@@ -747,19 +798,19 @@ const SandboxBookingModal = ({
 
                       <View style={styles.passportGrid}>
                         <View style={styles.passportGridCol}>
-                          <Text style={styles.passportLabel}>Date of birth</Text>
-                          <Text style={styles.passportValue}>{pax.dob || 'Not set'}</Text>
+                          <Text style={styles.passportLabel}>{language === 'vi' ? 'Ngày sinh' : 'Date of birth'}</Text>
+                          <Text style={styles.passportValue}>{pax.dob || (language === 'vi' ? 'Chưa nhập' : 'Not set')}</Text>
                         </View>
                         <View style={styles.passportGridCol}>
-                          <Text style={styles.passportLabel}>Nationality</Text>
-                          <Text style={styles.passportValue}>{pax.nationality || 'Vietnam'}</Text>
+                          <Text style={styles.passportLabel}>{language === 'vi' ? 'Quốc tịch' : 'Nationality'}</Text>
+                          <Text style={styles.passportValue}>{pax.nationality || (language === 'vi' ? 'Việt Nam' : 'Vietnam')}</Text>
                         </View>
                       </View>
 
                       <View style={[styles.passportGrid, { marginTop: 12 }]}>
                         <View style={styles.passportGridCol}>
-                          <Text style={styles.passportLabel}>Passport / CCCD</Text>
-                          <Text style={styles.passportValue}>{pax.documentId || 'Tap Edit to add'}</Text>
+                          <Text style={styles.passportLabel}>{language === 'vi' ? 'Hộ chiếu / CCCD' : 'Passport / CCCD'}</Text>
+                          <Text style={styles.passportValue}>{pax.documentId || (language === 'vi' ? 'Chạm Sửa để thêm' : 'Tap Edit to add')}</Text>
                           <TextInput
                             testID={pIdx === 0 ? 'input-passenger-id' : `input-passenger-id-${pIdx}`}
                             style={styles.hiddenCompatInput}
@@ -774,8 +825,8 @@ const SandboxBookingModal = ({
                           />
                         </View>
                         <View style={styles.passportGridCol}>
-                          <Text style={styles.passportLabel}>Expires</Text>
-                          <Text style={styles.passportValue}>{pax.passportExpires || 'Optional'}</Text>
+                          <Text style={styles.passportLabel}>{language === 'vi' ? 'Ngày hết hạn' : 'Expires'}</Text>
+                          <Text style={styles.passportValue}>{pax.passportExpires || (language === 'vi' ? 'Tùy chọn' : 'Optional')}</Text>
                         </View>
                       </View>
                     </View>
@@ -785,7 +836,9 @@ const SandboxBookingModal = ({
                 {/* Traveller count info banner (strictly matches selected travellersCount) */}
                 <View testID="passenger-count-lock-note" style={styles.paxCountBanner}>
                   <Text style={styles.paxCountBannerText}>
-                    Showing {passengers.length} passenger{passengers.length > 1 ? 's' : ''} as selected in Flight Search.
+                    {language === 'vi'
+                      ? `Đang hiển thị ${passengers.length} hành khách theo tìm kiếm chuyến bay.`
+                      : `Showing ${passengers.length} passenger${passengers.length > 1 ? 's' : ''} as selected in Flight Search.`}
                   </Text>
                 </View>
 
@@ -796,8 +849,10 @@ const SandboxBookingModal = ({
                       <Text style={{ fontSize: 18 }}>✉️</Text>
                     </View>
                     <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={styles.contactHeaderTitle}>Contact details</Text>
-                      <Text style={styles.contactHeaderSub}>E-tickets and flight updates go here</Text>
+                      <Text style={styles.contactHeaderTitle}>{language === 'vi' ? 'Thông tin liên hệ' : 'Contact details'}</Text>
+                      <Text style={styles.contactHeaderSub}>
+                        {language === 'vi' ? 'Vé điện tử và cập nhật chuyến bay sẽ gửi tới đây' : 'E-tickets and flight updates go here'}
+                      </Text>
                     </View>
                   </View>
 
@@ -815,7 +870,7 @@ const SandboxBookingModal = ({
                   </View>
 
                   <View style={[styles.contactInputBox, { marginTop: 12 }]}>
-                    <Text style={styles.contactFieldLabel}>Mobile number</Text>
+                    <Text style={styles.contactFieldLabel}>{language === 'vi' ? 'Số điện thoại di động' : 'Mobile number'}</Text>
                     <TextInput
                       testID="input-passenger-phone"
                       style={styles.contactTextInput}
@@ -830,7 +885,9 @@ const SandboxBookingModal = ({
 
                 {/* Privacy note */}
                 <Text style={styles.securityNote}>
-                  🔒 Passport details go to the airline and border control, and nowhere else.
+                  {language === 'vi'
+                    ? '🔒 Thông tin hộ chiếu chỉ được gửi tới hãng hàng không và hải quan, hoàn toàn bảo mật.'
+                    : '🔒 Passport details go to the airline and border control, and nowhere else.'}
                 </Text>
               </View>
             )}
@@ -843,13 +900,13 @@ const SandboxBookingModal = ({
                 {/* Route Header */}
                 <View style={styles.flightSubheader}>
                   <Text style={styles.routeEyebrow}>
-                    Your flight · 4 Sep, 8:50 AM · {flight.flightNumber || 'ID 157'}
+                    {language === 'vi' ? `Chuyến bay của bạn · ${flightDateShort} · ${flight.flightNumber || 'ID 157'}` : `Your flight · 4 Sep, 8:50 AM · ${flight.flightNumber || 'ID 157'}`}
                   </Text>
                   <Text style={styles.sectionHeadline}>
                     {flight.origin}–{flight.destination}
                   </Text>
                   <Text style={styles.sectionSub}>
-                    {flight.aircraft || 'Airbus A320'} · Economy
+                    {flight.aircraft || 'Airbus A320'} · {translateCabinClass('Economy', t)}
                   </Text>
                 </View>
 
@@ -861,7 +918,9 @@ const SandboxBookingModal = ({
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={styles.seatChipName}>{passenger.fullName || 'Nguyen Van Duc'}</Text>
                     <Text style={styles.seatChipStatus}>
-                      {selectedSeat?.code ? `Seat ${selectedSeat.code}` : 'No seat yet'}
+                      {selectedSeat?.code
+                        ? `${language === 'vi' ? 'Ghế' : 'Seat'} ${selectedSeat.code}`
+                        : (language === 'vi' ? 'Chưa chọn ghế' : 'No seat yet')}
                     </Text>
                   </View>
                   <TouchableOpacity
@@ -870,22 +929,26 @@ const SandboxBookingModal = ({
                     onPress={() => setIsSeatMapVisible(true)}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.changeSeatBtnText}>Change</Text>
+                    <Text style={styles.changeSeatBtnText}>{language === 'vi' ? 'Đổi ghế' : 'Change'}</Text>
                   </TouchableOpacity>
                 </View>
 
                 {/* Notice Banner */}
                 <View style={styles.seatNoticeBanner}>
                   <Text style={styles.seatNoticeText}>
-                    ⓘ Standard seats are included with Classic. Extra legroom is $18.
+                    {language === 'vi'
+                      ? 'ⓘ Ghế tiêu chuẩn đã bao gồm trong hạng Phổ thông. Hàng ghế rộng chân phụ thu $18.'
+                      : 'ⓘ Standard seats are included with Classic. Extra legroom is $18.'}
                   </Text>
                 </View>
 
                 {/* Cabin Layout Header & Legend */}
                 <View style={styles.cabinHeaderRow}>
                   <View>
-                    <Text style={styles.cabinHeaderTitle}>Rows 1–16</Text>
-                    <Text style={styles.cabinHeaderSub}>Front cabin · 41 of 64 free</Text>
+                    <Text style={styles.cabinHeaderTitle}>{language === 'vi' ? 'Hàng 1–16' : 'Rows 1–16'}</Text>
+                    <Text style={styles.cabinHeaderSub}>
+                      {language === 'vi' ? 'Khoang trước · Còn 41/64 ghế trống' : 'Front cabin · 41 of 64 free'}
+                    </Text>
                   </View>
                 </View>
 
@@ -893,19 +956,19 @@ const SandboxBookingModal = ({
                 <View style={styles.legendPillsRow}>
                   <View style={styles.legendPill}>
                     <View style={styles.legendBoxAvailable} />
-                    <Text style={styles.legendPillText}>Available</Text>
+                    <Text style={styles.legendPillText}>{t('flights.seatAvailable')}</Text>
                   </View>
                   <View style={styles.legendPill}>
                     <View style={styles.legendBoxSelected} />
-                    <Text style={styles.legendPillText}>Selected</Text>
+                    <Text style={styles.legendPillText}>{t('flights.seatSelected')}</Text>
                   </View>
                   <View style={styles.legendPill}>
                     <View style={styles.legendBoxTaken} />
-                    <Text style={styles.legendPillText}>Taken</Text>
+                    <Text style={styles.legendPillText}>{language === 'vi' ? 'Đã đặt' : 'Taken'}</Text>
                   </View>
                   <View style={styles.legendPill}>
                     <View style={styles.legendBoxExtra} />
-                    <Text style={styles.legendPillText}>Extra legroom</Text>
+                    <Text style={styles.legendPillText}>{language === 'vi' ? 'Rộng chân' : 'Extra legroom'}</Text>
                   </View>
                 </View>
 
@@ -946,8 +1009,12 @@ const SandboxBookingModal = ({
                       <View key={rowNum} style={styles.seatRowWrapper}>
                         {isExitRow && (
                           <View style={styles.exitRowBanner}>
-                            <Text style={styles.exitMarkerText}>◀ EXIT</Text>
-                            <Text style={styles.exitMarkerText}>EXIT ▶</Text>
+                            <Text style={styles.exitMarkerText}>
+                              {language === 'vi' ? '◀ LỐI THOÁT' : '◀ EXIT'}
+                            </Text>
+                            <Text style={styles.exitMarkerText}>
+                              {language === 'vi' ? 'LỐI THOÁT ▶' : 'EXIT ▶'}
+                            </Text>
                           </View>
                         )}
                         <View style={styles.seatRow}>
@@ -1024,12 +1091,12 @@ const SandboxBookingModal = ({
                 {/* Add-on Services (Ancillaries) for backwards compatibility */}
                 <View style={styles.ancillaryCard}>
                   <View style={styles.ancillaryHeader}>
-                    <Text style={styles.ancillaryTitle}>Add-on Services</Text>
-                    <Text style={styles.ancillarySub}>Optional add-ons for your flight</Text>
+                    <Text style={styles.ancillaryTitle}>{language === 'vi' ? 'Dịch vụ bổ sung' : 'Add-on Services'}</Text>
+                    <Text style={styles.ancillarySub}>{language === 'vi' ? 'Tùy chọn thêm cho chuyến bay' : 'Optional add-ons for your flight'}</Text>
                   </View>
 
                   <View style={styles.ancillariesList}>
-                    {ANCILLARY_OPTIONS.map((item) => {
+                    {ancillaryOptions.map((item) => {
                       const isSelected = !!selectedAncillaries.find((a) => a.id === item.id);
                       return (
                         <TouchableOpacity
@@ -1064,7 +1131,9 @@ const SandboxBookingModal = ({
               <View style={styles.stepContainer}>
                 {/* Flight Summary Bar */}
                 <View testID="checkout-flight-summary-bar" style={styles.checkoutFlightCard}>
-                  <Text style={styles.flightDateEyebrow}>Your flight · {flightDateShort}</Text>
+                  <Text style={styles.flightDateEyebrow}>
+                    {language === 'vi' ? 'Chuyến bay của bạn' : 'Your flight'} · {flightDateShort}
+                  </Text>
                   <View style={styles.flightRouteVisual}>
                     <View style={styles.routeStation}>
                       <Text style={styles.routeStationCode}>{flight.origin}</Text>
@@ -1093,11 +1162,13 @@ const SandboxBookingModal = ({
                     </View>
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <Text style={styles.flightPassengerName}>
-                        {passenger.fullName || 'Primary Passenger'}
-                        {passengers.length > 1 ? ` + ${passengers.length - 1} more` : ''}
+                        {passenger.fullName || (language === 'vi' ? 'Hành khách chính' : 'Primary Passenger')}
+                        {passengers.length > 1 ? ` + ${passengers.length - 1} ${language === 'vi' ? 'khách' : 'more'}` : ''}
                       </Text>
                       <Text style={styles.flightPassengerEmail}>
-                        E-tickets to {contactEmail || 'your email'}
+                        {language === 'vi'
+                          ? `Vé điện tử gửi tới ${contactEmail || 'email của bạn'}`
+                          : `E-tickets to ${contactEmail || 'your email'}`}
                       </Text>
                     </View>
                   </View>
@@ -1123,7 +1194,7 @@ const SandboxBookingModal = ({
                         paymentMethod === 'CREDIT_CARD' && styles.savedCardChipTextActive,
                       ]}
                     >
-                      Saved Card
+                      {language === 'vi' ? 'Thẻ đã lưu' : 'Saved Card'}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -1154,9 +1225,13 @@ const SandboxBookingModal = ({
                 <View testID="checkout-payment-method-card" style={styles.paymentMethodCard}>
                   {paymentMethod === 'VNPAY' ? (
                     <View testID="checkout-vnpay-info" style={styles.noCardContainer}>
-                      <Text style={styles.noCardTitle}>VNPay Secure Payment Gateway</Text>
+                      <Text style={styles.noCardTitle}>
+                        {language === 'vi' ? 'Cổng thanh toán bảo mật VNPay' : 'VNPay Secure Payment Gateway'}
+                      </Text>
                       <Text style={styles.noCardDesc}>
-                        You will be redirected to the official VNPay Sandbox page (ATM/NAPAS, Visa, Mastercard, JCB &amp; QR) and automatically returned after OTP verification.
+                        {language === 'vi'
+                          ? 'Bạn sẽ được chuyển tới trang VNPay Sandbox chính thức (ATM/NAPAS, Visa, Mastercard, JCB & QR) và tự động quay lại sau khi xác thực OTP.'
+                          : 'You will be redirected to the official VNPay Sandbox page (ATM/NAPAS, Visa, Mastercard, JCB & QR) and automatically returned after OTP verification.'}
                       </Text>
                     </View>
                   ) : activeCard ? (
@@ -1169,14 +1244,18 @@ const SandboxBookingModal = ({
                           <Text style={styles.cardMaskedNumber}>
                             {activeCard.brand === 'MASTERCARD' ? 'Mastercard' : activeCard.brand === 'VISA' ? 'Visa' : activeCard.brand || 'Card'} •••• {activeCard.last4 || activeCard.rawNumber}
                           </Text>
-                          <Text style={styles.cardExpiryText}>Expires {activeCard.expiryDate}</Text>
+                          <Text style={styles.cardExpiryText}>
+                            {language === 'vi' ? 'Hết hạn' : 'Expires'} {activeCard.expiryDate}
+                          </Text>
                         </View>
                         <TouchableOpacity
                           testID="btn-checkout-add-card"
                           style={styles.changeCardBtn}
                           onPress={() => setIsAddCardOpen(!isAddCardOpen)}
                         >
-                          <Text style={styles.changeCardText}>{isAddCardOpen ? 'Close' : 'Change'}</Text>
+                          <Text style={styles.changeCardText}>
+                            {isAddCardOpen ? t('common.close') : (language === 'vi' ? 'Đổi' : 'Change')}
+                          </Text>
                         </TouchableOpacity>
                       </View>
                       {cards.length > 1 && (
@@ -1210,9 +1289,13 @@ const SandboxBookingModal = ({
                     </View>
                   ) : (
                     <View testID="checkout-no-card-state" style={styles.noCardContainer}>
-                      <Text style={styles.noCardTitle}>No saved payment card</Text>
+                      <Text style={styles.noCardTitle}>
+                        {language === 'vi' ? 'Chưa có thẻ thanh toán đã lưu' : 'No saved payment card'}
+                      </Text>
                       <Text style={styles.noCardDesc}>
-                        You haven't added a payment card yet. Add a real card or switch to VNPay to complete checkout.
+                        {language === 'vi'
+                          ? 'Bạn chưa thêm thẻ thanh toán. Thêm thẻ hoặc chuyển sang VNPay để hoàn tất thanh toán.'
+                          : "You haven't added a payment card yet. Add a real card or switch to VNPay to complete checkout."}
                       </Text>
                       <TouchableOpacity
                         testID="btn-checkout-add-card"
@@ -1221,7 +1304,9 @@ const SandboxBookingModal = ({
                         activeOpacity={0.8}
                       >
                         <Text style={styles.inlineAddCardBtnText}>
-                          {isAddCardOpen ? 'Hide Card Form' : '+ Add Payment Card'}
+                          {isAddCardOpen
+                            ? (language === 'vi' ? 'Ẩn biểu mẫu thẻ' : 'Hide Card Form')
+                            : (language === 'vi' ? '+ Thêm thẻ thanh toán' : '+ Add Payment Card')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -1232,7 +1317,7 @@ const SandboxBookingModal = ({
                       <TextInput
                         testID="checkout-card-number-input"
                         style={styles.editModalInput}
-                        placeholder="Card Number (13-19 digits)"
+                        placeholder={t('flights.cardNumberPlaceholderHint')}
                         placeholderTextColor={themeColors.textMuted}
                         value={newCardNumber}
                         onChangeText={(t) => setNewCardNumber(formatCardNumber(t))}
@@ -1242,7 +1327,7 @@ const SandboxBookingModal = ({
                       <TextInput
                         testID="checkout-card-holder-input"
                         style={[styles.editModalInput, { marginTop: 8 }]}
-                        placeholder="Cardholder Name"
+                        placeholder={language === 'vi' ? 'Tên chủ thẻ' : 'Cardholder Name'}
                         placeholderTextColor={themeColors.textMuted}
                         value={newCardHolder}
                         onChangeText={setNewCardHolder}
@@ -1252,7 +1337,7 @@ const SandboxBookingModal = ({
                         <TextInput
                           testID="checkout-card-expiry-input"
                           style={[styles.editModalInput, { flex: 1 }]}
-                          placeholder="MM/YY"
+                          placeholder={t('flights.mmYyPlaceholder')}
                           placeholderTextColor={themeColors.textMuted}
                           value={newExpiry}
                           onChangeText={(t) => setNewExpiry(formatExpiry(t))}
@@ -1276,7 +1361,9 @@ const SandboxBookingModal = ({
                         style={[styles.inlineAddCardBtn, { marginTop: 10, alignSelf: 'stretch', alignItems: 'center' }]}
                         onPress={handleSaveInlineCard}
                       >
-                        <Text style={styles.inlineAddCardBtnText}>Save Card & Use for Payment</Text>
+                        <Text style={styles.inlineAddCardBtnText}>
+                          {language === 'vi' ? 'Lưu thẻ & Thanh toán' : 'Save Card & Use for Payment'}
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -1293,7 +1380,7 @@ const SandboxBookingModal = ({
                   <View style={styles.promoIconBox}>
                     <Text style={{ fontSize: 16 }}>🎟️</Text>
                   </View>
-                  <Text style={styles.promoCardTitle}>Add promo code</Text>
+                  <Text style={styles.promoCardTitle}>{language === 'vi' ? 'Thêm mã khuyến mãi' : 'Add promo code'}</Text>
                   <TouchableOpacity style={styles.promoPlusBtn}>
                     <Text style={styles.promoPlusText}>+</Text>
                   </TouchableOpacity>
@@ -1301,22 +1388,26 @@ const SandboxBookingModal = ({
 
                 {/* Price Details Card */}
                 <View testID="checkout-price-details-card" style={styles.priceDetailsCard}>
-                  <Text style={styles.priceDetailsTitle}>Price details</Text>
+                  <Text style={styles.priceDetailsTitle}>{language === 'vi' ? 'Chi tiết giá' : 'Price details'}</Text>
                   <View style={styles.priceRowItem}>
-                    <Text style={styles.priceRowLabel}>{currentTier.name} fare</Text>
+                    <Text style={styles.priceRowLabel}>
+                      {language === 'vi' ? `Giá vé ${currentTier.name}` : `${currentTier.name} fare`}
+                    </Text>
                     <Text style={styles.priceRowVal}>{isUsd ? '$128.00' : `${tierBasePrice.toLocaleString('vi-VN')}₫`}</Text>
                   </View>
                   <View style={styles.priceRowItem}>
-                    <Text style={styles.priceRowLabel}>Taxes & airport fees</Text>
-                    <Text style={styles.priceRowVal}>{isUsd ? '$9.00' : 'Included'}</Text>
+                    <Text style={styles.priceRowLabel}>{language === 'vi' ? 'Thuế & phí sân bay' : 'Taxes & airport fees'}</Text>
+                    <Text style={styles.priceRowVal}>
+                      {isUsd ? '$9.00' : (language === 'vi' ? 'Đã bao gồm' : 'Included')}
+                    </Text>
                   </View>
                   <View style={styles.priceRowItem}>
-                    <Text style={styles.priceRowLabel}>Seats</Text>
-                    <Text style={styles.priceRowVal}>Included</Text>
+                    <Text style={styles.priceRowLabel}>{language === 'vi' ? 'Ghế ngồi' : 'Seats'}</Text>
+                    <Text style={styles.priceRowVal}>{language === 'vi' ? 'Đã bao gồm' : 'Included'}</Text>
                   </View>
                   <View style={styles.priceDividerLine} />
                   <View style={styles.totalRowItem}>
-                    <Text style={styles.totalLabel}>Total</Text>
+                    <Text style={styles.totalLabel}>{language === 'vi' ? 'Tổng cộng' : 'Total'}</Text>
                     <Text style={styles.totalValue}>{isUsd ? '$137.00' : formattedPrice}</Text>
                   </View>
                 </View>
@@ -1325,24 +1416,32 @@ const SandboxBookingModal = ({
                 <View style={styles.termsRow}>
                   <Text style={styles.termsCheckIcon}>✓</Text>
                   <Text style={styles.termsText}>
-                    I accept the {currentTier.name} fare rules, the conditions of carriage and the dangerous goods policy.
+                    {language === 'vi'
+                      ? `Tôi đồng ý với quy định hạng vé ${currentTier.name}, điều kiện vận chuyển và chính sách hàng hóa.`
+                      : `I accept the ${currentTier.name} fare rules, the conditions of carriage and the dangerous goods policy.`}
                   </Text>
                 </View>
 
                 <Text style={styles.securityNote}>
-                  🔒 Secure, encrypted payment · charged in {isUsd ? 'USD' : 'VND'}
+                  {language === 'vi'
+                    ? `🔒 Thanh toán mã hóa an toàn · tính bằng ${isUsd ? 'USD' : 'VND'}`
+                    : `🔒 Secure, encrypted payment · charged in ${isUsd ? 'USD' : 'VND'}`}
                 </Text>
 
                 {/* Duffel Balance Indicator (for existing tests) */}
                 <View style={styles.balanceCard}>
                   <View style={styles.balanceHeader}>
-                    <Text style={styles.balanceTitle}>Duffel Sandbox Test Balance</Text>
+                    <Text style={styles.balanceTitle}>
+                      {language === 'vi' ? 'Số dư Duffel Sandbox' : 'Duffel Sandbox Test Balance'}
+                    </Text>
                     <View style={styles.readyBadge}>
-                      <Text style={styles.readyBadgeText}>Ready</Text>
+                      <Text style={styles.readyBadgeText}>{t('plan.statusReady')}</Text>
                     </View>
                   </View>
                   <Text style={styles.balanceAmount}>
-                    Available balance: 50,000,000₫ (100% Free Sandbox)
+                    {language === 'vi'
+                      ? 'Số dư khả dụng: 50.000.000₫ (Sandbox miễn phí 100%)'
+                      : 'Available balance: 50,000,000₫ (100% Free Sandbox)'}
                   </Text>
                 </View>
               </View>
@@ -1363,7 +1462,7 @@ const SandboxBookingModal = ({
                 onPress={() => setActiveStep('passengers')}
                 activeOpacity={0.8}
               >
-                <Text style={styles.continueBtnText}>Continue</Text>
+                <Text style={styles.continueBtnText}>{language === 'vi' ? 'Tiếp tục' : 'Continue'}</Text>
               </TouchableOpacity>
             )}
 
@@ -1374,7 +1473,7 @@ const SandboxBookingModal = ({
                 onPress={() => setActiveStep('seats')}
                 activeOpacity={0.8}
               >
-                <Text style={styles.continueBtnText}>Continue to Seats</Text>
+                <Text style={styles.continueBtnText}>{language === 'vi' ? 'Tiếp tục chọn ghế' : 'Continue to Seats'}</Text>
               </TouchableOpacity>
             )}
 
@@ -1385,7 +1484,7 @@ const SandboxBookingModal = ({
                 onPress={() => setActiveStep('pay')}
                 activeOpacity={0.8}
               >
-                <Text style={styles.continueBtnText}>Continue to Payment</Text>
+                <Text style={styles.continueBtnText}>{language === 'vi' ? 'Tiếp tục thanh toán' : 'Continue to Payment'}</Text>
               </TouchableOpacity>
             )}
 
@@ -1406,12 +1505,12 @@ const SandboxBookingModal = ({
                   ) : (
                     <Text style={styles.payNowBtnText}>
                       {paymentMethod === 'VNPAY'
-                        ? 'Pay with VNPay'
+                        ? (language === 'vi' ? 'Thanh toán qua VNPay' : 'Pay with VNPay')
                         : !activeCard
-                        ? 'Add Payment Card to Pay'
+                        ? (language === 'vi' ? 'Thêm thẻ để thanh toán' : 'Add Payment Card to Pay')
                         : isUsd
-                        ? `Pay $${usdDisplayTotal} (Confirm Booking & Save to Account)`
-                        : 'Confirm Booking & Save to Account'}
+                        ? (language === 'vi' ? `Thanh toán $${usdDisplayTotal} & Lưu vé` : `Pay $${usdDisplayTotal} (Confirm Booking & Save to Account)`)
+                        : (language === 'vi' ? 'Xác nhận đặt vé & Lưu vào tài khoản' : 'Confirm Booking & Save to Account')}
                     </Text>
                   )}
                 </View>
@@ -1425,12 +1524,14 @@ const SandboxBookingModal = ({
             <View style={styles.successIconCircle}>
               <Text style={{ fontSize: 36 }}>✈️</Text>
             </View>
-            <Text style={styles.successTitle}>Booking Confirmed Successfully</Text>
+            <Text style={styles.successTitle}>
+              {language === 'vi' ? 'Đặt vé thành công' : 'Booking Confirmed Successfully'}
+            </Text>
             <Text style={styles.successSub}>
-              PNR: {successResult?.pnr} • Ticket: {successResult?.ticketNumber}
+              {language === 'vi' ? 'Mã đặt chỗ' : 'PNR'}: {successResult?.pnr} • {language === 'vi' ? 'Số vé' : 'Ticket'}: {successResult?.ticketNumber}
             </Text>
             <TouchableOpacity style={styles.successDoneBtn} onPress={handleClose}>
-              <Text style={styles.successDoneBtnText}>Done</Text>
+              <Text style={styles.successDoneBtnText}>{t('loading.done')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1445,24 +1546,26 @@ const SandboxBookingModal = ({
           <View style={styles.editModalOverlay}>
             <View testID="passenger-edit-modal" style={styles.editModalContainer}>
               <Text style={styles.editModalTitle}>
-                Edit Passenger {editingPassengerIndex !== null ? editingPassengerIndex + 1 : ''}
+                {language === 'vi' ? 'Chỉnh sửa hành khách' : 'Edit Passenger'} {editingPassengerIndex !== null ? editingPassengerIndex + 1 : ''}
               </Text>
-              <Text style={styles.editModalSub}>Update passenger passport details accurately</Text>
+              <Text style={styles.editModalSub}>
+                {language === 'vi' ? 'Cập nhật chính xác thông tin hộ chiếu hành khách' : 'Update passenger passport details accurately'}
+              </Text>
 
               <View style={styles.editModalField}>
-                <Text style={styles.editModalLabel}>Full Name</Text>
+                <Text style={styles.editModalLabel}>{language === 'vi' ? 'Họ và tên' : 'Full Name'}</Text>
                 <TextInput
                   testID="edit-passenger-name-input"
                   style={styles.editModalInput}
                   value={editingForm.fullName}
                   onChangeText={(val) => setEditingForm((f) => ({ ...f, fullName: val }))}
-                  placeholder="e.g. Nguyen Van Duc"
+                  placeholder={language === 'vi' ? 'VD: Nguyen Van Duc' : 'e.g. Nguyen Van Duc'}
                   placeholderTextColor={themeColors.textMuted}
                 />
               </View>
 
               <View style={styles.editModalField}>
-                <Text style={styles.editModalLabel}>Date of Birth</Text>
+                <Text style={styles.editModalLabel}>{language === 'vi' ? 'Ngày sinh' : 'Date of Birth'}</Text>
                 <TextInput
                   testID="edit-passenger-dob-input"
                   style={styles.editModalInput}
@@ -1474,31 +1577,31 @@ const SandboxBookingModal = ({
               </View>
 
               <View style={styles.editModalField}>
-                <Text style={styles.editModalLabel}>Nationality</Text>
+                <Text style={styles.editModalLabel}>{language === 'vi' ? 'Quốc tịch' : 'Nationality'}</Text>
                 <TextInput
                   testID="edit-passenger-nationality-input"
                   style={styles.editModalInput}
                   value={editingForm.nationality}
                   onChangeText={(val) => setEditingForm((f) => ({ ...f, nationality: val }))}
-                  placeholder="e.g. Vietnam"
+                  placeholder={language === 'vi' ? 'VD: Việt Nam' : 'e.g. Vietnam'}
                   placeholderTextColor={themeColors.textMuted}
                 />
               </View>
 
               <View style={styles.editModalField}>
-                <Text style={styles.editModalLabel}>Passport / CCCD Number</Text>
+                <Text style={styles.editModalLabel}>{language === 'vi' ? 'Số hộ chiếu / CCCD' : 'Passport / CCCD Number'}</Text>
                 <TextInput
                   testID="edit-passenger-id-input"
                   style={styles.editModalInput}
                   value={editingForm.documentId}
                   onChangeText={(val) => setEditingForm((f) => ({ ...f, documentId: val }))}
-                  placeholder="e.g. 001205009999"
+                  placeholder={language === 'vi' ? 'VD: 001205009999' : 'e.g. 001205009999'}
                   placeholderTextColor={themeColors.textMuted}
                 />
               </View>
 
               <View style={styles.editModalField}>
-                <Text style={styles.editModalLabel}>Expiry Date</Text>
+                <Text style={styles.editModalLabel}>{language === 'vi' ? 'Ngày hết hạn' : 'Expiry Date'}</Text>
                 <TextInput
                   testID="edit-passenger-expires-input"
                   style={styles.editModalInput}
@@ -1516,7 +1619,7 @@ const SandboxBookingModal = ({
                   onPress={() => setIsEditModalVisible(false)}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.editModalCancelText}>Cancel</Text>
+                  <Text style={styles.editModalCancelText}>{t('otp.cancel')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1525,7 +1628,7 @@ const SandboxBookingModal = ({
                   onPress={handleSaveEdit}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.editModalSaveText}>Save Changes</Text>
+                  <Text style={styles.editModalSaveText}>{language === 'vi' ? 'Lưu thay đổi' : 'Save Changes'}</Text>
                 </TouchableOpacity>
               </View>
             </View>

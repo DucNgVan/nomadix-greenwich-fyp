@@ -65,7 +65,7 @@ export default function AppSettingsModal({ visible, onClose }) {
         >
           <ChevronLeftIcon size={20} color={textColor} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textColor }]}>Preferences & Settings</Text>
+        <Text style={[styles.headerTitle, { color: textColor }]}>{t('account.prefsTitle')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -173,12 +173,12 @@ export default function AppSettingsModal({ visible, onClose }) {
         </View>
 
         {/* Section: Notifications */}
-        <Text style={[styles.sectionTitle, { color: textMuted }]}>NOTIFICATIONS & ALERTS</Text>
+        <Text style={[styles.sectionTitle, { color: textMuted }]}>{t('account.notificationsUpper')}</Text>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
           <View style={styles.switchRow}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={[styles.switchTitle, { color: textColor }]}>Flight & hotel updates</Text>
-              <Text style={[styles.switchSub, { color: textMuted }]}>Schedule changes, boarding gates & check-in alerts</Text>
+              <Text style={[styles.switchTitle, { color: textColor }]}>{t('account.flightHotelUpdates')}</Text>
+              <Text style={[styles.switchSub, { color: textMuted }]}>{t('account.flightHotelDesc')}</Text>
             </View>
             <Switch
               testID="settings-switch-flight"
@@ -191,8 +191,8 @@ export default function AppSettingsModal({ visible, onClose }) {
 
           <View style={styles.switchRow}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={[styles.switchTitle, { color: textColor }]}>Price drop alerts</Text>
-              <Text style={[styles.switchSub, { color: textMuted }]}>Instant notifications for your watched flight routes</Text>
+              <Text style={[styles.switchTitle, { color: textColor }]}>{t('account.priceDropAlerts')}</Text>
+              <Text style={[styles.switchSub, { color: textMuted }]}>{t('account.priceDropDesc')}</Text>
             </View>
             <Switch
               testID="settings-switch-price"
@@ -205,8 +205,14 @@ export default function AppSettingsModal({ visible, onClose }) {
 
           <View style={styles.switchRow}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={[styles.switchTitle, { color: textColor }]}>Squad expense alerts</Text>
-              <Text style={[styles.switchSub, { color: textMuted }]}>Real-time updates when friends add bills or settle debts</Text>
+              <Text style={[styles.switchTitle, { color: textColor }]}>
+                {language === 'vi' ? 'Cảnh báo chi tiêu nhóm' : 'Squad expense alerts'}
+              </Text>
+              <Text style={[styles.switchSub, { color: textMuted }]}>
+                {language === 'vi'
+                  ? 'Cập nhật tức thì khi bạn bè thêm hóa đơn hoặc tất toán'
+                  : 'Real-time updates when friends add bills or settle debts'}
+              </Text>
             </View>
             <Switch
               testID="settings-switch-squad"
@@ -219,12 +225,20 @@ export default function AppSettingsModal({ visible, onClose }) {
         </View>
 
         {/* Section: Biometrics */}
-        <Text style={[styles.sectionTitle, { color: textMuted }]}>BIOMETRIC SECURITY</Text>
+        <Text style={[styles.sectionTitle, { color: textMuted }]}>
+          {language === 'vi' ? 'BẢO MẬT SINH TRẮC HỌC' : 'BIOMETRIC SECURITY'}
+        </Text>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
           <View style={styles.switchRow}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={[styles.switchTitle, { color: textColor }]}>Face ID / Biometric login</Text>
-              <Text style={[styles.switchSub, { color: textMuted }]}>Fast, secure authentication when opening app or paying</Text>
+              <Text style={[styles.switchTitle, { color: textColor }]}>
+                {language === 'vi' ? 'Face ID / Đăng nhập sinh trắc học' : 'Face ID / Biometric login'}
+              </Text>
+              <Text style={[styles.switchSub, { color: textMuted }]}>
+                {language === 'vi'
+                  ? 'Xác thực nhanh chóng và an toàn khi mở ứng dụng hoặc thanh toán'
+                  : 'Fast, secure authentication when opening app or paying'}
+              </Text>
             </View>
             <Switch
               value={biometricsEnabled}
@@ -240,12 +254,17 @@ export default function AppSettingsModal({ visible, onClose }) {
           testID="btn-save-settings"
           style={[styles.saveBtn, { backgroundColor: primaryActive }]}
           onPress={() => {
-            Alert.alert('Success', 'Nomadix preferences saved successfully.');
+            Alert.alert(
+              language === 'vi' ? 'Thành công' : 'Success',
+              language === 'vi' ? 'Đã lưu tùy chọn Nomadix thành công.' : 'Nomadix preferences saved successfully.'
+            );
             onClose();
           }}
           activeOpacity={0.8}
         >
-          <Text style={[styles.saveBtnText, { color: isDark ? '#0E1B2C' : '#FFFFFF' }]}>Save Changes</Text>
+          <Text style={[styles.saveBtnText, { color: isDark ? '#0E1B2C' : '#FFFFFF' }]}>
+            {language === 'vi' ? 'Lưu thay đổi' : 'Save Changes'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

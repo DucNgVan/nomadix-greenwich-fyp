@@ -120,6 +120,7 @@ const PlannerInputBaseSchema = z.object({
   anchorPoints: z.array(AnchorPointSchema).max(15).optional().default([]),
   stayInfo: z.any().optional().nullable(),
   linkedBookings: LinkedBookingsSchema.optional().nullable(),
+  language: z.enum(['en', 'vi']).default('en'),
   cityCoords: z
     .object({
       lat: z.coerce.number(),

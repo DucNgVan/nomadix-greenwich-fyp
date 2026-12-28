@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
 import { registerSessionReset } from './auth.store';
+import { translate, useLanguageStore } from './language.store';
 import { StopItem, TripDay, TripItinerary, useItineraryStore } from './itinerary.store';
 import type { LinkedBookingsPayload } from '../utils/tripBookings';
 
@@ -193,7 +194,11 @@ export function hydrateDaysForMapAndDb(
     return {
       ...day,
       dayNumber: day.dayNumber || dIdx + 1,
-      title: day.title || `Day ${day.dayNumber || dIdx + 1} · ${cityName}`,
+      title:
+        day.title ||
+        (useLanguageStore.getState().language === 'vi'
+          ? `Ngày ${day.dayNumber || dIdx + 1} · ${cityName}`
+          : `Day ${day.dayNumber || dIdx + 1} · ${cityName}`),
       distanceKm: Number(day.distanceKm || totalKm.toFixed(1)),
       items: enrichedItems,
     };
@@ -528,12 +533,13 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
   },
 
   generateMultiAgentPlan: async (payload) => {
+    const activeLang = useLanguageStore.getState().language === 'vi' ? 'vi' : 'en';
     set({
       isPlanningAi: true,
       activePlanningCity: payload.city,
       agentProgress: {
         stage: 'SCOUT_RESEARCH',
-        label: `Launching deep AI research for ${payload.city}...`,
+        label: translate('loading.initialStage', activeLang, { city: payload.city }),
         progressPct: 10,
         iteration: 0,
       },
@@ -551,6 +557,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         vibes: Array.isArray(payload.vibes) && payload.vibes.length > 0 ? payload.vibes : ['Sights', 'Food'],
         ...(payload.startDate ? { startDate: payload.startDate } : {}),
         stayInfo: payload.stayInfo || null,
+        language: activeLang,
         ...(typeof payload.hotelBreakfastIncluded === 'boolean'
           ? { hotelBreakfastIncluded: payload.hotelBreakfastIncluded }
           : {}),
@@ -672,7 +679,7 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       error: null,
       agentProgress: {
         stage: 'SCOUT_RESEARCH',
-        label: `Launching deep AI research for ${cleanCity}...`,
+        label: translate('loading.initialStage', useLanguageStore.getState().language, { city: cleanCity }),
         progressPct: 10,
         iteration: 0,
       },
@@ -721,17 +728,24 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
           agentProgress: null,
           planGenerationError:
             storeAiError ||
-            `Could not generate an AI itinerary for ${cleanCity}. Please check your connection or select spots and retry.`,
+            (useLanguageStore.getState().language === 'vi'
+              ? `Không thể tạo lịch trình AI cho ${cleanCity}. Vui lòng kiểm tra kết nối hoặc chọn địa điểm rồi thử lại.`
+              : `Could not generate an AI itinerary for ${cleanCity}. Please check your connection or select spots and retry.`),
         });
         return null;
       }
+
+      const activeLangNow = useLanguageStore.getState().language;
+      const isViNow = activeLangNow === 'vi';
 
       set({
         isPlanningAi: true,
         activePlanningCity: cleanCity,
         agentProgress: {
           stage: 'CONCIERGE_ENRICHMENT',
-          label: `Saving your ${cleanCity} itinerary & map coordinates...`,
+          label: isViNow
+            ? `Đang lưu lịch trình & tọa độ bản đồ ${cleanCity}...`
+            : `Saving your ${cleanCity} itinerary & map coordinates...`,
           progressPct: 97,
           iteration: 1,
         },
@@ -744,13 +758,15 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
         ? (aiRes!.days as TripDay[])
         : Array.from({ length: daysCount }, (_, dIdx) => ({
             dayNumber: dIdx + 1,
-            title: `Day ${dIdx + 1} · ${cleanCity} Highlights`,
+            title: isViNow
+              ? `Ngày ${dIdx + 1} · Điểm nhấn ${cleanCity}`
+              : `Day ${dIdx + 1} · ${cleanCity} Highlights`,
             items: fallbackStopsSource
               .filter((_, sIdx) => sIdx % daysCount === dIdx)
               .map((s) => ({
                 id: s.id,
                 name: s.name,
-                category: s.category || 'Attraction',
+                category: s.category || (isViNow ? 'Tham quan' : 'Attraction'),
                 lat: s.lat ?? s.coordinates?.lat,
                 lng: s.lng ?? s.coordinates?.lng,
                 coordinates:
@@ -801,13 +817,17 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
 
       if (!created) {
         const saveErr = useItineraryStore.getState().error;
+        const isViErr = useLanguageStore.getState().language === 'vi';
         set({
           _savingPlanInStore: false,
           isPlanningAi: false,
           activePlanningCity: '',
           agentProgress: null,
           planGenerationError:
-            saveErr || 'Could not save itinerary. Please check your session and try again.',
+            saveErr ||
+            (isViErr
+              ? 'Không thể lưu lịch trình. Vui lòng kiểm tra phiên đăng nhập và thử lại.'
+              : 'Could not save itinerary. Please check your session and try again.'),
         });
         return null;
       }
@@ -829,12 +849,15 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       });
       return created;
     } catch (err: unknown) {
+      const isViErr = useLanguageStore.getState().language === 'vi';
       set({
         _savingPlanInStore: false,
         isPlanningAi: false,
         activePlanningCity: '',
         agentProgress: null,
-        planGenerationError: (err as Error)?.message || 'Failed to generate AI itinerary.',
+        planGenerationError:
+          (err as Error)?.message ||
+          (isViErr ? 'Không thể tạo lịch trình AI.' : 'Failed to generate AI itinerary.'),
       });
       return null;
     }

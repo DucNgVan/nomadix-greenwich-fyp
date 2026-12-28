@@ -46,7 +46,8 @@ export default function LocationDetailModal({
   target,
   onClose,
 }: LocationDetailModalProps) {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const { favoritePlaces, toggleFavoritePlace, resolveLocationCard } = usePlacesStore();
   const [resolved, setResolved] = useState<ResolvedLocationData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -91,7 +92,7 @@ export default function LocationDetailModal({
   const place = resolved?.place || {
     id: target.id || normalizePlaceKey(target.name || target.locationName, target.city),
     placeKey: normalizePlaceKey(target.name || target.locationName, target.city),
-    name: target.name || target.locationName || target.title || 'Location',
+    name: target.name || target.locationName || target.title || (isVi ? 'Địa điểm' : 'Location'),
     city: target.city || '',
     category: target.category || 'Sights',
     address: target.address || target.city || '',
@@ -151,7 +152,15 @@ export default function LocationDetailModal({
               type="button"
               data-testid="web-location-favorite-btn"
               onClick={handleToggleFav}
-              aria-label={isFavorited ? 'Remove favorite location' : 'Save favorite location'}
+              aria-label={
+                isFavorited
+                  ? isVi
+                    ? 'Bỏ yêu thích địa điểm'
+                    : 'Remove favorite location'
+                  : isVi
+                  ? 'Lưu địa điểm yêu thích'
+                  : 'Save favorite location'
+              }
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-extrabold transition ${
                 isFavorited
                   ? 'bg-red-50 border-red-300 text-red-600 dark:bg-red-950/40 dark:border-red-800 dark:text-red-300'
@@ -222,7 +231,7 @@ export default function LocationDetailModal({
               </span>
               {Number(place.checkInCount || 0) > 0 && (
                 <span className="text-xs font-bold text-[#0B7A75]">
-                  · {place.checkInCount} traveler check-ins
+                  · {place.checkInCount} {isVi ? 'lượt check-in của du khách' : 'traveler check-ins'}
                 </span>
               )}
             </div>
@@ -230,11 +239,13 @@ export default function LocationDetailModal({
             <h3 className="text-xl font-black text-[#0E1B2C] dark:text-white">{place.name}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#0B7A75] shrink-0" />
-              <span>{place.address || place.city || 'Worldwide Location'}</span>
+              <span>{place.address || place.city || (isVi ? 'Địa điểm toàn cầu' : 'Worldwide Location')}</span>
             </p>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
               {place.description ||
-                'Verified destination indexed in Nomadix Explore & Locate. Favorite this place to automatically surface it inside your next Trip Plan.'}
+                (isVi
+                  ? 'Điểm đến đã được xác thực trong mục Khám phá & Locate của Nomadix. Hãy yêu thích địa điểm này để tự động gợi ý đưa vào Lịch trình tiếp theo của bạn.'
+                  : 'Verified destination indexed in Nomadix Explore & Locate. Favorite this place to automatically surface it inside your next Trip Plan.')}
             </p>
             {Array.isArray(place.signatureDishes) && place.signatureDishes.length > 0 && (
               <div className="pt-2 flex flex-wrap gap-1.5">

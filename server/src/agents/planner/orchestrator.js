@@ -49,15 +49,17 @@ function buildCacheKey(input) {
     .slice(0, 72);
   const startKey = String(input.startDate || '').slice(0, 10);
   const noteKey = String(input.preferencesNote || '').trim().toLowerCase().slice(0, 60);
-  return `nomadix:multiagent:v3:${cityKey}:${input.daysCount}:${paceKey}:${input.budgetPerPerson}:${input.travelMode}:${startKey}:${stayKey}:${bfKey}:${lbKey}:${vibesKey}:${spotsKey}:${anchorsKey}:${noteKey}`;
+  const langKey = String(input.language || 'en').toLowerCase() === 'vi' ? 'vi' : 'en';
+  return `nomadix:multiagent:v4:${langKey}:${cityKey}:${input.daysCount}:${paceKey}:${input.budgetPerPerson}:${input.travelMode}:${startKey}:${stayKey}:${bfKey}:${lbKey}:${vibesKey}:${spotsKey}:${anchorsKey}:${noteKey}`;
 }
 
-function hydrateDaysFromDraft(draft, candidatePlaces) {
+function hydrateDaysFromDraft(draft, candidatePlaces, language = 'en') {
+  const isVi = String(language || 'en').toLowerCase() === 'vi';
   const placeMap = new Map(candidatePlaces.map((p) => [p.id, p]));
   return (draft.days || []).map((day, dIdx) => ({
     dayNumber: day.dayNumber || dIdx + 1,
     dayIndex: day.dayNumber || dIdx + 1,
-    title: day.theme || `Day ${day.dayNumber || dIdx + 1}`,
+    title: day.theme || (isVi ? `Ngày ${day.dayNumber || dIdx + 1}` : `Day ${day.dayNumber || dIdx + 1}`),
     neighborhoodFocus: day.neighborhoodFocus || '',
     energyCurve: day.energyCurve || '',
     weatherAdvisory: day.weatherAdvisory || '',
@@ -120,6 +122,7 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
   const hasDedicatedMealPools =
     diningPool.length >= daysTotal * 2 && (breakfastPool.length > 0 || lunchPool.length > 0 || dinnerPool.length > 0);
 
+  const isViMain = String(state.input?.language || 'en').toLowerCase() === 'vi';
   let days;
   if (hasDedicatedMealPools) {
     const usedIds = new Set();
@@ -165,7 +168,9 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
       duration: timeSlot === 'BREAKFAST' ? '0.8h' : item.suggestedDuration || '1.5h',
       durationMinutes: timeSlot === 'BREAKFAST' ? 50 : item.recommendedDurationMinutes || 90,
       estimatedCost: item.estimatedCost ?? 100000,
-      notes: 'Geographically clustered into a balanced 1-way loop.',
+      notes: isViMain
+        ? 'Tối ưu theo cụm địa lý khép kín một chiều.'
+        : 'Geographically clustered into a balanced 1-way loop.',
     });
 
     const nonDinnerDining = sortedDining.filter(
@@ -224,7 +229,9 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
       return {
         dayNumber,
         dayIndex: dayNumber,
-        title: `Day ${dayNumber} • ${state.input.city} Route`,
+        title: isViMain
+          ? `Ngày ${dayNumber} • Lịch trình ${state.input.city}`
+          : `Day ${dayNumber} • ${state.input.city} Route`,
         items: dayItems.slice(0, pace.targetStops),
       };
     });
@@ -245,11 +252,14 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
           .filter((d) => d.items.length > 0)
       : [];
     const slots = ['MORNING', 'LUNCH', 'AFTERNOON', 'SUNSET', 'DINNER', 'EVENING'];
+    const isViFallback = String(state.input?.language || 'en').toLowerCase() === 'vi';
 
     days = clusteredDays.map((d, dIdx) => ({
       dayNumber: d.dayNumber || dIdx + 1,
       dayIndex: d.dayNumber || dIdx + 1,
-      title: `Day ${d.dayNumber || dIdx + 1} • ${state.input.city} Route`,
+      title: isViFallback
+        ? `Ngày ${d.dayNumber || dIdx + 1} • Lịch trình ${state.input.city}`
+        : `Day ${d.dayNumber || dIdx + 1} • ${state.input.city} Route`,
       items: (d.items || []).map((item, sIdx) => ({
         id: item.id,
         title: item.name || item.title,
@@ -271,11 +281,14 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
         duration: item.suggestedDuration || '1.5h',
         durationMinutes: item.recommendedDurationMinutes || 90,
         estimatedCost: item.estimatedCost ?? 100000,
-        notes: 'Geographically clustered into a balanced 1-way loop.',
+        notes: isViFallback
+          ? 'Tối ưu theo cụm địa lý khép kín một chiều.'
+          : 'Geographically clustered into a balanced 1-way loop.',
       })),
     }));
   }
 
+  const isVi = String(state.input?.language || 'en').toLowerCase() === 'vi';
   const optimizedFallbackDays = optimizeDaysRouteAndSchedule(days, {
     city: state.input.city,
     tripPace: state.input.tripPace || 'BALANCED',
@@ -284,6 +297,7 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
     linkedBookings: state.input.linkedBookings || null,
     anchorPoints: state.input.anchorPoints || [],
     cityCenter: state.cityCenter || state.input.cityCoords || null,
+    language: state.input?.language || 'en',
   });
 
   const enriched = await runEnricherAgent(
@@ -307,7 +321,9 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
 
   return {
     source: 'ALGORITHMIC_FALLBACK',
-    tripTitle: `${state.input.city} ${state.input.daysCount}-Day Smart Route`,
+    tripTitle: isVi
+      ? `${state.input.city} ${state.input.daysCount} ngày thông minh`
+      : `${state.input.city} ${state.input.daysCount}-Day Smart Route`,
     city: state.input.city,
     daysCount: state.input.daysCount,
     tripPace: state.input.tripPace || 'BALANCED',
@@ -317,7 +333,9 @@ async function buildAlgorithmicFallback(state, trace, enrichOptions = {}) {
     survivalKit: enriched.survivalKit,
     packingItems: enriched.packingItems,
     tips: [
-      'Stops are balanced across days and grouped into closed 1-way loops starting and ending at your base hub.',
+      isVi
+        ? 'Các điểm dừng được cân bằng theo ngày theo vòng khép kín một chiều từ nơi lưu trú.'
+        : 'Stops are balanced across days and grouped into closed 1-way loops starting and ending at your base hub.',
       enriched.survivalKit?.transportGuide,
     ].filter(Boolean),
     critique,
@@ -339,6 +357,7 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     throw createValidationError(parsed.error);
   }
   const input = parsed.data;
+  const isVi = String(input.language || 'en').toLowerCase() === 'vi';
   const hasActiveLinkedBookings = Boolean(
     input.linkedBookings?.arrivalFlight ||
       input.linkedBookings?.returnFlight ||
@@ -383,7 +402,9 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
   // STAGE 1: Parallel Specialist Research (Scout + Weather + Budget)
   emitStage({
     stage: 'SCOUT_RESEARCH',
-    label: `Scouting verified places, weather & itemized budget for ${input.city}...`,
+    label: isVi
+      ? `Đang quét địa điểm chuẩn GPS, thời tiết & ngân sách cho ${input.city}...`
+      : `Scouting verified places, weather & itemized budget for ${input.city}...`,
     progressPct: 18,
   });
 
@@ -425,10 +446,13 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
       iterationsUsed = attempt;
       emitStage({
         stage: `SYNTH_CRITIC_V${attempt}`,
-        label:
-          attempt === 1
-            ? 'Deep-thinking schedule sequencing across time windows & corridors...'
-            : `Critic auto-repair pass ${attempt}/${MAX_CRITIC_ITERATIONS}: resolving rule checks...`,
+        label: isVi
+          ? attempt === 1
+            ? 'Đang sắp xếp khung giờ mở cửa & tuyến đường thông minh...'
+            : `Kiểm tra chéo vòng ${attempt}/${MAX_CRITIC_ITERATIONS}: tinh chỉnh quy tắc...`
+          : attempt === 1
+          ? 'Deep-thinking schedule sequencing across time windows & corridors...'
+          : `Critic auto-repair pass ${attempt}/${MAX_CRITIC_ITERATIONS}: resolving rule checks...`,
         progressPct: Math.min(76, 32 + attempt * 11),
         iteration: attempt,
       });
@@ -472,12 +496,14 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
   // STAGE 3: Grounded Hydration + Closed-Loop Geo-Route, Clock & Fare Optimization
   emitStage({
     stage: 'ROUTE_CLOCK_OPTIMIZED',
-    label: 'Computing 1-way closed-loop geo route, buffers & local transit fares...',
+    label: isVi
+      ? 'Đang tính tuyến một chiều khép kín, thời gian nghỉ & cước di chuyển...'
+      : 'Computing 1-way closed-loop geo route, buffers & local transit fares...',
     progressPct: 84,
     iteration: iterationsUsed,
   });
 
-  const hydratedDays = hydrateDaysFromDraft(bestDraft, state.candidatePlaces);
+  const hydratedDays = hydrateDaysFromDraft(bestDraft, state.candidatePlaces, input.language || 'en');
   const nonEmptyStops = hydratedDays.reduce((acc, d) => acc + d.items.length, 0);
   if (nonEmptyStops === 0) {
     trace.push({ step: 'FALLBACK_HAC', reason: 'Zero valid grounded stops after hydration' });
@@ -494,11 +520,14 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
     linkedBookings: input.linkedBookings || null,
     anchorPoints: input.anchorPoints || [],
     cityCenter: state.cityCenter || input.cityCoords || null,
+    language: input.language || 'en',
   });
   trace.push({
     step: 'ROUTE_CLOCK_OPTIMIZED',
     agents: ['RouteOptimizerAgent'],
-    baseHub: optimizedDays[0]?.startPoint?.name || `${input.city} City Center`,
+    baseHub:
+      optimizedDays[0]?.startPoint?.name ||
+      (isVi ? `Trung tâm ${input.city}` : `${input.city} City Center`),
     totalDistanceKm: Number(
       optimizedDays.reduce((sum, d) => sum + (Number(d.distanceKm) || 0), 0).toFixed(1)
     ),
@@ -507,7 +536,9 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
   // STAGE 4: Concierge Enrichment (Indoor Rainy Backups, Survival Kit, Insider Tips & Packing List)
   emitStage({
     stage: 'CONCIERGE_ENRICHMENT',
-    label: 'Synthesizing indoor rain backups, local survival kit & packing checklist...',
+    label: isVi
+      ? 'Đang hoàn thiện phương án tránh mưa, cẩm nang & hành lý...'
+      : 'Synthesizing indoor rain backups, local survival kit & packing checklist...',
     progressPct: 94,
     iteration: iterationsUsed,
   });
@@ -558,7 +589,7 @@ async function runMultiAgentPlanner(rawInput, options = {}) {
 
   emitStage({
     stage: 'COMPLETED',
-    label: 'Perfectionist AI travel plan ready!',
+    label: isVi ? 'Lịch trình AI đã sẵn sàng!' : 'Perfectionist AI travel plan ready!',
     progressPct: 100,
     iteration: iterationsUsed,
   });

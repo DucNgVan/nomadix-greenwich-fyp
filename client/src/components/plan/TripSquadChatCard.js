@@ -57,7 +57,7 @@ export default function TripSquadChatCard({
   fullScreen = true,
   initialMessages = [],
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
   const authUser = useAuthStore((s) => s.user);
@@ -75,7 +75,7 @@ export default function TripSquadChatCard({
 
   const tripId = trip?.id || trip?._id || 'active-trip';
   const currentUserId = authUser?.id || 'u1';
-  const currentUserName = authUser?.fullName || 'You';
+  const currentUserName = authUser?.fullName || t('squadChat.you');
   const currentUserAvatar = authUser?.avatarUrl || authUser?.avatar_url || null;
 
   // Instant WebSocket real-time chat subscription
@@ -160,7 +160,7 @@ export default function TripSquadChatCard({
     if (Array.isArray(trip?.collaborators) && trip.collaborators.length > 0) {
       return trip.collaborators.map((c, idx) => ({
         userId: c.userId || `m-${idx}`,
-        name: c.fullName || c.name || `Member ${idx + 1}`,
+        name: c.fullName || c.name || t('squadChat.memberN', { num: idx + 1 }),
         avatarUrl: c.avatarUrl || c.avatar_url || null,
       }));
     }
@@ -237,7 +237,7 @@ export default function TripSquadChatCard({
   const handlePickChatPhoto = async (source = 'library') => {
     setPhotoPickerOpen(false);
     if (isSending || mediaBusy) return;
-    setMediaBusy('Uploading photo...');
+    setMediaBusy(t('squadChat.uploadingPhoto'));
     try {
       const permRes =
         source === 'camera'
@@ -285,7 +285,7 @@ export default function TripSquadChatCard({
 
       await sendRichMessage({
         type: 'IMAGE',
-        content: draftText.trim() || 'Shared a photo',
+        content: draftText.trim() || t('squadChat.sharedPhoto'),
         attachment: { url: finalUrl },
       });
       if (draftText.trim()) setDraftText('');
@@ -298,11 +298,11 @@ export default function TripSquadChatCard({
     if (isSending || mediaBusy) return;
     setPhotoPickerOpen(false);
     setGpsError('');
-    setMediaBusy('Getting GPS location...');
+    setMediaBusy(t('squadChat.gettingGps'));
     try {
       const permRes = await Location.requestForegroundPermissionsAsync?.();
       if (permRes && permRes.granted === false && permRes.status !== 'granted') {
-        setGpsError('Location permission denied. Enable Location access to share GPS pins.');
+        setGpsError(t('squadChat.permDenied'));
         return;
       }
 
@@ -323,13 +323,11 @@ export default function TripSquadChatCard({
       const lat = Number(pos?.coords?.latitude);
       const lng = Number(pos?.coords?.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-        setGpsError(
-          'Unable to obtain GPS location. Enable Location Services (or Simulator → Features → Location) and try again.'
-        );
+        setGpsError(t('squadChat.gpsUnavailable'));
         return;
       }
 
-      let placeName = 'Current GPS Pin';
+      let placeName = t('squadChat.currentGpsPin');
       let address = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       try {
         const geo = await Location.reverseGeocodeAsync?.({ latitude: lat, longitude: lng });
@@ -345,11 +343,11 @@ export default function TripSquadChatCard({
 
       await sendRichMessage({
         type: 'LOCATION',
-        content: `Shared location: ${placeName}`,
+        content: t('squadChat.sharedLocation', { place: placeName }),
         attachment: { lat, lng, placeName, address },
       });
     } catch {
-      setGpsError('Unable to share GPS location right now. Please try again.');
+      setGpsError(t('squadChat.gpsShareFailed'));
     } finally {
       setMediaBusy('');
     }
@@ -359,7 +357,9 @@ export default function TripSquadChatCard({
     const lat = Number(attachment?.lat);
     const lng = Number(attachment?.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const label = encodeURIComponent(attachment?.placeName || 'Shared Location');
+    const label = encodeURIComponent(
+      attachment?.placeName || t('squadChat.sharedLocationLabel')
+    );
     const url =
       Platform.OS === 'ios'
         ? `http://maps.apple.com/?ll=${lat},${lng}&q=${label}`
@@ -399,7 +399,9 @@ export default function TripSquadChatCard({
               {t('chat.title')}
             </Text>
             <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={1}>
-              {membersDisplay.length} {membersDisplay.length === 1 ? 'member' : 'members'} · Trip-only channel
+              {membersDisplay.length === 1
+                ? t('squadChat.memberSingleChannel')
+                : t('squadChat.membersChannel', { count: membersDisplay.length })}
             </Text>
           </View>
           <View
@@ -426,7 +428,7 @@ export default function TripSquadChatCard({
                   onPress={() =>
                     setSelectedProfile({
                       id: m.userId || null,
-                      displayName: m.name || 'Traveler',
+                      displayName: m.name || t('squadChat.traveler'),
                       avatarUrl: memberAvatar,
                       role: 'traveler',
                     })
@@ -472,10 +474,10 @@ export default function TripSquadChatCard({
                 <LucideIcon name="message-circle" size={24} color={textColor} />
               </View>
               <Text style={[styles.emptyTitle, { color: textColor }]}>
-                Start your trip squad chat
+                {t('squadChat.emptyTitle')}
               </Text>
               <Text style={[styles.emptySubtitle, { color: mutedColor }]}>
-                Share messages, real-time photos, and GPS pins privately with your invited companions.
+                {t('squadChat.emptyDesc')}
               </Text>
             </View>
           ) : (
@@ -487,7 +489,7 @@ export default function TripSquadChatCard({
                 avatarByUserId[String(msg.senderId || '')] ||
                 null;
               const timeLabel = msg.createdAt
-                ? new Date(msg.createdAt).toLocaleTimeString([], {
+                ? new Date(msg.createdAt).toLocaleTimeString(language === 'vi' ? 'vi-VN' : [], {
                     hour: '2-digit',
                     minute: '2-digit',
                   })
@@ -496,7 +498,7 @@ export default function TripSquadChatCard({
               const openSenderProfile = () =>
                 setSelectedProfile({
                   id: msg.senderId || null,
-                  displayName: msg.senderName || 'Squad Member',
+                  displayName: msg.senderName || t('squadChat.squadMember'),
                   avatarUrl: resolvedSenderAvatar,
                   role: 'traveler',
                 });
@@ -545,7 +547,7 @@ export default function TripSquadChatCard({
                     {!isMe && (
                       <TouchableOpacity activeOpacity={0.75} onPress={openSenderProfile}>
                         <Text style={[styles.senderLabel, { color: mutedColor }]}>
-                          {msg.senderName || 'Squad Member'}
+                          {msg.senderName || t('squadChat.squadMember')}
                         </Text>
                       </TouchableOpacity>
                     )}
@@ -570,7 +572,9 @@ export default function TripSquadChatCard({
                             style={styles.chatImagePreview}
                             resizeMode="cover"
                           />
-                          {msg.content && msg.content !== 'Shared a photo' ? (
+                          {msg.content &&
+                          msg.content !== 'Shared a photo' &&
+                          msg.content !== t('squadChat.sharedPhoto') ? (
                             <Text
                               style={[
                                 styles.bubbleText,
@@ -613,7 +617,8 @@ export default function TripSquadChatCard({
                               ]}
                               numberOfLines={1}
                             >
-                              {msg.attachment.placeName || 'Shared GPS Pin'}
+                              {msg.attachment.placeName ||
+                                t('squadChat.sharedGpsPin')}
                             </Text>
                           </View>
                           {msg.attachment.address ? (
@@ -639,7 +644,7 @@ export default function TripSquadChatCard({
                               { color: isMe ? (isDark ? '#0284C7' : '#7DD3FC') : '#0284C7' },
                             ]}
                           >
-                            Open in Maps · {Number(msg.attachment.lat).toFixed(4)},{' '}
+                            {t('squadChat.openInMaps')} · {Number(msg.attachment.lat).toFixed(4)},{' '}
                             {Number(msg.attachment.lng).toFixed(4)}
                           </Text>
                         </TouchableOpacity>
@@ -685,7 +690,9 @@ export default function TripSquadChatCard({
               style={[styles.chooserBtn, { backgroundColor: cardBg, borderColor }]}
             >
               <LucideIcon name="camera" size={15} color={textColor} />
-              <Text style={[styles.chooserBtnText, { color: textColor }]}>Camera</Text>
+              <Text style={[styles.chooserBtnText, { color: textColor }]}>
+                {t('squadChat.camera')}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               testID="trip-chat-photo-library-btn"
@@ -693,7 +700,9 @@ export default function TripSquadChatCard({
               style={[styles.chooserBtn, { backgroundColor: cardBg, borderColor }]}
             >
               <LucideIcon name="image" size={15} color={textColor} />
-              <Text style={[styles.chooserBtnText, { color: textColor }]}>Photo Library</Text>
+              <Text style={[styles.chooserBtnText, { color: textColor }]}>
+                {t('squadChat.photoLibrary')}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setPhotoPickerOpen(false)}
@@ -739,7 +748,7 @@ export default function TripSquadChatCard({
           <TouchableOpacity
             testID="trip-chat-photo-btn"
             accessibilityRole="button"
-            accessibilityLabel="Send photo to squad chat"
+            accessibilityLabel={t('squadChat.sendPhotoAria')}
             onPress={() => setPhotoPickerOpen((prev) => !prev)}
             disabled={isSending || Boolean(mediaBusy)}
             activeOpacity={0.8}
@@ -754,7 +763,7 @@ export default function TripSquadChatCard({
           <TouchableOpacity
             testID="trip-chat-gps-btn"
             accessibilityRole="button"
-            accessibilityLabel="Send GPS location to squad chat"
+            accessibilityLabel={t('squadChat.sendGpsAria')}
             onPress={handleSendGpsLocation}
             disabled={isSending || Boolean(mediaBusy)}
             activeOpacity={0.8}
@@ -786,7 +795,7 @@ export default function TripSquadChatCard({
           <TouchableOpacity
             testID="trip-squad-chat-send-btn"
             accessibilityRole="button"
-            accessibilityLabel="Send squad message"
+            accessibilityLabel={t('squadChat.sendMsgAria')}
             onPress={handleSend}
             disabled={!draftText.trim() || isSending}
             activeOpacity={0.85}

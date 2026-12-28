@@ -9,10 +9,12 @@ import {
   Platform,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 import { colors } from '../../theme/colors';
 
 export default function GetDirectionsModal({ visible, place, onClose }) {
+  const { t, language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -20,7 +22,7 @@ export default function GetDirectionsModal({ visible, place, onClose }) {
 
   const lat = place.lat || 16.061;
   const lng = place.lng || 108.2272;
-  const placeName = place.name || 'Destination';
+  const placeName = place.name || (language === 'vi' ? 'Điểm đến' : 'Destination');
 
   const handleOpenAppleMaps = () => {
     const url = `maps://?daddr=${lat},${lng}&q=${encodeURIComponent(placeName)}`;
@@ -70,7 +72,7 @@ export default function GetDirectionsModal({ visible, place, onClose }) {
                 <View style={styles.compassIconWrap}>
                   <LucideIcon name="navigation" size={14} color="#2E7D5B" />
                 </View>
-                <Text style={styles.eyebrowText}>GET DIRECTIONS</Text>
+                <Text style={styles.eyebrowText}>{t('plan.getDirectionsUpper')}</Text>
               </View>
               <Text
                 style={[
@@ -128,7 +130,7 @@ export default function GetDirectionsModal({ visible, place, onClose }) {
                 >
                   Apple Maps
                 </Text>
-                <Text style={styles.optionSubtitle}>Open in Apple Maps</Text>
+                <Text style={styles.optionSubtitle}>{t('plan.openAppleMaps')}</Text>
               </View>
 
               <View
@@ -171,7 +173,7 @@ export default function GetDirectionsModal({ visible, place, onClose }) {
                 >
                   Google Maps
                 </Text>
-                <Text style={styles.optionSubtitle}>Open in Google Maps</Text>
+                <Text style={styles.optionSubtitle}>{t('plan.openGoogleMaps')}</Text>
               </View>
 
               <View

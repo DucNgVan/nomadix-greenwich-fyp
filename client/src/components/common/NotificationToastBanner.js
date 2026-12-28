@@ -3,64 +3,66 @@ import { View, Text, TouchableOpacity, StyleSheet, Image, Platform } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNotificationStore } from '../../stores/notification.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { localizeNotificationContent, useT } from '../../stores/language.store';
 import LucideIcon from './LucideIcon';
 
 const POPUP_DURATION_MS = 10000; // 10 seconds iPhone-style heads-up banner
 
-function getBannerMeta(type) {
+function getBannerMeta(type, language = 'en') {
+  const isVi = language === 'vi';
   switch (String(type || 'INFO').toUpperCase()) {
     case 'CHAT':
       return {
-        label: 'MESSAGES',
+        label: isVi ? 'TIN NHẮN' : 'MESSAGES',
         icon: 'message-circle',
         color: '#0284C7',
         bg: 'rgba(2, 132, 199, 0.14)',
       };
     case 'FLIGHT':
       return {
-        label: 'FLIGHT ALERT',
+        label: isVi ? 'THÔNG BÁO CHUYẾN BAY' : 'FLIGHT ALERT',
         icon: 'plane',
         color: '#2563EB',
         bg: 'rgba(37, 99, 235, 0.14)',
       };
     case 'HOTEL':
       return {
-        label: 'HOTEL STAY',
+        label: isVi ? 'LƯU TRÚ KHÁCH SẠN' : 'HOTEL STAY',
         icon: 'hotel',
         color: '#7C3AED',
         bg: 'rgba(124, 58, 237, 0.14)',
       };
     case 'TRIP':
       return {
-        label: 'SQUAD PLAN',
+        label: isVi ? 'KẾ HOẠCH NHÓM' : 'SQUAD PLAN',
         icon: 'users',
         color: '#059669',
         bg: 'rgba(5, 150, 105, 0.14)',
       };
     case 'SUPPORT':
       return {
-        label: 'SUPPORT REPLY',
+        label: isVi ? 'PHẢN HỒI HỖ TRỢ' : 'SUPPORT REPLY',
         icon: 'message-square',
         color: '#D97706',
         bg: 'rgba(217, 119, 6, 0.14)',
       };
     case 'REPORT':
       return {
-        label: 'TRUST & SAFETY',
+        label: isVi ? 'AN TOÀN & KIỂM DUYỆT' : 'TRUST & SAFETY',
         icon: 'shield-check',
         color: '#DC2626',
         bg: 'rgba(220, 38, 38, 0.14)',
       };
     case 'EXPENSE':
       return {
-        label: 'EXPENSES',
+        label: isVi ? 'CHI TIÊU' : 'EXPENSES',
         icon: 'wallet',
         color: '#0F766E',
         bg: 'rgba(15, 118, 110, 0.14)',
       };
     case 'SETTLEMENT':
       return {
-        label: 'SETTLEMENT',
+        label: isVi ? 'TẤT TOÁN' : 'SETTLEMENT',
         icon: 'check',
         color: '#16A34A',
         bg: 'rgba(22, 163, 74, 0.14)',
@@ -86,6 +88,7 @@ export default function NotificationToastBanner({
   onOpenNotifications,
   onSelectNotification,
 }) {
+  const { t, language } = useT();
   const activeBanner = useNotificationStore((s) => s.activeBanner);
   const dismissBanner = useNotificationStore((s) => s.dismissBanner);
   const markAsRead = useNotificationStore((s) => s.markAsRead);
@@ -104,7 +107,7 @@ export default function NotificationToastBanner({
 
   if (!activeBanner) return null;
 
-  const meta = getBannerMeta(activeBanner.type);
+  const meta = getBannerMeta(activeBanner.type, language);
   const isChat = String(activeBanner.type || '').toUpperCase() === 'CHAT';
   const senderAvatarUrl =
     activeBanner.metadata?.senderAvatarUrl || activeBanner.senderAvatarUrl || null;
@@ -177,27 +180,38 @@ export default function NotificationToastBanner({
               {meta.label}
             </Text>
             <Text style={[styles.nowLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              now
+              {t('common.justNow')}
             </Text>
           </View>
-          <Text
-            style={[styles.title, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]}
-            numberOfLines={1}
-          >
-            {activeBanner.title}
-          </Text>
-          <Text
-            style={[styles.message, { color: isDark ? '#CBD5E1' : '#475569' }]}
-            numberOfLines={2}
-          >
-            {activeBanner.message}
-          </Text>
+          {(() => {
+            const localized = localizeNotificationContent(
+              activeBanner.title,
+              activeBanner.message,
+              language
+            );
+            return (
+              <>
+                <Text
+                  style={[styles.title, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]}
+                  numberOfLines={1}
+                >
+                  {localized.title}
+                </Text>
+                <Text
+                  style={[styles.message, { color: isDark ? '#CBD5E1' : '#475569' }]}
+                  numberOfLines={2}
+                >
+                  {localized.message}
+                </Text>
+              </>
+            );
+          })()}
         </View>
 
         <TouchableOpacity
           testID="global-notification-banner-close"
           accessibilityRole="button"
-          accessibilityLabel="Dismiss notification"
+          accessibilityLabel={language === 'vi' ? 'Đóng thông báo' : 'Dismiss notification'}
           onPress={dismissBanner}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={[styles.closeBtn, { backgroundColor: isDark ? '#2A2D35' : '#F1F5F9' }]}

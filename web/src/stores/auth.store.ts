@@ -8,6 +8,7 @@ import apiClient, {
 import { disconnectSocket } from '../realtime/socket';
 import { clearAllOfflineCaches } from '../utils/offlineCache';
 import { useNotificationStore } from './notification.store';
+import { useLanguageStore } from './language.store';
 
 export interface AuthUser {
   id: string;
@@ -355,7 +356,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   sendOtp: async (identifier, type = 'email') => {
-    return apiClient.post('/auth/send-otp', { identifier, type });
+    const lang = useLanguageStore.getState().language;
+    return apiClient.post('/auth/send-otp', {
+      identifier,
+      type,
+      ...(lang === 'vi' ? { language: 'vi' } : {}),
+    });
   },
 
   verifyOtp: async (identifier, otp) => {

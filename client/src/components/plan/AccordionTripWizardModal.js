@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore } from '../../stores/places.store';
 import { useBookingStore } from '../../stores/booking.store';
-import { useT } from '../../stores/language.store';
+import { useT, translateCategoryBadge } from '../../stores/language.store';
 import {
   buildLinkedBookingsPayload,
   computeTripEndDate,
@@ -28,12 +28,12 @@ import InPlanQuickBookModal from './InPlanQuickBookModal';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const INTEREST_TAGS = [
-  { id: 'beaches', label: '🏖️ Beaches & Nature', testId: 'pref-chip-beaches' },
-  { id: 'food', label: '🍜 Local Food & Dining', testId: 'pref-chip-food' },
-  { id: 'culture', label: '🏛️ Culture & Landmarks', testId: 'pref-chip-culture' },
-  { id: 'adventure', label: '🏄 Adventure & Sports', testId: 'pref-chip-adventure' },
-  { id: 'nightlife', label: '🛍️ Shopping & Nightlife', testId: 'pref-chip-nightlife' },
-  { id: 'cafes', label: '☕ Cafes & Chill', testId: 'pref-chip-cafes' },
+  { id: 'beaches', label: '🏖️ Beaches & Nature', labelVi: '🏖️ Biển & Thiên nhiên', testId: 'pref-chip-beaches' },
+  { id: 'food', label: '🍜 Local Food & Dining', labelVi: '🍜 Ẩm thực địa phương', testId: 'pref-chip-food' },
+  { id: 'culture', label: '🏛️ Culture & Landmarks', labelVi: '🏛️ Văn hóa & Danh thắng', testId: 'pref-chip-culture' },
+  { id: 'adventure', label: '🏄 Adventure & Sports', labelVi: '🏄 Phiêu lưu & Thể thao', testId: 'pref-chip-adventure' },
+  { id: 'nightlife', label: '🛍️ Shopping & Nightlife', labelVi: '🛍️ Mua sắm & Về đêm', testId: 'pref-chip-nightlife' },
+  { id: 'cafes', label: '☕ Cafes & Chill', labelVi: '☕ Cà phê & Thư giãn', testId: 'pref-chip-cafes' },
 ];
 
 export default function AccordionTripWizardModal({
@@ -43,7 +43,9 @@ export default function AccordionTripWizardModal({
   onClose,
   onComplete,
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
+  const wizardCatLabel = (raw) => (isVi ? translateCategoryBadge(raw, t) : raw);
   const normalizedInitialStartDate = startDate ? String(startDate).slice(0, 10) : null;
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
@@ -292,14 +294,18 @@ export default function AccordionTripWizardModal({
         id: fp.id || `fav-${normFavCity(fp.name)}`,
         testId: `spot-card-${fp.id || normFavCity(fp.name)}`,
         name: fp.name,
-        subtitle: `${fp.city || selectedCity?.name} • Saved from Explore`,
+        subtitle: `${fp.city || selectedCity?.name} • ${isVi ? 'Đã lưu từ Khám phá' : 'Saved from Explore'}`,
         category: fp.category || 'Saved',
         rating: fp.rating || 4.8,
         duration: 1.5,
         lat: typeof fp.lat === 'number' ? fp.lat : Number(fp.lat) || selectedCity?.lat || 16.06,
         lng: typeof fp.lng === 'number' ? fp.lng : Number(fp.lng) || selectedCity?.lng || 108.22,
         address: fp.address || fp.city || selectedCity?.name,
-        description: fp.description || `${fp.name} saved from Explore Locate.`,
+        description:
+          fp.description ||
+          (isVi
+            ? `${fp.name} được lưu từ mục Khám phá.`
+            : `${fp.name} saved from Explore Locate.`),
         image: fp.imageUrl || fp.image || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&q=80',
       }));
 
@@ -313,7 +319,7 @@ export default function AccordionTripWizardModal({
         categories: [
           {
             id: 'saved-from-explore',
-            name: 'Saved from Explore',
+            name: isVi ? 'Đã lưu từ Khám phá' : 'Saved from Explore',
             count: matchingFavSpots.length,
             spots: matchingFavSpots,
           },
@@ -363,7 +369,11 @@ export default function AccordionTripWizardModal({
         lat: p.lat ?? selectedCity?.lat,
         lng: p.lng ?? selectedCity?.lng,
         address: p.address || `${selectedCity?.name}`,
-        description: p.description || `${p.name} is a premier attraction in ${selectedCity?.name}.`,
+        description:
+          p.description ||
+          (isVi
+            ? `${p.name} là điểm tham quan nổi bật tại ${selectedCity?.name}.`
+            : `${p.name} is a premier attraction in ${selectedCity?.name}.`),
         rate: p.rate || 3,
         kinds: p.kinds || p.category || 'landmark',
         image: p.image || p.preview || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&q=80',
@@ -412,7 +422,7 @@ export default function AccordionTripWizardModal({
     if (!categoryIds.has('dining') && apiDining.length > 0) {
       categories.push({
         id: 'dining',
-        name: 'Dining & Street Food',
+        name: isVi ? 'Ẩm thực & Đường phố' : 'Dining & Street Food',
         count: apiDining.length,
         spots: apiDining,
       });
@@ -420,7 +430,7 @@ export default function AccordionTripWizardModal({
     if (!categoryIds.has('nature') && !categoryIds.has('beaches') && apiBeaches.length > 0) {
       categories.push({
         id: 'nature',
-        name: 'Parks & Nature',
+        name: isVi ? 'Công viên & Thiên nhiên' : 'Parks & Nature',
         count: apiBeaches.length,
         spots: apiBeaches,
       });
@@ -430,7 +440,7 @@ export default function AccordionTripWizardModal({
       ? [
           {
             id: 'saved-from-explore',
-            name: 'Saved from Explore',
+            name: isVi ? 'Đã lưu từ Khám phá' : 'Saved from Explore',
             count: matchingFavSpots.length,
             spots: matchingFavSpots,
           },
@@ -442,7 +452,7 @@ export default function AccordionTripWizardModal({
       ...baseData,
       categories: finalCategories,
     };
-  }, [selectedCity, apiPlaces, favoritePlaces]);
+  }, [selectedCity, apiPlaces, favoritePlaces, isVi]);
 
   // Synchronize assigned hotel with selected destination OR matched confirmed hotel booking
   const effectiveMatchStartDate = normalizedInitialStartDate || null;
@@ -680,7 +690,9 @@ export default function AccordionTripWizardModal({
         <View style={{ alignItems: 'center' }}>
           <Text style={styles.headerTitle}>{t('wizard.createTripTitle')}</Text>
           <Text style={[styles.headerSubtitle, { color: themeColors.textMuted }]}>
-            Step {currentStep} of 5 • {currentStep === 1 ? 'Where' : currentStep === 2 ? 'When' : currentStep === 3 ? 'Squad' : currentStep === 4 ? 'Spots' : 'Invite'}
+            {isVi
+              ? `Bước ${currentStep} / 5 • ${currentStep === 1 ? 'Ở đâu' : currentStep === 2 ? 'Khi nào' : currentStep === 3 ? 'Nhóm' : currentStep === 4 ? 'Địa điểm' : 'Mời bạn'}`
+              : `Step ${currentStep} of 5 • ${currentStep === 1 ? 'Where' : currentStep === 2 ? 'When' : currentStep === 3 ? 'Squad' : currentStep === 4 ? 'Spots' : 'Invite'}`}
           </Text>
         </View>
 
@@ -716,10 +728,12 @@ export default function AccordionTripWizardModal({
       {currentStep > 1 ? (
         <View style={styles.wizardSummaryPillBar}>
           <Text style={styles.wizardSummaryPillText} numberOfLines={1}>
-            📍 {selectedCity?.name} • {daysCount}d (Balanced) • {travelersCount} pax • {selectedSpots.size} spots
+            {isVi
+              ? `📍 ${selectedCity?.name} • ${daysCount} ngày (Cân bằng) • ${travelersCount} người • ${selectedSpots.size} điểm`
+              : `📍 ${selectedCity?.name} • ${daysCount}d (Balanced) • ${travelersCount} pax • ${selectedSpots.size} spots`}
           </Text>
           <TouchableOpacity onPress={() => setCurrentStep(1)} style={styles.wizardSummaryEditBtn}>
-            <Text style={styles.wizardSummaryEditText}>EDIT ✎</Text>
+            <Text style={styles.wizardSummaryEditText}>{isVi ? 'SỬA ✎' : 'EDIT ✎'}</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -754,7 +768,13 @@ export default function AccordionTripWizardModal({
             {(searchQuery.trim().length >= 2 || (selectedCountryCode && selectedCountryCode !== 'ALL')) ? (
               <View style={styles.sectionBlock}>
                 <Text style={styles.sectionEyebrow}>
-                  {isLoadingGlobalCities ? 'Searching Worldwide...' : 'Worldwide Matches'}
+                  {isLoadingGlobalCities
+                    ? isVi
+                      ? 'Đang tìm kiếm toàn cầu...'
+                      : 'Searching Worldwide...'
+                    : isVi
+                    ? 'Kết quả toàn cầu'
+                    : 'Worldwide Matches'}
                 </Text>
                 <View style={styles.trendingList}>
                   {liveGlobalCities.map((city) => (
@@ -780,7 +800,7 @@ export default function AccordionTripWizardModal({
                         </View>
                       </View>
                       <View style={styles.spotsCountBadge}>
-                        <Text style={styles.spotsCountText}>Global AI</Text>
+                        <Text style={styles.spotsCountText}>{isVi ? 'AI toàn cầu' : 'Global AI'}</Text>
                       </View>
                     </TouchableOpacity>
                   ))}
@@ -814,12 +834,12 @@ export default function AccordionTripWizardModal({
                           <View style={{ flex: 1 }}>
                             <Text style={styles.trendingName}>{searchQuery.trim()}</Text>
                             <Text style={styles.trendingCountry}>
-                              Plan with Worldwide 5-Agent AI
+                              {isVi ? 'Lập kế hoạch cùng AI 5 tác nhân toàn cầu' : 'Plan with Worldwide 5-Agent AI'}
                             </Text>
                           </View>
                         </View>
                         <View style={styles.spotsCountBadge}>
-                          <Text style={styles.spotsCountText}>Select ›</Text>
+                          <Text style={styles.spotsCountText}>{isVi ? 'Chọn ›' : 'Select ›'}</Text>
                         </View>
                       </TouchableOpacity>
                     )}
@@ -829,7 +849,9 @@ export default function AccordionTripWizardModal({
 
             {/* Country Selector Chips: Pick Country then Pick City */}
             <View style={styles.countryFilterBlock}>
-              <Text style={styles.sectionEyebrow}>Select Country</Text>
+              <Text style={styles.sectionEyebrow}>
+                {isVi ? 'Chọn quốc gia' : 'Select Country'}
+              </Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -855,7 +877,7 @@ export default function AccordionTripWizardModal({
                           isActive && styles.countryChipTextActive,
                         ]}
                       >
-                        {ctry.flag} {ctry.name}
+                        {ctry.flag} {ctry.id === 'all' && isVi ? 'Tất cả điểm đến' : ctry.name}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -865,7 +887,9 @@ export default function AccordionTripWizardModal({
 
             {/* Saved from Explore Section */}
             <View testID="wizard-saved-spots-section" style={styles.sectionBlock}>
-              <Text style={styles.sectionEyebrow}>Saved from Explore</Text>
+              <Text style={styles.sectionEyebrow}>
+                {isVi ? 'Đã lưu từ Khám phá' : 'Saved from Explore'}
+              </Text>
               {favoritePlaces.length > 0 ? (
                 <View style={{ gap: 8 }}>
                   {Object.entries(
@@ -909,7 +933,9 @@ export default function AccordionTripWizardModal({
                       <View style={styles.savedInfo}>
                         <Text style={styles.savedTitle}>{favCityName}</Text>
                         <Text style={styles.savedSub}>
-                          {spotsList.length} favorite {spotsList.length === 1 ? 'place' : 'places'}:{' '}
+                          {isVi
+                            ? `${spotsList.length} điểm yêu thích: `
+                            : `${spotsList.length} favorite ${spotsList.length === 1 ? 'place' : 'places'}: `}
                           {spotsList.slice(0, 2).map((s) => s.name).join(', ')}
                         </Text>
                       </View>
@@ -923,9 +949,13 @@ export default function AccordionTripWizardModal({
                     <Text style={styles.flagIcon}>📍</Text>
                   </View>
                   <View style={styles.savedInfo}>
-                    <Text style={styles.savedTitle}>No Saved Places Yet</Text>
+                    <Text style={styles.savedTitle}>
+                      {isVi ? 'Chưa có địa điểm đã lưu' : 'No Saved Places Yet'}
+                    </Text>
                     <Text style={styles.savedSub}>
-                      Tap Locate in Explore and tap ❤️ on any place to use it here
+                      {isVi
+                        ? 'Vào mục Khám phá → Địa điểm và chạm ❤️ vào nơi yêu thích để dùng ở đây'
+                        : 'Tap Locate in Explore and tap ❤️ on any place to use it here'}
                     </Text>
                   </View>
                 </View>
@@ -934,7 +964,7 @@ export default function AccordionTripWizardModal({
 
             {/* Trending Destinations */}
             <View style={styles.sectionBlock}>
-              <Text style={styles.sectionEyebrow}>Trending</Text>
+              <Text style={styles.sectionEyebrow}>{isVi ? 'Xu hướng' : 'Trending'}</Text>
               <View style={styles.trendingList}>
                 {filteredTrending.map((city) => (
                   <TouchableOpacity
@@ -972,7 +1002,7 @@ export default function AccordionTripWizardModal({
                           selectedCity?.id === city.id && { color: isDark ? '#0F172A' : '#FFFFFF' },
                         ]}
                       >
-                        {city.spotsCount} spots
+                        {isVi ? `${city.spotsCount} điểm` : `${city.spotsCount} spots`}
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -982,7 +1012,9 @@ export default function AccordionTripWizardModal({
 
             {/* Optional Custom Plan Title (Visually separated below destinations so Step 1 has only 1 city search box) */}
             <View style={{ marginBottom: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: isDark ? '#2A2D35' : '#E2E8F0' }}>
-              <Text style={styles.sectionEyebrow}>✎ Custom Trip Title (Optional)</Text>
+              <Text style={styles.sectionEyebrow}>
+                {isVi ? '✎ Tên chuyến đi tùy chọn (Không bắt buộc)' : '✎ Custom Trip Title (Optional)'}
+              </Text>
               <TextInput
                 testID="wizard-trip-name-input"
                 style={[
@@ -997,7 +1029,11 @@ export default function AccordionTripWizardModal({
                     marginTop: 6,
                   },
                 ]}
-                placeholder="e.g. Summer Squad 2027 (auto-named if left blank)"
+                placeholder={
+                  isVi
+                    ? 'VD: Du lịch Hè 2027 (tự đặt tên nếu để trống)'
+                    : 'e.g. Summer Squad 2027 (auto-named if left blank)'
+                }
                 placeholderTextColor={themeColors.textMuted || '#94A3B8'}
                 value={tripTitle}
                 onChangeText={setTripTitle}
@@ -1013,8 +1049,8 @@ export default function AccordionTripWizardModal({
                 onPress={() => setCurrentStep(2)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.collapsedPillLabel}>When</Text>
-                <Text style={styles.collapsedPillValue}>Add dates ›</Text>
+                <Text style={styles.collapsedPillLabel}>{isVi ? 'Khi nào' : 'When'}</Text>
+                <Text style={styles.collapsedPillValue}>{isVi ? 'Thêm ngày ›' : 'Add dates ›'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 testID="accordion-pill-preferences"
@@ -1022,8 +1058,8 @@ export default function AccordionTripWizardModal({
                 onPress={() => setCurrentStep(3)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.collapsedPillLabel}>Preferences</Text>
-                <Text style={styles.collapsedPillValue}>Add interests ›</Text>
+                <Text style={styles.collapsedPillLabel}>{isVi ? 'Sở thích' : 'Preferences'}</Text>
+                <Text style={styles.collapsedPillValue}>{isVi ? 'Thêm sở thích ›' : 'Add interests ›'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1036,12 +1072,12 @@ export default function AccordionTripWizardModal({
             activeOpacity={0.7}
           >
             <View>
-              <Text style={styles.collapsedHeaderEyebrow}>Where</Text>
+              <Text style={styles.collapsedHeaderEyebrow}>{isVi ? 'Ở đâu' : 'Where'}</Text>
               <Text style={styles.collapsedHeaderTitle}>
-                {selectedCity?.name}, {selectedCity?.country}
+                {selectedCity?.name}, {selectedCity?.country === 'Worldwide' && isVi ? 'Toàn cầu' : selectedCity?.country}
               </Text>
             </View>
-            <Text style={styles.editBtnText}>Edit</Text>
+            <Text style={styles.editBtnText}>{isVi ? 'Sửa' : 'Edit'}</Text>
           </TouchableOpacity>
         )}
 
@@ -1069,7 +1105,7 @@ export default function AccordionTripWizardModal({
                     dateMode === 'flexible' && styles.segmentBtnTextActive,
                   ]}
                 >
-                  Flexible
+                  {isVi ? 'Linh hoạt' : 'Flexible'}
                 </Text>
               </TouchableOpacity>
 
@@ -1088,7 +1124,7 @@ export default function AccordionTripWizardModal({
                     dateMode === 'specific' && styles.segmentBtnTextActive,
                   ]}
                 >
-                  Specific Dates
+                  {isVi ? 'Ngày cụ thể' : 'Specific Dates'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1107,7 +1143,7 @@ export default function AccordionTripWizardModal({
 
                 <View testID="when-days-display" style={styles.daysDisplayBox}>
                   <Text style={styles.daysNumberText}>{daysCount}</Text>
-                  <Text style={styles.daysSubText}>days</Text>
+                  <Text style={styles.daysSubText}>{isVi ? 'ngày' : 'days'}</Text>
                 </View>
 
                 <TouchableOpacity
@@ -1135,11 +1171,19 @@ export default function AccordionTripWizardModal({
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0B7A75' }}>
-                    NOMADIX BOOKINGS MATCHED ({selectedCity?.name})
+                    {isVi
+                      ? `ĐÃ KHỚP ĐẶT CHỖ NOMADIX (${selectedCity?.name})`
+                      : `NOMADIX BOOKINGS MATCHED (${selectedCity?.name})`}
                   </Text>
                   <TouchableOpacity onPress={() => setIncludeMatchedBookings((v) => !v)}>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: '#0B7A75' }}>
-                      {includeMatchedBookings ? '✓ Linked' : 'Link'}
+                      {includeMatchedBookings
+                        ? isVi
+                          ? '✓ Đã liên kết'
+                          : '✓ Linked'
+                        : isVi
+                        ? 'Liên kết'
+                        : 'Link'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1155,10 +1199,10 @@ export default function AccordionTripWizardModal({
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
-                      ✈ {bookingMatch.arrivalFlight.airlineName || 'Flight'} {bookingMatch.arrivalFlight.flightNumber || ''} · PNR {bookingMatch.arrivalFlight.pnr}
+                      ✈ {bookingMatch.arrivalFlight.airlineName || (isVi ? 'Chuyến bay' : 'Flight')} {bookingMatch.arrivalFlight.flightNumber || ''} · PNR {bookingMatch.arrivalFlight.pnr}
                     </Text>
                     <Text style={{ fontSize: 11, color: themeColors.textMuted || '#64748B', marginTop: 2 }}>
-                      {bookingMatch.arrivalFlight.origin} → {bookingMatch.arrivalFlight.destination} · Adjusts Day 1 arrival schedule
+                      {bookingMatch.arrivalFlight.origin} → {bookingMatch.arrivalFlight.destination} · {isVi ? 'Tự động khớp lịch ngày 1' : 'Adjusts Day 1 arrival schedule'}
                     </Text>
                   </View>
                 )}
@@ -1174,10 +1218,10 @@ export default function AccordionTripWizardModal({
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
-                      🏨 {bookingMatch.hotelBooking.hotelName || bookingMatch.hotelBooking.hotel?.name} · Voucher {bookingMatch.hotelBooking.voucherNumber || bookingMatch.hotelBooking.voucherCode}
+                      🏨 {bookingMatch.hotelBooking.hotelName || bookingMatch.hotelBooking.hotel?.name} · {isVi ? 'Mã đặt phòng' : 'Voucher'} {bookingMatch.hotelBooking.voucherNumber || bookingMatch.hotelBooking.voucherCode}
                     </Text>
                     <Text style={{ fontSize: 11, color: themeColors.textMuted || '#64748B', marginTop: 2 }}>
-                      Set automatically as your daily Base Hub
+                      {isVi ? 'Tự động đặt làm nơi lưu trú hằng ngày' : 'Set automatically as your daily Base Hub'}
                     </Text>
                   </View>
                 )}
@@ -1198,10 +1242,12 @@ export default function AccordionTripWizardModal({
                 }}
               >
                 <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: '#0B7A75' }}>
-                  TRAVEL READINESS
+                  {isVi ? 'CHUẨN BỊ CHUYẾN ĐI' : 'TRAVEL READINESS'}
                 </Text>
                 <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }}>
-                  Booked your {(!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking) ? 'flights & hotel' : !bookingMatch.arrivalFlight ? 'flight' : 'hotel'} for {selectedCity?.name || 'your trip'} yet?
+                  {isVi
+                    ? `Bạn đã đặt ${!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking ? 'vé máy bay & khách sạn' : !bookingMatch.arrivalFlight ? 'vé máy bay' : 'khách sạn'} cho ${selectedCity?.name || 'chuyến đi'} chưa?`
+                    : `Booked your ${!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking ? 'flights & hotel' : !bookingMatch.arrivalFlight ? 'flight' : 'hotel'} for ${selectedCity?.name || 'your trip'} yet?`}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {!bookingMatch.arrivalFlight && (
@@ -1220,7 +1266,7 @@ export default function AccordionTripWizardModal({
                     >
                       <LucideIcon name="plane" size={13} color="#FFFFFF" />
                       <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
-                        Quick Book Flight ({originAirport} → {resolveCityIataCode(selectedCity?.name || '')})
+                        {isVi ? 'Đặt nhanh vé bay' : 'Quick Book Flight'} ({originAirport} → {resolveCityIataCode(selectedCity?.name || '')})
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -1242,7 +1288,7 @@ export default function AccordionTripWizardModal({
                     >
                       <LucideIcon name="hotel" size={13} color="#0B7A75" />
                       <Text style={{ color: '#0B7A75', fontSize: 11.5, fontWeight: '800' }}>
-                        Quick Book Hotel
+                        {isVi ? 'Đặt nhanh khách sạn' : 'Quick Book Hotel'}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -1257,7 +1303,7 @@ export default function AccordionTripWizardModal({
                 onPress={() => setDaysCount(3)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.clearBtnText}>Reset</Text>
+                <Text style={styles.clearBtnText}>{isVi ? 'Đặt lại' : 'Reset'}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1266,7 +1312,7 @@ export default function AccordionTripWizardModal({
                 onPress={() => setCurrentStep(3)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.primaryNextBtnText}>Next →</Text>
+                <Text style={styles.primaryNextBtnText}>{isVi ? 'Tiếp tục →' : 'Next →'}</Text>
               </TouchableOpacity>
             </View>
 
@@ -1277,8 +1323,8 @@ export default function AccordionTripWizardModal({
               onPress={() => setCurrentStep(3)}
               activeOpacity={0.7}
             >
-              <Text style={styles.collapsedPillLabel}>Preferences</Text>
-              <Text style={styles.collapsedPillValue}>Add interests ›</Text>
+              <Text style={styles.collapsedPillLabel}>{isVi ? 'Sở thích' : 'Preferences'}</Text>
+              <Text style={styles.collapsedPillValue}>{isVi ? 'Thêm sở thích ›' : 'Add interests ›'}</Text>
             </TouchableOpacity>
           </View>
         ) : currentStep > 2 ? (
@@ -1290,12 +1336,19 @@ export default function AccordionTripWizardModal({
             activeOpacity={0.7}
           >
             <View>
-              <Text style={styles.collapsedHeaderEyebrow}>When</Text>
+              <Text style={styles.collapsedHeaderEyebrow}>{isVi ? 'Khi nào' : 'When'}</Text>
               <Text style={styles.collapsedHeaderTitle}>
-                {daysCount} Days • {dateMode === 'flexible' ? 'Flexible Dates' : 'Specific Dates'}
+                {daysCount} {isVi ? 'ngày' : 'Days'} •{' '}
+                {dateMode === 'flexible'
+                  ? isVi
+                    ? 'Ngày linh hoạt'
+                    : 'Flexible Dates'
+                  : isVi
+                  ? 'Ngày cụ thể'
+                  : 'Specific Dates'}
               </Text>
             </View>
-            <Text style={styles.editBtnText}>Edit</Text>
+            <Text style={styles.editBtnText}>{isVi ? 'Sửa' : 'Edit'}</Text>
           </TouchableOpacity>
         ) : null}
 
@@ -1330,7 +1383,7 @@ export default function AccordionTripWizardModal({
                       travelMode === 'solo' && styles.wizardBudgetModeBtnTextActive,
                     ]}
                   >
-                    Solo (1 Traveler)
+                    {isVi ? 'Một mình (1 người)' : 'Solo (1 Traveler)'}
                   </Text>
                 </TouchableOpacity>
 
@@ -1352,7 +1405,9 @@ export default function AccordionTripWizardModal({
                       travelMode === 'group' && styles.wizardBudgetModeBtnTextActive,
                     ]}
                   >
-                    Group ({travelMode === 'group' ? travelersCount : 3} Travelers)
+                    {isVi
+                      ? `Nhóm (${travelMode === 'group' ? travelersCount : 3} người)`
+                      : `Group (${travelMode === 'group' ? travelersCount : 3} Travelers)`}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1366,7 +1421,7 @@ export default function AccordionTripWizardModal({
                     keyboardType="numeric"
                     value={String(budgetPerPerson)}
                     onChangeText={setBudgetPerPerson}
-                    placeholder="e.g. 2,000,000"
+                    placeholder={isVi ? 'VD: 2.000.000' : 'e.g. 2,000,000'}
                     placeholderTextColor="#64748B"
                   />
                 </View>
@@ -1379,7 +1434,7 @@ export default function AccordionTripWizardModal({
                       style={styles.wizardBudgetTextInput}
                       keyboardType="numeric"
                       value={String(travelersCount)}
-                      onChangeText={(t) => setTravelersCount(Math.max(1, parseInt(t.replace(/[^0-9]/g, ''), 10) || 1))}
+                      onChangeText={(val) => setTravelersCount(Math.max(1, parseInt(val.replace(/[^0-9]/g, ''), 10) || 1))}
                       placeholder="3"
                       placeholderTextColor="#64748B"
                     />
@@ -1389,7 +1444,9 @@ export default function AccordionTripWizardModal({
 
               <View style={styles.wizardBudgetPreviewBox}>
                 <Text style={styles.wizardBudgetPreviewText}>
-                  Est. Total: {(travelMode === 'solo' ? 1 : travelersCount)} Traveler{(travelMode === 'solo' ? 1 : travelersCount) > 1 ? 's' : ''} × {Number(budgetPerPerson || 0).toLocaleString('vi-VN')} ₫ = {((travelMode === 'solo' ? 1 : travelersCount) * Number(budgetPerPerson || 0)).toLocaleString('vi-VN')} ₫
+                  {isVi
+                    ? `Dự kiến: ${travelMode === 'solo' ? 1 : travelersCount} người × ${Number(budgetPerPerson || 0).toLocaleString('vi-VN')} ₫ = ${((travelMode === 'solo' ? 1 : travelersCount) * Number(budgetPerPerson || 0)).toLocaleString('vi-VN')} ₫`
+                    : `Est. Total: ${travelMode === 'solo' ? 1 : travelersCount} Traveler${(travelMode === 'solo' ? 1 : travelersCount) > 1 ? 's' : ''} × ${Number(budgetPerPerson || 0).toLocaleString('vi-VN')} ₫ = ${((travelMode === 'solo' ? 1 : travelersCount) * Number(budgetPerPerson || 0)).toLocaleString('vi-VN')} ₫`}
                 </Text>
               </View>
             </View>
@@ -1417,7 +1474,7 @@ export default function AccordionTripWizardModal({
                         isSelected && styles.interestChipTextActive,
                       ]}
                     >
-                      {tag.label}
+                      {isVi ? tag.labelVi : tag.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -1428,9 +1485,9 @@ export default function AccordionTripWizardModal({
             <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>{t('wizard.paceDensityTitle')}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
               {[
-                { id: 'RELAXED', testId: 'wizard-pace-relaxed', label: 'Relaxed', sub: '2-3/day' },
-                { id: 'BALANCED', testId: 'wizard-pace-balanced', label: 'Balanced', sub: '3-4/day ★' },
-                { id: 'PACKED', testId: 'wizard-pace-packed', label: 'Packed', sub: '5-6/day' },
+                { id: 'RELAXED', testId: 'wizard-pace-relaxed', label: isVi ? 'Thong thả' : 'Relaxed', sub: isVi ? '2-3 điểm/ngày' : '2-3/day' },
+                { id: 'BALANCED', testId: 'wizard-pace-balanced', label: isVi ? 'Cân bằng' : 'Balanced', sub: isVi ? '3-4 điểm/ngày ★' : '3-4/day ★' },
+                { id: 'PACKED', testId: 'wizard-pace-packed', label: isVi ? 'Dày đặc' : 'Packed', sub: isVi ? '5-6 điểm/ngày' : '5-6/day' },
               ].map((opt) => {
                 const active = tripPace === opt.id;
                 return (
@@ -1536,12 +1593,21 @@ export default function AccordionTripWizardModal({
             activeOpacity={0.7}
           >
             <View>
-              <Text style={styles.collapsedHeaderEyebrow}>Preferences & Budget</Text>
+              <Text style={styles.collapsedHeaderEyebrow}>
+                {isVi ? 'Sở thích & Ngân sách' : 'Preferences & Budget'}
+              </Text>
               <Text style={styles.collapsedHeaderTitle}>
-                {travelMode === 'solo' ? 'Solo' : `Group (${travelersCount})`} • {selectedInterests.size} Interests
+                {travelMode === 'solo'
+                  ? isVi
+                    ? 'Một mình'
+                    : 'Solo'
+                  : isVi
+                  ? `Nhóm (${travelersCount})`
+                  : `Group (${travelersCount})`}{' '}
+                • {selectedInterests.size} {isVi ? 'sở thích' : 'Interests'}
               </Text>
             </View>
-            <Text style={styles.editBtnText}>Edit</Text>
+            <Text style={styles.editBtnText}>{isVi ? 'Sửa' : 'Edit'}</Text>
           </TouchableOpacity>
         ) : null}
 
@@ -1553,9 +1619,9 @@ export default function AccordionTripWizardModal({
             {/* Toolbar */}
             <View style={styles.spotsToolbar}>
               <View style={styles.spotsToolbarLeft}>
-                <Text style={styles.stepTitle}>Explore Spots</Text>
+                <Text style={styles.stepTitle}>{isVi ? 'Khám phá địa điểm' : 'Explore Spots'}</Text>
                 <Text style={styles.spotsSubtitle}>
-                  {selectedCity?.name} ({selectedSpots.size} chosen)
+                  {selectedCity?.name} ({isVi ? `đã chọn ${selectedSpots.size}` : `${selectedSpots.size} chosen`})
                 </Text>
               </View>
 
@@ -1576,7 +1642,7 @@ export default function AccordionTripWizardModal({
                       spotsViewMode === 'grid' && styles.viewModeBtnTextActive,
                     ]}
                   >
-                    ⊞ Grid
+                    {isVi ? '⊞ Lưới' : '⊞ Grid'}
                   </Text>
                 </TouchableOpacity>
 
@@ -1595,7 +1661,7 @@ export default function AccordionTripWizardModal({
                       spotsViewMode === 'map' && styles.viewModeBtnTextActive,
                     ]}
                   >
-                    🗺️ Map
+                    {isVi ? '🗺️ Bản đồ' : '🗺️ Map'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1606,9 +1672,11 @@ export default function AccordionTripWizardModal({
               <View testID="spots-map-canvas" style={styles.mapCanvasContainer}>
                 <View style={styles.mapCanvasPlaceholder}>
                   <Text style={styles.mapCanvasIcon}>🗺️</Text>
-                  <Text style={styles.mapCanvasTitle}>Interactive Mapbox Preview</Text>
+                  <Text style={styles.mapCanvasTitle}>
+                    {isVi ? 'Xem trước bản đồ Mapbox' : 'Interactive Mapbox Preview'}
+                  </Text>
                   <Text style={styles.mapCanvasCoords}>
-                    Center: {selectedCity?.name} ({cityData?.categories?.[0]?.spots?.[0]?.lat},{' '}
+                    {isVi ? 'Tâm bản đồ' : 'Center'}: {selectedCity?.name} ({cityData?.categories?.[0]?.spots?.[0]?.lat},{' '}
                     {cityData?.categories?.[0]?.spots?.[0]?.lng})
                   </Text>
                   <View style={styles.mapPinsRow}>
@@ -1637,10 +1705,12 @@ export default function AccordionTripWizardModal({
                   return (
                     <View key={cat.id} style={styles.categorySection}>
                       <View style={styles.categoryHeader}>
-                        <Text style={styles.categoryTitle}>{cat.name}</Text>
+                        <Text style={styles.categoryTitle}>{wizardCatLabel(cat.name)}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <View style={styles.categoryBadge}>
-                            <Text style={styles.categoryBadgeText}>{cat.spots.length} spots</Text>
+                            <Text style={styles.categoryBadgeText}>
+                              {cat.spots.length} {isVi ? 'điểm' : 'spots'}
+                            </Text>
                           </View>
                           {cat.spots.length > 2 && (
                             <TouchableOpacity
@@ -1650,7 +1720,13 @@ export default function AccordionTripWizardModal({
                               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             >
                               <Text style={styles.seeAllText}>
-                                {isExpanded ? 'Show less' : 'See all ›'}
+                                {isExpanded
+                                  ? isVi
+                                    ? 'Thu gọn'
+                                    : 'Show less'
+                                  : isVi
+                                  ? 'Xem tất cả ›'
+                                  : 'See all ›'}
                               </Text>
                             </TouchableOpacity>
                           )}
@@ -1712,7 +1788,9 @@ export default function AccordionTripWizardModal({
                                   activeOpacity={0.7}
                                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                 >
-                                  <Text style={styles.spotDetailsBtnBottomText}>Details ℹ️</Text>
+                                  <Text style={styles.spotDetailsBtnBottomText}>
+                                    {isVi ? 'Chi tiết ℹ️' : 'Details ℹ️'}
+                                  </Text>
                                 </TouchableOpacity>
                               </View>
                             </View>
@@ -1734,7 +1812,9 @@ export default function AccordionTripWizardModal({
               activeOpacity={0.85}
             >
               <Text style={styles.continueStickyBtnText}>
-                Continue ({selectedSpots.size} Spots Selected) →
+                {isVi
+                  ? `Tiếp tục (đã chọn ${selectedSpots.size} điểm) →`
+                  : `Continue (${selectedSpots.size} Spots Selected) →`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1746,7 +1826,9 @@ export default function AccordionTripWizardModal({
         {currentStep === 5 && (
           <View style={styles.stepCard}>
             <Text style={styles.stepTitle}>{t('wizard.stayHeading')}</Text>
-            <Text style={styles.stepSub}>Skip if you haven't decided yet</Text>
+            <Text style={styles.stepSub}>
+              {isVi ? 'Bỏ qua nếu bạn chưa quyết định nơi ở' : "Skip if you haven't decided yet"}
+            </Text>
 
             {/* Options List (Image 2 Exact Match) */}
             <View style={styles.stayOptionsList}>
@@ -1762,21 +1844,27 @@ export default function AccordionTripWizardModal({
                 <View style={[styles.stayOptionIconContainer, styles.hotelIconContainer]}>
                   <Text style={styles.stayOptionIconText}>🛏️</Text>
                 </View>
-                <Text style={styles.stayOptionRowTitle}>Hotel</Text>
+                <Text style={styles.stayOptionRowTitle}>{isVi ? 'Khách sạn' : 'Hotel'}</Text>
               </TouchableOpacity>
 
               {/* Hotel Search and Assignment Section */}
               {stayType === 'hotel' && (
                 <View style={styles.hotelSearchContainer}>
                   <Text style={styles.hotelSearchLabel}>
-                    Search & assign your hotel in {selectedCity?.name}:
+                    {isVi
+                      ? `Tìm & chọn khách sạn tại ${selectedCity?.name}:`
+                      : `Search & assign your hotel in ${selectedCity?.name}:`}
                   </Text>
                   <View style={styles.hotelSearchInputRow}>
                     <Text style={{ fontSize: 16, marginRight: 6 }}>🔍</Text>
                     <TextInput
                       testID="hotel-search-input"
                       style={styles.hotelSearchInput}
-                      placeholder={`Search hotel in ${selectedCity?.name || 'city'}...`}
+                      placeholder={
+                        isVi
+                          ? `Tìm khách sạn tại ${selectedCity?.name || 'thành phố'}...`
+                          : `Search hotel in ${selectedCity?.name || 'city'}...`
+                      }
                       placeholderTextColor={themeColors.textMuted || '#94A3B8'}
                       value={hotelSearchQuery}
                       onChangeText={setHotelSearchQuery}
@@ -1796,7 +1884,9 @@ export default function AccordionTripWizardModal({
                         </View>
                       </View>
                       <View style={styles.assignedHotelBadge}>
-                        <Text style={styles.assignedHotelBadgeText}>✓ Assigned</Text>
+                        <Text style={styles.assignedHotelBadgeText}>
+                          {isVi ? '✓ Đã chọn' : '✓ Assigned'}
+                        </Text>
                       </View>
                     </View>
                   )}
@@ -1843,7 +1933,9 @@ export default function AccordionTripWizardModal({
                 <View style={[styles.stayOptionIconContainer, styles.airbnbIconContainer]}>
                   <Text style={styles.stayOptionIconText}>🏠</Text>
                 </View>
-                <Text style={styles.stayOptionRowTitle}>Airbnb / Rental</Text>
+                <Text style={styles.stayOptionRowTitle}>
+                  {isVi ? 'Airbnb / Căn hộ thuê' : 'Airbnb / Rental'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1858,13 +1950,15 @@ export default function AccordionTripWizardModal({
                 <View style={[styles.stayOptionIconContainer, styles.friendsIconContainer]}>
                   <Text style={styles.stayOptionIconText}>👥</Text>
                 </View>
-                <Text style={styles.stayOptionRowTitle}>Staying with Friends</Text>
+                <Text style={styles.stayOptionRowTitle}>
+                  {isVi ? 'Ở cùng bạn bè' : 'Staying with Friends'}
+                </Text>
               </TouchableOpacity>
 
               {/* Divider row (Image 2) */}
               <View testID="stay-or-divider" style={styles.stayOrDividerRow}>
                 <View style={styles.stayOrDividerLine} />
-                <Text style={styles.stayOrDividerText}>OR</Text>
+                <Text style={styles.stayOrDividerText}>{isVi ? 'HOẶC' : 'OR'}</Text>
                 <View style={styles.stayOrDividerLine} />
               </View>
 
@@ -1881,8 +1975,12 @@ export default function AccordionTripWizardModal({
                   <Text style={styles.stayOptionIconText}>🕒</Text>
                 </View>
                 <View style={styles.stayOptionRowTextCol}>
-                  <Text style={styles.stayOptionRowTitle}>Skip for now</Text>
-                  <Text style={styles.stayOptionRowSub}>Not booked yet</Text>
+                  <Text style={styles.stayOptionRowTitle}>
+                    {isVi ? 'Để sau' : 'Skip for now'}
+                  </Text>
+                  <Text style={styles.stayOptionRowSub}>
+                    {isVi ? 'Chưa đặt phòng' : 'Not booked yet'}
+                  </Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -1890,10 +1988,14 @@ export default function AccordionTripWizardModal({
             {stayType !== 'skip' && (
               <View style={{ marginTop: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: themeColors.border || '#E2E8F0', backgroundColor: themeColors.surface || '#F8FAFC' }}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.text || '#0F172A', marginBottom: 4 }}>
-                  Does your stay include daily breakfast?
+                  {isVi
+                    ? 'Nơi lưu trú của bạn có bao gồm bữa sáng mỗi ngày không?'
+                    : 'Does your stay include daily breakfast?'}
                 </Text>
                 <Text style={{ fontSize: 11, color: themeColors.textMuted || '#64748B', marginBottom: 10 }}>
-                  Required so AI schedules 3 meals/day cleanly (either Hotel Breakfast at 07:30 or nearby morning eateries).
+                  {isVi
+                    ? 'Cần thiết để AI sắp xếp đủ 3 bữa/ngày (bữa sáng tại khách sạn lúc 07:30 hoặc quán ăn sáng gần đó).'
+                    : 'Required so AI schedules 3 meals/day cleanly (either Hotel Breakfast at 07:30 or nearby morning eateries).'}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TouchableOpacity
@@ -1910,7 +2012,7 @@ export default function AccordionTripWizardModal({
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '700', color: hotelBreakfastIncluded === true ? '#FFFFFF' : (themeColors.text || '#0F172A') }}>
-                      Yes, at Hotel
+                      {isVi ? 'Có, tại khách sạn' : 'Yes, at Hotel'}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -1927,7 +2029,7 @@ export default function AccordionTripWizardModal({
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '700', color: hotelBreakfastIncluded === false ? '#FFFFFF' : (themeColors.text || '#0F172A') }}>
-                      No, Plan Local
+                      {isVi ? 'Không, ăn bên ngoài' : 'No, Plan Local'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1953,16 +2055,20 @@ export default function AccordionTripWizardModal({
           <View style={styles.stepCard}>
             <Text style={styles.stepTitle}>{t('wizard.inviteFriendsTitle')}</Text>
             <Text style={styles.stepSub}>
-              Share your itinerary boarding pass so friends can vote and edit stops.
+              {isVi
+                ? 'Chia sẻ thẻ hành trình để bạn bè cùng bình chọn và xem các điểm dừng.'
+                : 'Share your itinerary boarding pass so friends can vote and edit stops.'}
             </Text>
 
             {/* Boarding Pass Ticket Card (IMG_7827) */}
             <View testID="invite-ticket-card" style={styles.ticketCard}>
               <View style={styles.ticketHeader}>
                 <View>
-                  <Text style={styles.ticketEyebrow}>NOMADIX SQUAD EXPEDITION</Text>
+                  <Text style={styles.ticketEyebrow}>
+                    {isVi ? 'HÀNH TRÌNH NHÓM NOMADIX' : 'NOMADIX SQUAD EXPEDITION'}
+                  </Text>
                   <Text style={styles.ticketDestTitle}>
-                    {selectedCity?.name} Trip
+                    {isVi ? `Chuyến đi ${selectedCity?.name}` : `${selectedCity?.name} Trip`}
                   </Text>
                 </View>
                 <View style={styles.ticketLogoBadge}>
@@ -1979,16 +2085,22 @@ export default function AccordionTripWizardModal({
               <View style={styles.ticketBody}>
                 <View style={styles.ticketMetaRow}>
                   <View>
-                    <Text style={styles.ticketMetaLabel}>DURATION</Text>
-                    <Text style={styles.ticketMetaVal}>{daysCount} Days</Text>
+                    <Text style={styles.ticketMetaLabel}>{isVi ? 'THỜI LƯỢNG' : 'DURATION'}</Text>
+                    <Text style={styles.ticketMetaVal}>
+                      {daysCount} {isVi ? 'ngày' : 'Days'}
+                    </Text>
                   </View>
                   <View>
-                    <Text style={styles.ticketMetaLabel}>SPOTS</Text>
-                    <Text style={styles.ticketMetaVal}>{selectedSpots.size} Selected</Text>
+                    <Text style={styles.ticketMetaLabel}>{isVi ? 'ĐỊA ĐIỂM' : 'SPOTS'}</Text>
+                    <Text style={styles.ticketMetaVal}>
+                      {selectedSpots.size} {isVi ? 'đã chọn' : 'Selected'}
+                    </Text>
                   </View>
                   <View>
-                    <Text style={styles.ticketMetaLabel}>ROLE</Text>
-                    <Text style={styles.ticketMetaVal}>{inviteRole}</Text>
+                    <Text style={styles.ticketMetaLabel}>{isVi ? 'VAI TRÒ' : 'ROLE'}</Text>
+                    <Text style={styles.ticketMetaVal}>
+                      {isVi ? (inviteRole === 'OWNER' ? 'Chủ chuyến' : 'Thành viên') : inviteRole}
+                    </Text>
                   </View>
                 </View>
 
@@ -2003,18 +2115,26 @@ export default function AccordionTripWizardModal({
                     activeOpacity={0.7}
                   >
                     <Text style={styles.copyLinkText}>
-                      {inviteCopied ? 'Copied ✓' : 'Copy'}
+                      {inviteCopied
+                        ? isVi
+                          ? 'Đã chép ✓'
+                          : 'Copied ✓'
+                        : isVi
+                        ? 'Sao chép'
+                        : 'Copy'}
                     </Text>
                   </TouchableOpacity>
                 </View>
 
                 {/* Role Badge (OWNER invites members with canonical USER role) */}
                 <View testID="invite-role-selector" style={styles.roleSelectorRow}>
-                  <Text style={styles.roleSelectorLabel}>Companion Access:</Text>
+                  <Text style={styles.roleSelectorLabel}>
+                    {isVi ? 'Quyền bạn đồng hành:' : 'Companion Access:'}
+                  </Text>
                   <View style={styles.rolePillsWrap}>
                     <View style={[styles.rolePill, styles.rolePillActive]}>
                       <Text style={[styles.rolePillText, styles.rolePillTextActive]}>
-                        USER (Member)
+                        {isVi ? 'Thành viên' : 'USER (Member)'}
                       </Text>
                     </View>
                   </View>
@@ -2030,7 +2150,7 @@ export default function AccordionTripWizardModal({
               activeOpacity={0.85}
             >
               <Text style={styles.continueStickyBtnText}>
-                Share Invite & View Plan ✨
+                {isVi ? 'Chia sẻ lời mời & Xem lịch trình ✨' : 'Share Invite & View Plan ✨'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -2080,7 +2200,11 @@ export default function AccordionTripWizardModal({
 
                         <View style={styles.detailCategoryBadge}>
                           <Text style={styles.detailCategoryText}>
-                            {detailSpot.kinds ? detailSpot.kinds.split(',')[0].toUpperCase() : 'ATTRACTION'}
+                            {isVi
+                              ? wizardCatLabel(detailSpot.kinds ? detailSpot.kinds.split(',')[0] : 'Attraction').toUpperCase()
+                              : detailSpot.kinds
+                              ? detailSpot.kinds.split(',')[0].toUpperCase()
+                              : 'ATTRACTION'}
                           </Text>
                         </View>
                       </View>
@@ -2123,12 +2247,17 @@ export default function AccordionTripWizardModal({
                   <View style={styles.detailMetaRow}>
                     <View style={styles.detailMetaItem}>
                       <Text testID="spot-detail-rating" style={styles.detailRatingText}>
-                        ★ {detailSpot.rating || 4.8} {detailSpot.rate ? `• Top ${detailSpot.rate}★ Landmark` : ''}
+                        ★ {detailSpot.rating || 4.8}{' '}
+                        {detailSpot.rate
+                          ? isVi
+                            ? `• Điểm nổi bật ${detailSpot.rate}★`
+                            : `• Top ${detailSpot.rate}★ Landmark`
+                          : ''}
                       </Text>
                     </View>
                     <View style={styles.detailMetaItem}>
                       <Text testID="spot-detail-duration" style={styles.detailDurationText}>
-                        ⏱ {detailSpot.duration || 1.5}h visit
+                        ⏱ {detailSpot.duration || 1.5} {isVi ? 'giờ tham quan' : 'h visit'}
                       </Text>
                     </View>
                   </View>
@@ -2143,10 +2272,14 @@ export default function AccordionTripWizardModal({
 
                   {/* Description (Wikipedia extract from OpenTripMap) */}
                   <View style={styles.detailDescSection}>
-                    <Text style={styles.detailDescHeader}>About This Destination</Text>
+                    <Text style={styles.detailDescHeader}>
+                      {isVi ? 'Giới thiệu điểm đến' : 'About This Destination'}
+                    </Text>
                     <Text testID="spot-detail-description" style={styles.detailDescText}>
                       {detailSpot.description ||
-                        `${detailSpot.name} is a premier attraction featuring remarkable architecture, rich historical significance, and panoramic views.`}
+                        (isVi
+                          ? `${detailSpot.name} là điểm tham quan nổi bật với kiến trúc ấn tượng, chiều sâu lịch sử và khung cảnh tuyệt đẹp.`
+                          : `${detailSpot.name} is a premier attraction featuring remarkable architecture, rich historical significance, and panoramic views.`)}
                     </Text>
                   </View>
                 </ScrollView>
@@ -2168,7 +2301,13 @@ export default function AccordionTripWizardModal({
                         selectedSpots.has(detailSpot.id) && styles.detailToggleBtnTextSelected,
                       ]}
                     >
-                      {selectedSpots.has(detailSpot.id) ? '✓ Spot Selected (Tap to remove)' : '+ Select This Spot'}
+                      {selectedSpots.has(detailSpot.id)
+                        ? isVi
+                          ? '✓ Đã chọn (Chạm để bỏ)'
+                          : '✓ Spot Selected (Tap to remove)'
+                        : isVi
+                        ? '+ Chọn điểm này'
+                        : '+ Select This Spot'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -2189,10 +2328,14 @@ export default function AccordionTripWizardModal({
           <View testID="stay-breakfast-gate-modal" style={styles.detailModalOverlay}>
             <View style={[styles.detailModalContent, { padding: 20, maxHeight: 320 }]}>
               <Text style={{ fontSize: 16, fontWeight: '800', color: themeColors.text || '#0F172A', marginBottom: 8 }}>
-                Does {assignedHotel?.name || 'your hotel/stay'} include breakfast?
+                {isVi
+                  ? `${assignedHotel?.name || 'Khách sạn / nơi ở'} có bao gồm bữa sáng không?`
+                  : `Does ${assignedHotel?.name || 'your hotel/stay'} include breakfast?`}
               </Text>
               <Text style={{ fontSize: 13, color: themeColors.textMuted || '#64748B', marginBottom: 16 }}>
-                Please confirm before generating so Nomadix schedules all 3 daily meals (Breakfast, Lunch &amp; Dinner) accurately.
+                {isVi
+                  ? 'Vui lòng xác nhận trước khi tạo lịch trình để Nomadix xếp đủ 3 bữa mỗi ngày (Sáng, Trưa & Tối) hợp lý.'
+                  : 'Please confirm before generating so Nomadix schedules all 3 daily meals (Breakfast, Lunch & Dinner) accurately.'}
               </Text>
               <TouchableOpacity
                 testID="stay-gate-breakfast-yes"
@@ -2204,7 +2347,7 @@ export default function AccordionTripWizardModal({
                 style={{ backgroundColor: '#0B7A75', paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 10 }}
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
-                  Yes — Breakfast included at hotel
+                  {isVi ? 'Có — Bao gồm bữa sáng tại khách sạn' : 'Yes — Breakfast included at hotel'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -2217,7 +2360,7 @@ export default function AccordionTripWizardModal({
                 style={{ backgroundColor: themeColors.surface || '#F1F5F9', paddingVertical: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: themeColors.border || '#CBD5E1' }}
               >
                 <Text style={{ color: themeColors.text || '#0F172A', fontWeight: '800', fontSize: 13 }}>
-                  No — Find local breakfast places
+                  {isVi ? 'Không — Tìm quán ăn sáng địa phương' : 'No — Find local breakfast places'}
                 </Text>
               </TouchableOpacity>
             </View>

@@ -64,7 +64,8 @@ export default function InPlanQuickBookModal({
 }: InPlanQuickBookModalProps) {
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const authUser = useAuthStore((s) => s.user);
   const {
     flights = [],
@@ -176,11 +177,15 @@ export default function InPlanQuickBookModal({
       if (quickCardNumber.replace(/\D/g, '').length >= 12) {
         chosenCard = addCard({
           number: quickCardNumber,
-          holderName: quickCardHolder || authUser?.fullName || 'Traveler',
+          holderName: quickCardHolder || authUser?.fullName || (isVi ? 'Du khách' : 'Traveler'),
           expiry: quickCardExpiry || '12/28',
         });
       } else {
-        setPayError('Please select or enter a card to complete checkout.');
+        setPayError(
+          isVi
+            ? 'Vui lòng chọn hoặc nhập thẻ để hoàn tất thanh toán.'
+            : 'Please select or enter a card to complete checkout.'
+        );
         return;
       }
     }
@@ -202,7 +207,7 @@ export default function InPlanQuickBookModal({
           flight: selectedFlight,
           passengers: [
             {
-              fullName: authUser?.fullName || 'Traveler',
+              fullName: authUser?.fullName || (isVi ? 'Du khách' : 'Traveler'),
               email: authUser?.email,
               seat: '12A',
             },
@@ -243,7 +248,9 @@ export default function InPlanQuickBookModal({
           currency: selectedHotel.currency || 'VND',
           paymentMethod,
           cardLast4: paymentMethod === 'VNPAY' ? undefined : chosenCard?.last4,
-          description: `${selectedHotel.name} (${nights} nights)`,
+          description: `${selectedHotel.name} (${nights} ${
+            isVi ? 'đêm' : nights === 1 ? 'night' : 'nights'
+          })`,
         });
 
         const hotelDraft: BookedHotel = {
@@ -254,7 +261,7 @@ export default function InPlanQuickBookModal({
           checkOut: endDate,
           guests: Math.max(1, passengers),
           rooms: 1,
-          guestName: authUser?.fullName || 'Traveler',
+          guestName: authUser?.fullName || (isVi ? 'Du khách' : 'Traveler'),
           totalAmount: hotelTotal,
           paymentRef: payRes.transactionReference,
           cardLast4: paymentMethod === 'VNPAY' ? undefined : chosenCard?.last4,
@@ -283,7 +290,10 @@ export default function InPlanQuickBookModal({
         onClose();
       }
     } catch (err: unknown) {
-      setPayError((err as Error)?.message || 'Payment could not be completed. Please retry.');
+      setPayError(
+        (err as Error)?.message ||
+          (isVi ? 'Không thể hoàn tất thanh toán. Vui lòng thử lại.' : 'Payment could not be completed. Please retry.')
+      );
     }
   };
 
@@ -300,20 +310,28 @@ export default function InPlanQuickBookModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A75]">
-              IN-PLAN QUICK BOOK · STAY IN YOUR ITINERARY
+              {t('quickbook.eyebrow')}
             </div>
             <h3 className="text-base font-black text-[#0E1B2C] dark:text-white">
               {kind === 'FLIGHT'
-                ? `Flights to ${destinationCity} (${destIata})`
+                ? isVi
+                  ? `Chuyến bay tới ${destinationCity} (${destIata})`
+                  : `Flights to ${destinationCity} (${destIata})`
+                : isVi
+                ? `Khách sạn tại ${destinationCity}`
                 : `Stays in ${destinationCity}`}
             </h3>
             <p className="text-[11px] text-slate-500">
-              {startDate} → {endDate} · Instant attachment to your plan without losing progress
+              {startDate} → {endDate} ·{' '}
+              {isVi
+                ? 'Gắn trực tiếp vào lịch trình mà không mất tiến độ hiện tại'
+                : 'Instant attachment to your plan without losing progress'}
             </p>
           </div>
           <button
             type="button"
             data-testid="quickbook-close-btn"
+            aria-label={isVi ? 'Đóng' : 'Close'}
             onClick={onClose}
             className="w-8 h-8 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-center"
           >
@@ -331,7 +349,7 @@ export default function InPlanQuickBookModal({
             }`}
           >
             <Plane className="w-3.5 h-3.5" />
-            <span>Book Flight</span>
+            <span>{isVi ? 'Đặt vé máy bay' : 'Book Flight'}</span>
           </button>
           <button
             type="button"
@@ -341,14 +359,14 @@ export default function InPlanQuickBookModal({
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>Book Hotel</span>
+            <span>{isVi ? 'Đặt khách sạn' : 'Book Hotel'}</span>
           </button>
         </div>
 
         {kind === 'FLIGHT' && (
           <div className="flex items-center gap-2">
             <select
-              aria-label="Quick book origin airport"
+              aria-label={isVi ? 'Sân bay khởi hành' : 'Quick book origin airport'}
               value={selectedOrigin}
               onChange={(e) => {
                 setSelectedOrigin(e.target.value);
@@ -356,11 +374,11 @@ export default function InPlanQuickBookModal({
               }}
               className="h-9 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs font-bold"
             >
-              <option value="SGN">From SGN (Ho Chi Minh)</option>
-              <option value="HAN">From HAN (Hanoi)</option>
-              <option value="DAD">From DAD (Da Nang)</option>
-              <option value="SIN">From SIN (Singapore)</option>
-              <option value="BKK">From BKK (Bangkok)</option>
+              <option value="SGN">{isVi ? 'Từ SGN (TP. Hồ Chí Minh)' : 'From SGN (Ho Chi Minh)'}</option>
+              <option value="HAN">{isVi ? 'Từ HAN (Hà Nội)' : 'From HAN (Hanoi)'}</option>
+              <option value="DAD">{isVi ? 'Từ DAD (Đà Nẵng)' : 'From DAD (Da Nang)'}</option>
+              <option value="SIN">{isVi ? 'Từ SIN (Singapore)' : 'From SIN (Singapore)'}</option>
+              <option value="BKK">{isVi ? 'Từ BKK (Bangkok)' : 'From BKK (Bangkok)'}</option>
             </select>
             <button
               type="button"
@@ -368,7 +386,7 @@ export default function InPlanQuickBookModal({
               className="h-9 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-extrabold inline-flex items-center gap-1"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Refresh</span>
+              <span>{isVi ? 'Làm mới' : 'Refresh'}</span>
             </button>
           </div>
         )}
@@ -379,12 +397,14 @@ export default function InPlanQuickBookModal({
             {isLoadingFlights && (
               <div className="py-6 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-[#0B7A75]" />
-                Searching live flights...
+                {isVi ? 'Đang tìm chuyến bay trực tiếp...' : 'Searching live flights...'}
               </div>
             )}
             {!isLoadingFlights && displayFlights.length === 0 && (
               <div className="p-4 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs text-slate-500">
-                No live flights found for {selectedOrigin} → {destIata}. Try another origin airport above.
+                {isVi
+                  ? `Không tìm thấy chuyến bay trực tiếp cho chặng ${selectedOrigin} → ${destIata}. Hãy thử chọn sân bay xuất phát khác ở trên.`
+                  : `No live flights found for ${selectedOrigin} → ${destIata}. Try another origin airport above.`}
               </div>
             )}
             {displayFlights.slice(0, 6).map((f) => {
@@ -406,7 +426,15 @@ export default function InPlanQuickBookModal({
                       {f.airlineName} · {f.flightNumber}
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {f.origin} → {f.destination} · {f.stops === 0 ? 'Direct' : `${f.stops} stop`} · {f.durationMinutes} min
+                      {f.origin} → {f.destination} ·{' '}
+                      {f.stops === 0
+                        ? isVi
+                          ? 'Bay thẳng'
+                          : 'Direct'
+                        : isVi
+                        ? `${f.stops} điểm dừng`
+                        : `${f.stops} stop`}{' '}
+                      · {f.durationMinutes} {isVi ? 'phút' : 'min'}
                     </div>
                   </div>
                   <div className="text-xs font-black text-[#0B7A75]">
@@ -421,12 +449,16 @@ export default function InPlanQuickBookModal({
             {isLoadingHotels && (
               <div className="py-6 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-[#0B7A75]" />
-                Searching real stays in {destinationCity}...
+                {isVi
+                  ? `Đang tìm khách sạn thực tế tại ${destinationCity}...`
+                  : `Searching real stays in ${destinationCity}...`}
               </div>
             )}
             {!isLoadingHotels && displayHotels.length === 0 && (
               <div className="p-4 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs text-slate-500">
-                No hotels found right now for {destinationCity}.
+                {isVi
+                  ? `Hiện chưa tìm thấy khách sạn phù hợp tại ${destinationCity}.`
+                  : `No hotels found right now for ${destinationCity}.`}
               </div>
             )}
             {displayHotels.slice(0, 6).map((h) => {
@@ -453,7 +485,7 @@ export default function InPlanQuickBookModal({
                       </span>
                       {h.breakfastIncluded && (
                         <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold">
-                          <Coffee className="w-3 h-3" /> Breakfast included
+                          <Coffee className="w-3 h-3" /> {isVi ? 'Kèm bữa sáng' : 'Breakfast Included'}
                         </span>
                       )}
                     </div>
@@ -462,7 +494,7 @@ export default function InPlanQuickBookModal({
                     <div className="text-xs font-black text-[#0B7A75]">
                       {formatQuoteAmount(h.pricePerNight || 0, h.currency || 'VND')}
                     </div>
-                    <div className="text-[10px] text-slate-500">/ night</div>
+                    <div className="text-[10px] text-slate-500">{isVi ? '/ đêm' : '/ night'}</div>
                   </div>
                 </button>
               );
@@ -474,7 +506,9 @@ export default function InPlanQuickBookModal({
         {((kind === 'FLIGHT' && selectedFlight) || (kind === 'HOTEL' && selectedHotel)) && (
           <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-3">
             <div className="flex items-center justify-between text-xs font-extrabold">
-              <span className="text-slate-600 dark:text-slate-300">Payment Method</span>
+              <span className="text-slate-600 dark:text-slate-300">
+                {isVi ? 'Phương thức thanh toán' : 'Payment Method'}
+              </span>
               <span className="text-sm font-black text-[#0E1B2C] dark:text-white">
                 {kind === 'FLIGHT' && selectedFlight
                   ? formatQuoteAmount(
@@ -503,7 +537,7 @@ export default function InPlanQuickBookModal({
                 }`}
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>Saved Card</span>
+                <span>{isVi ? 'Thẻ đã lưu' : 'Saved Card'}</span>
               </button>
               <button
                 type="button"
@@ -524,19 +558,19 @@ export default function InPlanQuickBookModal({
                 <input
                   value={quickCardNumber}
                   onChange={(e) => setQuickCardNumber(e.target.value)}
-                  placeholder="Card number (4242...)"
+                  placeholder={isVi ? 'Số thẻ (4242...)' : 'Card number (4242...)'}
                   className="h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
                 />
                 <input
                   value={quickCardHolder}
                   onChange={(e) => setQuickCardHolder(e.target.value)}
-                  placeholder="Cardholder name"
+                  placeholder={isVi ? 'Tên chủ thẻ' : 'Cardholder name'}
                   className="h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
                 />
                 <input
                   value={quickCardExpiry}
                   onChange={(e) => setQuickCardExpiry(e.target.value)}
-                  placeholder="MM/YY"
+                  placeholder={isVi ? 'MM/YY (Hết hạn)' : 'MM/YY'}
                   className="h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
                 />
               </div>
@@ -544,7 +578,8 @@ export default function InPlanQuickBookModal({
 
             {paymentMethod === 'STRIPE' && cards.length > 0 && (
               <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                Charging card ending in •••• {(cards.find((c) => c.id === selectedCardId) || cards[0])?.last4}
+                {isVi ? 'Thanh toán bằng thẻ kết thúc bởi ••••' : 'Charging card ending in ••••'}{' '}
+                {(cards.find((c) => c.id === selectedCardId) || cards[0])?.last4}
               </div>
             )}
 

@@ -12,6 +12,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { colors } from '../../theme/colors';
 import LucideIcon from '../common/LucideIcon';
 import apiClient, { toServerOrigin } from '../../api/client';
+import { useT } from '../../stores/language.store';
 
 export const CITY_COVERS = {
   paris: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800&q=80',
@@ -51,7 +52,17 @@ export function getDestinationCoverImage(destination, country) {
 export default function TripCardHero({ trip, onPress, onRename, onDelete, isCompleted = false }) {
   const { colors: themeColors, mode } = useThemeStore();
   const authUser = useAuthStore((s) => s.user);
+  const { language } = useT();
   const isDark = mode === 'dark';
+
+  const [copied, setCopied] = React.useState(false);
+  const copyTimerRef = React.useRef(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   if (!trip) return null;
 
@@ -77,10 +88,14 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
     String(status).toUpperCase() === 'COMPLETED' ||
     progressPct >= 100;
 
-  const countryText = (trip.country || trip.destinationCity || 'VIETNAM').toUpperCase();
-  const daysText = `${daysCount} DAYS`;
+  const countryText = (
+    trip.country ||
+    trip.destinationCity ||
+    (language === 'vi' ? 'VIỆT NAM' : 'VIETNAM')
+  ).toUpperCase();
+  const daysText = language === 'vi' ? `${daysCount} NGÀY` : `${daysCount} DAYS`;
 
-  const baseCity = trip.destinationCity || trip.destination || trip.title || 'Hanoi';
+  const baseCity = trip.destinationCity || trip.destination || trip.title || (language === 'vi' ? 'Hà Nội' : 'Hanoi');
   const rawTitle = typeof trip.title === 'string' ? trip.title.trim() : '';
   const hasCustomTitle =
     Boolean(rawTitle) &&
@@ -89,6 +104,8 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
     ? rawTitle
     : baseCity.toLowerCase().includes('expedition')
     ? baseCity
+    : language === 'vi'
+    ? `Hành trình ${baseCity}`
     : `${baseCity} Expedition`;
 
   const totalSpots = (trip.days || []).reduce((acc, d) => acc + (d.items?.length || 0), 0) || trip.spotsCount || 3;
@@ -108,8 +125,21 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
   const pendingCount = rawCollaborators.filter((c) => c && c.status === 'PENDING').length;
   const memberCount = Math.max(1, acceptedCollaborators.length);
   const isSquadPlan = memberCount > 1;
-  const memberPillText = isSquadPlan ? `Squad · ${memberCount} People` : 'Solo · 1';
-  const squadStatText = memberCount === 1 ? '1 Person' : `${memberCount} People`;
+  const memberPillText = isSquadPlan
+    ? language === 'vi'
+      ? `Nhóm · ${memberCount} người`
+      : `Squad · ${memberCount} People`
+    : language === 'vi'
+    ? 'Một mình · 1'
+    : 'Solo · 1';
+  const squadStatText =
+    memberCount === 1
+      ? language === 'vi'
+        ? '1 người'
+        : '1 Person'
+      : language === 'vi'
+      ? `${memberCount} người`
+      : `${memberCount} People`;
 
   const myCollab = authUser?.id
     ? rawCollaborators.find((c) => c && String(c.userId) === String(authUser.id))
@@ -119,16 +149,13 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
     (!myCollab ? !trip?.ownerId : String(myCollab.role || '').toUpperCase() === 'OWNER');
   const isTripViewer = !isTripOwner;
   const canEditTrip = isTripOwner;
-  const accessLabel = isTripOwner ? 'Owner' : 'USER';
-
-  const [copied, setCopied] = React.useState(false);
-  const copyTimerRef = React.useRef(null);
-
-  React.useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
+  const accessLabel = isTripOwner
+    ? language === 'vi'
+      ? 'Chủ chuyến'
+      : 'Owner'
+    : language === 'vi'
+    ? 'Thành viên'
+    : 'USER';
 
   const handleCopyInvite = async (e) => {
     e?.stopPropagation?.();
@@ -138,7 +165,10 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
     try {
       if (Share && typeof Share.share === 'function' && !(typeof process !== 'undefined' && process.env?.JEST_WORKER_ID)) {
         await Share.share({
-          message: `Join my Nomadix trip "${displayTitle}": ${shareUrl} (Code: ${inviteCode})`,
+          message:
+            language === 'vi'
+              ? `Tham gia chuyến đi Nomadix "${displayTitle}": ${shareUrl} (Mã: ${inviteCode})`
+              : `Join my Nomadix trip "${displayTitle}": ${shareUrl} (Code: ${inviteCode})`,
           url: shareUrl,
         });
       }
@@ -178,7 +208,13 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
           <View style={{ flex: 1, paddingRight: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
               <Text style={[styles.eyebrow, { marginBottom: 0 }]}>
-                {tripCompleted ? 'COMPLETED JOURNEY' : 'NOMADIX SQUAD BOARDING PASS'}
+                {tripCompleted
+                  ? language === 'vi'
+                    ? 'HÀNH TRÌNH ĐÃ HOÀN THÀNH'
+                    : 'COMPLETED JOURNEY'
+                  : language === 'vi'
+                  ? 'THẺ LÊN CHUYẾN ĐI NOMADIX'
+                  : 'NOMADIX SQUAD BOARDING PASS'}
               </Text>
               {tripCompleted ? (
                 <View
@@ -191,7 +227,7 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
                   }}
                 >
                   <Text style={{ fontSize: 9, fontWeight: '800', color: '#6EE7B7', letterSpacing: 0.4 }}>
-                    COMPLETED
+                    {language === 'vi' ? 'HOÀN THÀNH' : 'COMPLETED'}
                   </Text>
                 </View>
               ) : null}
@@ -221,7 +257,9 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
               </View>
               {pendingCount > 0 ? (
                 <View style={styles.pendingPill}>
-                  <Text style={styles.pendingPillText}>+{pendingCount} pending</Text>
+                  <Text style={styles.pendingPillText}>
+                    {language === 'vi' ? `+${pendingCount} chờ duyệt` : `+${pendingCount} pending`}
+                  </Text>
                 </View>
               ) : null}
             </View>
@@ -231,7 +269,7 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
               <TouchableOpacity
                 testID={`trip-card-rename-btn-${trip.id || 'current'}`}
                 accessibilityRole="button"
-                accessibilityLabel="Rename trip"
+                accessibilityLabel={language === 'vi' ? 'Đổi tên chuyến đi' : 'Rename trip'}
                 onPress={(e) => {
                   e?.stopPropagation?.();
                   onRename(trip);
@@ -246,7 +284,7 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
               <TouchableOpacity
                 testID={`trip-card-delete-btn-${trip.id || 'current'}`}
                 accessibilityRole="button"
-                accessibilityLabel="Delete trip"
+                accessibilityLabel={language === 'vi' ? 'Xóa chuyến đi' : 'Delete trip'}
                 onPress={(e) => {
                   e?.stopPropagation?.();
                   onDelete(trip);
@@ -275,19 +313,19 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
           {/* 4 Stats Columns: DURATION | SPOTS | SQUAD | ACCESS */}
           <View style={styles.metaRow}>
             <View style={styles.metaCol}>
-              <Text style={styles.metaLabel}>DURATION</Text>
+              <Text style={styles.metaLabel}>{language === 'vi' ? 'THỜI LƯỢNG' : 'DURATION'}</Text>
               <Text style={[styles.metaVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                {daysCount} Days
+                {language === 'vi' ? `${daysCount} ngày` : `${daysCount} Days`}
               </Text>
             </View>
             <View style={styles.metaCol}>
-              <Text style={styles.metaLabel}>SPOTS</Text>
+              <Text style={styles.metaLabel}>{language === 'vi' ? 'ĐỊA ĐIỂM' : 'SPOTS'}</Text>
               <Text style={[styles.metaVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                {totalSpots} Pinned
+                {language === 'vi' ? `${totalSpots} điểm` : `${totalSpots} Pinned`}
               </Text>
             </View>
             <View style={styles.metaCol} testID={`trip-card-squad-count-${trip.id || 'current'}`}>
-              <Text style={styles.metaLabel}>SQUAD</Text>
+              <Text style={styles.metaLabel}>{language === 'vi' ? 'NHÓM' : 'SQUAD'}</Text>
               <Text
                 style={[
                   styles.metaVal,
@@ -301,7 +339,7 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
               </Text>
             </View>
             <View style={styles.metaCol}>
-              <Text style={styles.metaLabel}>ACCESS</Text>
+              <Text style={styles.metaLabel}>{language === 'vi' ? 'QUYỀN HẠN' : 'ACCESS'}</Text>
               <Text style={[styles.metaVal, { color: isTripViewer ? '#64748B' : '#10B981' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {accessLabel}
               </Text>
@@ -321,7 +359,13 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
                 activeOpacity={0.8}
               >
                 <Text style={[styles.copyBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied
+                    ? language === 'vi'
+                      ? 'Đã chép'
+                      : 'Copied'
+                    : language === 'vi'
+                    ? 'Sao chép'
+                    : 'Copy'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -340,7 +384,9 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <LucideIcon name="lock" size={13} color={isDark ? '#94A3B8' : '#64748B'} />
                 <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B' }}>
-                  View-only pass · Ask trip owner for edit access
+                  {language === 'vi'
+                    ? 'Thẻ chỉ xem · Hỏi chủ chuyến đi để xin quyền sửa'
+                    : 'View-only pass · Ask trip owner for edit access'}
                 </Text>
               </View>
             </View>
@@ -354,10 +400,10 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
           {trip.title && trip.title !== displayTitle && trip.title !== baseCity ? (
             <Text>{trip.title}</Text>
           ) : null}
-          <View testID="trip-hero-badge-live"><Text>LIVE</Text></View>
-          <View testID="trip-hero-badge-ready"><Text>Ready</Text></View>
-          <View testID="trip-hero-badge-draft"><Text>Draft</Text></View>
-          <Text>DAY {currentDay} OF {daysCount}</Text>
+          <View testID="trip-hero-badge-live"><Text>{language === 'vi' ? 'TRỰC TIẾP' : 'LIVE'}</Text></View>
+          <View testID="trip-hero-badge-ready"><Text>{language === 'vi' ? 'Sẵn sàng' : 'Ready'}</Text></View>
+          <View testID="trip-hero-badge-draft"><Text>{language === 'vi' ? 'Nháp' : 'Draft'}</Text></View>
+          <Text>{language === 'vi' ? `NGÀY ${currentDay} / ${daysCount}` : `DAY ${currentDay} OF ${daysCount}`}</Text>
           <Text>{progressPct}%</Text>
           <View testID="trip-hero-progress-bar" />
         </View>

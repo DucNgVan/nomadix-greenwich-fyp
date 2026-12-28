@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import LucideIcon from '../common/LucideIcon';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 /**
  * Compact celebratory modal shown right after the traveler checks off 100% of stops
@@ -18,6 +19,7 @@ export default function DayCompletionModal({
   onContinueNextDay,
   onClose,
 }) {
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   if (!visible) return null;
 
@@ -52,29 +54,31 @@ export default function DayCompletionModal({
         </View>
 
         <Text style={[styles.eyebrow, { color: '#059669' }]}>
-          DAY MILESTONE ACHIEVED
+          {t('plan.dayMilestoneUpper')}
         </Text>
         <Text style={[styles.title, { color: textColor }]}>
-          Day {dayNumber} Complete!
+          {language === 'vi' ? `Hoàn thành Ngày ${dayNumber}!` : `Day ${dayNumber} Complete!`}
         </Text>
         <Text style={[styles.subtitle, { color: textMuted }]}>
-          Great pacing{destinationCity ? ` in ${destinationCity}` : ''}. You checked off every stop scheduled for Day {dayNumber}.
+          {language === 'vi'
+            ? `Nhịp độ tuyệt vời${destinationCity ? ` tại ${destinationCity}` : ''}. Bạn đã hoàn thành tất cả điểm dừng trong Ngày ${dayNumber}.`
+            : `Great pacing${destinationCity ? ` in ${destinationCity}` : ''}. You checked off every stop scheduled for Day ${dayNumber}.`}
         </Text>
 
         <View style={styles.statsRow}>
           <View style={[styles.statPill, { backgroundColor: surfaceBg, borderColor }]}>
             <Text style={[styles.statVal, { color: textColor }]}>{stopsCompleted}</Text>
-            <Text style={[styles.statLabel, { color: textMuted }]}>Stops</Text>
+            <Text style={[styles.statLabel, { color: textMuted }]}>{language === 'vi' ? 'Điểm dừng' : 'Stops'}</Text>
           </View>
           <View style={[styles.statPill, { backgroundColor: surfaceBg, borderColor }]}>
             <Text style={[styles.statVal, { color: textColor }]}>
               {Number(distanceKm || 0).toFixed(1)} km
             </Text>
-            <Text style={[styles.statLabel, { color: textMuted }]}>Route</Text>
+            <Text style={[styles.statLabel, { color: textMuted }]}>{t('plan.routeLabel')}</Text>
           </View>
           <View style={[styles.statPill, { backgroundColor: surfaceBg, borderColor }]}>
             <Text style={[styles.statVal, { color: textColor }]}>{photosCount}</Text>
-            <Text style={[styles.statLabel, { color: textMuted }]}>Photos</Text>
+            <Text style={[styles.statLabel, { color: textMuted }]}>{t('plan.photosLabel')}</Text>
           </View>
         </View>
 
@@ -88,7 +92,7 @@ export default function DayCompletionModal({
               style={[styles.primaryBtn, { backgroundColor: primaryBg }]}
             >
               <Text style={[styles.primaryBtnText, { color: primaryText }]}>
-                Continue to Day {dayNumber + 1}
+                {language === 'vi' ? `Tiếp tục sang Ngày ${dayNumber + 1}` : `Continue to Day ${dayNumber + 1}`}
               </Text>
               <LucideIcon name="arrow-right" size={16} color={primaryText} />
             </TouchableOpacity>
@@ -102,7 +106,7 @@ export default function DayCompletionModal({
             style={[styles.secondaryBtn, { backgroundColor: surfaceBg, borderColor }]}
           >
             <Text style={[styles.secondaryBtnText, { color: textColor }]}>
-              Stay on Day {dayNumber}
+              {language === 'vi' ? `Ở lại Ngày ${dayNumber}` : `Stay on Day ${dayNumber}`}
             </Text>
           </TouchableOpacity>
           </View>

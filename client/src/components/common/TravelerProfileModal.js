@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import apiClient from '../../api/client';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 import { getLevelFrameSpec } from '../../utils/levelFrame.util';
 import LevelAvatar from './LevelAvatar';
 import LucideIcon from './LucideIcon';
@@ -63,6 +64,7 @@ export default function TravelerProfileModal({
   initialProfile = null,
   onClose,
 }) {
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -106,11 +108,11 @@ export default function TravelerProfileModal({
   if (!visible) return null;
 
   const profile = remoteProfile || sanitizedInitial || {
-    displayName: 'Nomadix Traveler',
+    displayName: language === 'vi' ? 'Du khách Nomadix' : 'Nomadix Traveler',
     avatarUrl: null,
     role: 'traveler',
     level: 1,
-    levelTitle: 'Explorer',
+    levelTitle: language === 'vi' ? 'Nhà thám hiểm' : 'Explorer',
     levelFrame: null,
     xp: 0,
     tripsCount: 0,
@@ -157,13 +159,13 @@ export default function TravelerProfileModal({
           {/* Sheet Header */}
           <View style={[styles.sheetHeader, { borderBottomColor: borderColor }]}>
             <View>
-              <Text style={[styles.eyebrow, { color: textMuted }]}>PUBLIC TRAVELER CARD</Text>
-              <Text style={[styles.sheetTitle, { color: textColor }]}>Traveler Profile</Text>
+              <Text style={[styles.eyebrow, { color: textMuted }]}>{t('profile.publicTravelerUpper')}</Text>
+              <Text style={[styles.sheetTitle, { color: textColor }]}>{t('profile.travelerProfile')}</Text>
             </View>
             <TouchableOpacity
               testID="traveler-profile-close-btn"
               accessibilityRole="button"
-              accessibilityLabel="Close traveler profile"
+              accessibilityLabel={language === 'vi' ? 'Đóng hồ sơ du khách' : 'Close traveler profile'}
               onPress={onClose}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={[
@@ -233,7 +235,11 @@ export default function TravelerProfileModal({
                       { color: isDark ? '#F1F5F9' : '#0F172A' },
                     ]}
                   >
-                    {profile.role || 'traveler'}
+                    {profile.role === 'OWNER'
+                      ? (language === 'vi' ? 'Chủ chuyến' : 'OWNER')
+                      : profile.role === 'USER'
+                      ? (language === 'vi' ? 'Thành viên' : 'USER')
+                      : (language === 'vi' ? 'Du khách' : (profile.role || 'traveler'))}
                   </Text>
                 </View>
               </View>
@@ -241,7 +247,7 @@ export default function TravelerProfileModal({
               {/* Level XP Progress Bar */}
               <View style={styles.levelRow}>
                 <Text style={[styles.levelText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                  Explorer Level {profile.level} • {Number(profile.xp || 0).toLocaleString()} XP
+                  {language === 'vi' ? `Nhà thám hiểm Cấp ${profile.level}` : `Explorer Level ${profile.level}`} • {Number(profile.xp || 0).toLocaleString()} XP
                 </Text>
                 {isLoading ? (
                   <ActivityIndicator size="small" color={frameSpec.borderColor} />
@@ -277,7 +283,7 @@ export default function TravelerProfileModal({
                   ]}
                 >
                   <Text style={[styles.statCount, { color: textColor }]}>{profile.tripsCount}</Text>
-                  <Text style={[styles.statSubLabel, { color: textMuted }]}>Trips</Text>
+                  <Text style={[styles.statSubLabel, { color: textMuted }]}>{t('profile.statTrips')}</Text>
                 </View>
                 <View
                   testID="traveler-stat-checkins"
@@ -290,7 +296,7 @@ export default function TravelerProfileModal({
                   ]}
                 >
                   <Text style={[styles.statCount, { color: textColor }]}>{profile.checkinsCount}</Text>
-                  <Text style={[styles.statSubLabel, { color: textMuted }]}>Check-ins</Text>
+                  <Text style={[styles.statSubLabel, { color: textMuted }]}>{t('profile.statCheckins')}</Text>
                 </View>
                 <View
                   testID="traveler-stat-badges"
@@ -303,7 +309,7 @@ export default function TravelerProfileModal({
                   ]}
                 >
                   <Text style={[styles.statCount, { color: textColor }]}>{badgesCount}</Text>
-                  <Text style={[styles.statSubLabel, { color: textMuted }]}>Badges</Text>
+                  <Text style={[styles.statSubLabel, { color: textMuted }]}>{t('profile.statBadges')}</Text>
                 </View>
               </View>
             </View>
@@ -314,7 +320,11 @@ export default function TravelerProfileModal({
               badges={earnedBadges}
               isDark={isDark}
               frameColor={frameSpec.borderColor}
-              emptyText="This traveler hasn't unlocked public achievements yet."
+              emptyText={
+                language === 'vi'
+                  ? 'Du khách này chưa mở khóa thành tựu công khai nào.'
+                  : "This traveler hasn't unlocked public achievements yet."
+              }
               style={{ marginBottom: 4 }}
             />
           </ScrollView>

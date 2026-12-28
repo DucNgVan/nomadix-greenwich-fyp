@@ -4,6 +4,7 @@ import {
   saveOfflineTripsSnapshot,
   loadOfflineTripsSnapshot,
 } from '../utils/offlineCache.util';
+import { useLanguageStore } from './language.store';
 
 function normIdentityKey(val) {
   return String(val || '')
@@ -811,9 +812,10 @@ export const useItineraryStore = create((set, get) => ({
   editItineraryDay: async (tripId, dayNumber, payload = {}) => {
     if (!tripId) return null;
     try {
+      const lang = payload.language || useLanguageStore.getState().language;
       const res = await apiClient.patch(
         `/itineraries/${encodeURIComponent(tripId)}/days/${Number(dayNumber)}/edit`,
-        payload
+        { ...payload, language: lang }
       );
       const data = res?.data?.data || res?.data || res;
       const updatedTrip = data?.itinerary;

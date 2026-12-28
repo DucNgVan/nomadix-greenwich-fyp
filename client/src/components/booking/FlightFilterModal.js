@@ -8,9 +8,11 @@ import {
   ScrollView,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset }) => {
   const { colors: themeColors } = useThemeStore();
+  const { t, language } = useT();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
   const [sortBy, setSortBy] = useState(filters.sortBy || 'price');
   const [showDirect, setShowDirect] = useState(filters.showDirect !== false);
@@ -64,9 +66,9 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
           {/* Header */}
           <View style={styles.header}>
             <TouchableOpacity onPress={handleReset}>
-              <Text style={styles.resetBtnText}>Reset</Text>
+              <Text style={styles.resetBtnText}>{t('flights.reset')}</Text>
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>Flight Filters</Text>
+            <Text style={styles.headerTitle}>{t('flights.filtersTitle')}</Text>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
               <Text style={styles.closeBtnText}>✕</Text>
             </TouchableOpacity>
@@ -75,14 +77,14 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             {/* Sort Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>SORT BY</Text>
+              <Text style={styles.sectionTitle}>{t('flights.sortByUpper')}</Text>
               <View style={styles.sortGrid}>
                 <TouchableOpacity
                   style={[styles.sortBtn, sortBy === 'price' && styles.sortBtnActive]}
                   onPress={() => setSortBy('price')}
                 >
                   <Text style={[styles.sortBtnText, sortBy === 'price' && styles.sortBtnTextActive]}>
-                    Cheapest
+                    {t('flights.cheapest')}
                   </Text>
                 </TouchableOpacity>
 
@@ -91,7 +93,7 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
                   onPress={() => setSortBy('departure_early')}
                 >
                   <Text style={[styles.sortBtnText, (sortBy === 'departure_early' || sortBy === 'time') && styles.sortBtnTextActive]}>
-                    Early Flight
+                    {t('flights.earlyFlight')}
                   </Text>
                 </TouchableOpacity>
 
@@ -100,7 +102,7 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
                   onPress={() => setSortBy('departure_late')}
                 >
                   <Text style={[styles.sortBtnText, sortBy === 'departure_late' && styles.sortBtnTextActive]}>
-                    Late Flight
+                    {t('flights.lateFlight')}
                   </Text>
                 </TouchableOpacity>
 
@@ -109,7 +111,7 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
                   onPress={() => setSortBy('duration')}
                 >
                   <Text style={[styles.sortBtnText, sortBy === 'duration' && styles.sortBtnTextActive]}>
-                    Fastest (Shortest)
+                    {language === 'vi' ? 'Nhanh nhất (Ngắn nhất)' : 'Fastest (Shortest)'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -117,7 +119,9 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
 
             {/* Flight Type Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>FLIGHT TYPE</Text>
+              <Text style={styles.sectionTitle}>
+                {language === 'vi' ? 'LOẠI CHUYẾN BAY' : 'FLIGHT TYPE'}
+              </Text>
               <View style={styles.toggleRow}>
                 <TouchableOpacity
                   style={[styles.typeOption, showDirect && styles.typeOptionActive]}
@@ -126,7 +130,7 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
                   <Text style={[styles.checkbox, showDirect && styles.checkboxActive]}>
                     {showDirect ? '✓' : ''}
                   </Text>
-                  <Text style={styles.optionLabel}>Direct</Text>
+                  <Text style={styles.optionLabel}>{t('flights.direct')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -136,14 +140,18 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
                   <Text style={[styles.checkbox, showTransit && styles.checkboxActive]}>
                     {showTransit ? '✓' : ''}
                   </Text>
-                  <Text style={styles.optionLabel}>Connecting</Text>
+                  <Text style={styles.optionLabel}>
+                    {language === 'vi' ? 'Nối chuyến' : 'Connecting'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
 
             {/* Baggage Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>BAGGAGE & AMENITIES</Text>
+              <Text style={styles.sectionTitle}>
+                {language === 'vi' ? 'HÀNH LÝ & TIỆN ÍCH' : 'BAGGAGE & AMENITIES'}
+              </Text>
               <TouchableOpacity
                 style={[styles.baggageOption, hasBaggage && styles.baggageOptionActive]}
                 onPress={() => setHasBaggage(!hasBaggage)}
@@ -151,8 +159,14 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
                 <View style={styles.baggageOptionLeft}>
                   <Text style={styles.baggageIcon}>🧳</Text>
                   <View>
-                    <Text style={styles.optionLabel}>Includes Checked Baggage</Text>
-                    <Text style={styles.optionSub}>Only show flights with 20kg+ checked baggage</Text>
+                    <Text style={styles.optionLabel}>
+                      {language === 'vi' ? 'Có hành lý ký gửi' : 'Includes Checked Baggage'}
+                    </Text>
+                    <Text style={styles.optionSub}>
+                      {language === 'vi'
+                        ? 'Chỉ hiện chuyến kèm 20kg+ ký gửi'
+                        : 'Only show flights with 20kg+ checked baggage'}
+                    </Text>
                   </View>
                 </View>
                 <Text style={[styles.checkbox, hasBaggage && styles.checkboxActive]}>
@@ -165,7 +179,7 @@ const FlightFilterModal = ({ visible, filters = {}, onClose, onApply, onReset })
           {/* Footer Submit */}
           <View style={styles.footer}>
             <TouchableOpacity style={styles.applyBtn} activeOpacity={0.8} onPress={handleApply}>
-              <Text style={styles.applyBtnText}>Apply Filters</Text>
+              <Text style={styles.applyBtnText}>{t('flights.applyFilters')}</Text>
             </TouchableOpacity>
           </View>
         </View>

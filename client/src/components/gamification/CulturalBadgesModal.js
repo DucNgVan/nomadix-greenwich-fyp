@@ -10,8 +10,10 @@ import {
 } from 'react-native';
 import { useGamificationStore } from '../../stores/gamification.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 export default function CulturalBadgesModal({ visible, onClose }) {
+  const { t, language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
   const { xp, level, levelTitle, nextLevelXp, landmarks, badges, checkInLandmark } =
@@ -37,10 +39,10 @@ export default function CulturalBadgesModal({ visible, onClose }) {
           <View style={[styles.header, { borderBottomColor: isDark ? '#2A2D35' : '#E5E7EB' }]}>
             <View>
               <Text style={[styles.title, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                Cultural Badges & GPS
+                {t('common.culturalBadgesGps')}
               </Text>
               <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
-                Module 5 • Gamification & Geolocation
+                {language === 'vi' ? 'Huy hiệu & Định vị GPS' : 'Module 5 • Gamification & Geolocation'}
               </Text>
             </View>
 
@@ -65,9 +67,9 @@ export default function CulturalBadgesModal({ visible, onClose }) {
             >
               <View style={styles.levelHeader}>
                 <View>
-                  <Text style={styles.levelEyebrow}>TRAVELER STATUS</Text>
+                  <Text style={styles.levelEyebrow}>{t('common.travelerStatusUpper')}</Text>
                   <Text style={styles.levelName}>
-                    Level {level}: {levelTitle}
+                    {language === 'vi' ? `Cấp ${level}: ${levelTitle}` : `Level ${level}: ${levelTitle}`}
                   </Text>
                 </View>
                 <View style={styles.xpBadge}>
@@ -87,15 +89,17 @@ export default function CulturalBadgesModal({ visible, onClose }) {
 
               <Text style={styles.nextLevelText}>
                 {nextLevelXp
-                  ? `${nextLevelXp - xp} XP to next milestone (${progressPercent}%)`
-                  : 'Maximum Level Reached 🏆'}
+                  ? (language === 'vi'
+                      ? `Còn ${nextLevelXp - xp} XP để lên cấp tiếp theo (${progressPercent}%)`
+                      : `${nextLevelXp - xp} XP to next milestone (${progressPercent}%)`)
+                  : (language === 'vi' ? 'Đã đạt cấp độ tối đa 🏆' : 'Maximum Level Reached 🏆')}
               </Text>
             </View>
 
             {/* Badges Grid */}
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                Cultural Badges ({badges.filter((b) => b.unlocked).length}/{badges.length})
+                {language === 'vi' ? 'Huy hiệu văn hóa' : 'Cultural Badges'} ({badges.filter((b) => b.unlocked).length}/{badges.length})
               </Text>
               <View style={styles.badgesRow}>
                 {badges.map((b) => (
@@ -128,7 +132,7 @@ export default function CulturalBadgesModal({ visible, onClose }) {
             {/* Nearby Cultural Landmarks for Check-in */}
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                Cultural Landmarks & GPS Check-in
+                {t('common.culturalGpsSub')}
               </Text>
               {landmarks.map((lm) => (
                 <View
@@ -156,7 +160,9 @@ export default function CulturalBadgesModal({ visible, onClose }) {
                     </Text>
 
                     <View style={styles.landmarkActionRow}>
-                      <Text style={styles.rewardText}>+150 XP • Geofence 100m</Text>
+                      <Text style={styles.rewardText}>
+                        {language === 'vi' ? '+150 XP • Bán kính GPS 100m' : '+150 XP • Geofence 100m'}
+                      </Text>
 
                       <TouchableOpacity
                         testID={`btn-checkin-${lm.id}`}
@@ -179,7 +185,9 @@ export default function CulturalBadgesModal({ visible, onClose }) {
                         activeOpacity={0.8}
                       >
                         <Text style={styles.checkinBtnText}>
-                          {lm.isCheckedIn ? '✓ Checked In' : '📍 Check-in (GPS)'}
+                          {lm.isCheckedIn
+                            ? (language === 'vi' ? '✓ Đã check-in' : '✓ Checked In')
+                            : (language === 'vi' ? '📍 Điểm danh (GPS)' : '📍 Check-in (GPS)')}
                         </Text>
                       </TouchableOpacity>
                     </View>

@@ -4,6 +4,11 @@ import { useThemeStore } from '../../stores/theme.store';
 import { colors } from '../../theme/colors';
 import { getCityNameByIata } from '../../utils/airport.util';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import {
+  formatDurationLocalized,
+  translateCabinClass,
+  useT,
+} from '../../stores/language.store';
 
 const CITY_LOOKUP = {
   DPS: 'Denpasar',
@@ -40,8 +45,18 @@ const formatCurrency = (priceObj) => {
   return formatDisplayMoney(amount, currency);
 };
 
-const normalizeEnglishFlightCopy = (text) => {
+const localizeFlightCopy = (text, language = 'en') => {
   if (!text || typeof text !== 'string') return text;
+  if (language === 'vi') {
+    return text
+      .replace(/(\d+)\s*checked bag(?:s)?/gi, '$1 kiện ký gửi')
+      .replace(/checked bag/gi, 'kiện ký gửi')
+      .replace(/checked/gi, 'ký gửi')
+      .replace(/(\d+)\s*carry-on(?:s)?/gi, '$1 kiện xách tay')
+      .replace(/carry-on/gi, 'kiện xách tay')
+      .replace(/Self-transfer baggage \(Manual\)/gi, 'Tự chuyển hành lý (Thủ công)')
+      .replace(/Automatic baggage transfer/gi, 'Chuyển hành lý tự động');
+  }
   return text
     .replace(/kiện ký gửi/gi, 'checked bag')
     .replace(/ký gửi/gi, 'checked')
@@ -55,18 +70,25 @@ export default function FlightCard({ flight, onSelect, testID }) {
   const { mode, colors: themeColors } = useThemeStore();
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
+  const { t, language } = useT();
   const isDark = mode === 'dark';
   const [imageError, setImageError] = useState(false);
 
   if (!flight) return null;
 
   const isDirect = flight.stops === 0;
-  const stopsText = isDirect ? 'Direct' : `${flight.stops} stop${flight.stops > 1 ? 's' : ''}`;
+  const stopsText = isDirect
+    ? t('flights.direct')
+    : language === 'vi'
+    ? `${flight.stops} điểm dừng`
+    : `${flight.stops} stop${flight.stops > 1 ? 's' : ''}`;
   const carrierCode = (flight.airlineCode || (flight.flightNumber ? flight.flightNumber.slice(0, 2) : 'VN')).toUpperCase();
   const aircraft = flight.aircraft || (flight.flightNumber?.includes('VN-0240') ? 'Airbus A350-900' : 'Airbus A321');
   const logoUri = flight.airlineLogo || `https://images.kiwi.com/airlines/64x64/${carrierCode}.png`;
-  const baggageText = normalizeEnglishFlightCopy(
-    flight.baggageSummary || '1 checked bag (20kg) • 1 carry-on (7kg)'
+  const baggageText = localizeFlightCopy(
+    flight.baggageSummary ||
+      (language === 'vi' ? '1 kiện ký gửi (20kg) • 1 kiện xách tay (7kg)' : '1 checked bag (20kg) • 1 carry-on (7kg)'),
+    language
   );
 
   // Format departure / arrival times
@@ -87,33 +109,38 @@ export default function FlightCard({ flight, onSelect, testID }) {
     ? (() => {
         try {
           const d = new Date(flight.departureTime);
+          if (language === 'vi') {
+            const viDays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+            return `${viDays[d.getDay()]} ${d.getDate()} THG ${d.getMonth() + 1}`;
+          }
           const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
           const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
           return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
         } catch {
-          return 'FRI 4 SEP';
+          return language === 'vi' ? 'T6 4 THG 9' : 'FRI 4 SEP';
         }
       })()
-    : 'FRI 4 SEP';
+    : language === 'vi' ? 'T6 4 THG 9' : 'FRI 4 SEP';
 
   const originCity =
     flight.originCity ||
     CITY_LOOKUP[flight.origin] ||
-    getCityNameByIata(flight.origin, flight.origin || 'Origin');
+    getCityNameByIata(flight.origin, flight.origin || (language === 'vi' ? 'Điểm đi' : 'Origin'));
   const destCity =
     flight.destinationCity ||
     CITY_LOOKUP[flight.destination] ||
-    getCityNameByIata(flight.destination, flight.destination || 'Destination');
-  const durationText = formatDuration(flight.durationMinutes);
+    getCityNameByIata(flight.destination, flight.destination || (language === 'vi' ? 'Điểm đến' : 'Destination'));
+  const durationText = formatDurationLocalized(flight.durationMinutes, language);
   const displayPrice = formatCurrency(flight.price);
   const isVnd = flight.price?.currency === 'VND' || (typeof flight.price?.amount === 'number' && flight.price.amount >= 1000) || (typeof flight.price === 'number' && flight.price >= 1000);
 
   const baggageTransferText = !isDirect
-    ? normalizeEnglishFlightCopy(
+    ? localizeFlightCopy(
         flight.baggageTransfer ||
           (flight.baggageTransferType === 'manual'
             ? 'Self-transfer baggage (Manual)'
-            : 'Automatic baggage transfer')
+            : 'Automatic baggage transfer'),
+        language
       )
     : null;
 
@@ -181,7 +208,7 @@ export default function FlightCard({ flight, onSelect, testID }) {
           <View style={styles.routeRow}>
             {/* Origin */}
             <View style={styles.stationCol}>
-              <Text style={styles.fieldLabel}>FROM</Text>
+              <Text style={styles.fieldLabel}>{t('flights.fromShort')}</Text>
               <Text
                 style={styles.airportCode}
                 numberOfLines={1}
@@ -215,7 +242,7 @@ export default function FlightCard({ flight, onSelect, testID }) {
 
             {/* Destination */}
             <View style={styles.stationCol}>
-              <Text style={styles.fieldLabel}>TO</Text>
+              <Text style={styles.fieldLabel}>{t('flights.toShort')}</Text>
               <Text
                 style={styles.airportCode}
                 numberOfLines={1}
@@ -232,7 +259,7 @@ export default function FlightCard({ flight, onSelect, testID }) {
           {/* Bottom Info Grid: FLIGHT | CLASS | SEATS */}
           <View style={styles.infoGridRow}>
             <View style={styles.infoGridCol}>
-              <Text style={styles.fieldLabel}>FLIGHT</Text>
+              <Text style={styles.fieldLabel}>{t('flights.flightCol')}</Text>
               <Text
                 style={styles.infoGridVal}
                 numberOfLines={1}
@@ -243,25 +270,29 @@ export default function FlightCard({ flight, onSelect, testID }) {
               </Text>
             </View>
             <View style={styles.infoGridCol}>
-              <Text style={styles.fieldLabel}>CLASS</Text>
+              <Text style={styles.fieldLabel}>{t('flights.classCol')}</Text>
               <Text
                 style={styles.infoGridVal}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.82}
               >
-                {flight.cabinClass || 'Economy'}
+                {translateCabinClass(flight.cabinClass || 'Economy', t)}
               </Text>
             </View>
             <View style={styles.infoGridCol}>
-              <Text style={styles.fieldLabel}>SEATS</Text>
+              <Text style={styles.fieldLabel}>{t('flights.seatsCol')}</Text>
               <Text
                 style={styles.infoGridVal}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.82}
               >
-                {flight.availableSeats ? `${flight.availableSeats} left` : '30 left'}
+                {flight.availableSeats
+                  ? `${flight.availableSeats} ${language === 'vi' ? 'chỗ' : 'left'}`
+                  : language === 'vi'
+                  ? '30 chỗ'
+                  : '30 left'}
               </Text>
             </View>
           </View>
@@ -285,7 +316,7 @@ export default function FlightCard({ flight, onSelect, testID }) {
         {/* Right Stub (~28%) */}
         <View testID="flight-ticket-stub" style={styles.stubBody}>
           <View style={styles.stubFareGroup}>
-            <Text style={styles.fieldLabel}>FARE</Text>
+            <Text style={styles.fieldLabel}>{t('flights.fareCol')}</Text>
             <Text
               style={[styles.stubPriceText, isVnd && styles.stubPriceTextVnd]}
               numberOfLines={1}
@@ -294,7 +325,7 @@ export default function FlightCard({ flight, onSelect, testID }) {
             >
               {displayPrice}
             </Text>
-            <Text style={styles.stubPerPersonText}>per person</Text>
+            <Text style={styles.stubPerPersonText}>{t('flights.perPerson')}</Text>
           </View>
 
           {/* Barcode Graphic */}

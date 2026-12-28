@@ -18,7 +18,7 @@ import { MOCK_SPOTS_BY_CITY } from '../../data/mockPlanData';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useMemoryStore } from '../../stores/memory.store';
-import { useT } from '../../stores/language.store';
+import { useT, translateCategoryBadge } from '../../stores/language.store';
 
 function normalizeLookup(str) {
   return String(str || '')
@@ -30,8 +30,9 @@ function normalizeLookup(str) {
     .trim();
 }
 
-function resolvePlaceDetails(stop, trip) {
-  const stopName = stop?.name || stop?.title || 'Trip Stop';
+function resolvePlaceDetails(stop, trip, language = 'en', tFn) {
+  const isVi = language === 'vi';
+  const stopName = stop?.name || stop?.title || (isVi ? 'Điểm dừng chuyến đi' : 'Trip Stop');
   const normTarget = normalizeLookup(stopName);
   let matchedCatalog = null;
 
@@ -57,22 +58,26 @@ function resolvePlaceDetails(stop, trip) {
     getDestinationCoverImage(trip?.destinationCity || 'Da Nang', trip?.country || 'Vietnam');
 
   const category = stop?.categoryName || stop?.category || matchedCatalog?.category || 'Sights';
+  const categoryLabel = isVi && tFn ? translateCategoryBadge(category, tFn) : category;
   const address =
     stop?.location?.address ||
     stop?.address ||
     matchedCatalog?.address ||
     trip?.destinationCity ||
-    'Vietnam';
+    (isVi ? 'Việt Nam' : 'Vietnam');
   const description =
     stop?.description ||
     stop?.notes ||
     matchedCatalog?.description ||
-    `Featured ${String(category).toLowerCase()} stop in ${trip?.destinationCity || 'your itinerary'}. Tap Directions to navigate or add check-in photos with your squad.`;
+    (isVi
+      ? `Điểm dừng ${String(categoryLabel).toLowerCase()} nổi bật tại ${trip?.destinationCity || 'lịch trình của bạn'}. Nhấn Chỉ đường để di chuyển hoặc thêm ảnh check-in cùng nhóm.`
+      : `Featured ${String(category).toLowerCase()} stop in ${trip?.destinationCity || 'your itinerary'}. Tap Directions to navigate or add check-in photos with your squad.`);
 
   return {
     name: stopName,
     coverUrl,
     category,
+    categoryLabel,
     address,
     description,
     rating: Number(stop?.rating || matchedCatalog?.rating || 4.7).toFixed(1),
@@ -96,7 +101,7 @@ export default function StopMemoryModal({
   onSwapStop,
   onClose,
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
   const authUser = useAuthStore((s) => s.user);
@@ -124,7 +129,7 @@ export default function StopMemoryModal({
     }
   }, [visible, stopKey]);
 
-  const placeMeta = useMemo(() => resolvePlaceDetails(stop, trip), [stop, trip]);
+  const placeMeta = useMemo(() => resolvePlaceDetails(stop, trip, language, t), [stop, trip, language, t]);
 
   if (!visible || !stop) return null;
 
@@ -163,7 +168,11 @@ export default function StopMemoryModal({
 
   const handleSave = async () => {
     if (!photoUri && !note.trim()) {
-      setStatusMessage('Choose a photo or add a short note first.');
+      setStatusMessage(
+        language === 'vi'
+          ? 'Hãy chọn ảnh hoặc viết ghi chú ngắn trước.'
+          : 'Choose a photo or add a short note first.'
+      );
       return;
     }
     setIsSaving(true);
@@ -183,7 +192,7 @@ export default function StopMemoryModal({
         lat: coords?.lat ?? null,
         lng: coords?.lng ?? null,
         authorId: authUser?.id || 'u1',
-        authorName: authUser?.fullName || 'Squad Member',
+        authorName: authUser?.fullName || (language === 'vi' ? 'Thành viên nhóm' : 'Squad Member'),
         visibility: 'PRIVATE',
         allowAnonymousPoiPhoto: false,
       });
@@ -192,7 +201,11 @@ export default function StopMemoryModal({
       setNote('');
       setStatusMessage(
         saved?.unlockedCityBadge?.name
-          ? `Photo saved! Unlocked ${saved.unlockedCityBadge.name} badge.`
+          ? language === 'vi'
+            ? `Đã lưu ảnh! Mở khóa huy hiệu ${saved.unlockedCityBadge.name}.`
+            : `Photo saved! Unlocked ${saved.unlockedCityBadge.name} badge.`
+          : language === 'vi'
+          ? 'Đã lưu ảnh vào album riêng của chuyến đi.'
           : 'Photo saved to your private trip album.'
       );
     } finally {
@@ -241,13 +254,15 @@ export default function StopMemoryModal({
 
               <View style={styles.heroTopRow}>
                 <View style={styles.dayPill}>
-                  <Text style={styles.dayPillText}>DAY {dayNumber}</Text>
+                  <Text style={styles.dayPillText}>
+                    {language === 'vi' ? `NGÀY ${dayNumber}` : `DAY ${dayNumber}`}
+                  </Text>
                 </View>
 
                 <TouchableOpacity
                   testID="stop-memory-close-btn"
                   accessibilityRole="button"
-                  accessibilityLabel="Close stop details"
+                  accessibilityLabel={language === 'vi' ? 'Đóng chi tiết điểm dừng' : 'Close stop details'}
                   onPress={onClose}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   style={styles.heroCloseBtn}
@@ -259,7 +274,7 @@ export default function StopMemoryModal({
               <View style={styles.heroBottomMeta}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                   <View style={styles.heroCatPill}>
-                    <Text style={styles.heroCatText}>{placeMeta.category}</Text>
+                    <Text style={styles.heroCatText}>{placeMeta.categoryLabel}</Text>
                   </View>
                   <View style={styles.heroRatingPill}>
                     <LucideIcon name="star" size={11} color="#FBBF24" />
@@ -291,7 +306,9 @@ export default function StopMemoryModal({
                 >
                   <LucideIcon name="check" size={14} color="#10B981" />
                   <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669', flex: 1 }}>
-                    Checked off! Snap a quick memory or skip.
+                    {language === 'vi'
+                      ? 'Đã hoàn thành! Lưu nhanh một kỷ niệm hoặc bỏ qua.'
+                      : 'Checked off! Snap a quick memory or skip.'}
                   </Text>
                 </View>
               ) : null}
@@ -320,19 +337,25 @@ export default function StopMemoryModal({
                 >
                   {stop?.openingHours ? (
                     <Text style={{ fontSize: 12, color: textColor }}>
-                      <Text style={{ fontWeight: '800' }}>Hours: </Text>
+                      <Text style={{ fontWeight: '800' }}>
+                        {language === 'vi' ? 'Giờ mở cửa: ' : 'Hours: '}
+                      </Text>
                       {stop.openingHours}
                     </Text>
                   ) : null}
                   {stop?.recommendedOrderOrHighlight ? (
                     <Text style={{ fontSize: 12, color: textColor }}>
-                      <Text style={{ fontWeight: '800', color: '#0B7A75' }}>Pick / Highlight: </Text>
+                      <Text style={{ fontWeight: '800', color: '#0B7A75' }}>
+                        {language === 'vi' ? 'Gợi ý / Điểm nhấn: ' : 'Pick / Highlight: '}
+                      </Text>
                       {stop.recommendedOrderOrHighlight}
                     </Text>
                   ) : null}
                   {stop?.insiderTip ? (
                     <Text style={{ fontSize: 12, color: mutedColor }}>
-                      <Text style={{ fontWeight: '800', color: textColor }}>Insider Tip: </Text>
+                      <Text style={{ fontWeight: '800', color: textColor }}>
+                        {language === 'vi' ? 'Mẹo hay: ' : 'Insider Tip: '}
+                      </Text>
                       {stop.insiderTip}
                     </Text>
                   ) : null}
@@ -349,7 +372,8 @@ export default function StopMemoryModal({
                       }}
                     >
                       <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#7DD3FC' : '#0369A1' }}>
-                        Rainy-Day Indoor Backup: {stop.rainyFallback.name}
+                        {language === 'vi' ? 'Phương án dự phòng khi mưa: ' : 'Rainy-Day Indoor Backup: '}
+                        {stop.rainyFallback.name}
                       </Text>
                       {stop.rainyFallback.reason ? (
                         <Text style={{ fontSize: 11.5, color: isDark ? '#BAE6FD' : '#0C4A6E', marginTop: 2 }}>
@@ -444,7 +468,13 @@ export default function StopMemoryModal({
                   >
                     <LucideIcon name="check" size={15} color={primaryText} />
                     <Text style={{ fontSize: 13, fontWeight: '800', color: primaryText }}>
-                      {isSaving ? 'Uploading...' : 'Save Photo'}
+                      {isSaving
+                        ? language === 'vi'
+                          ? 'Đang tải...'
+                          : 'Uploading...'
+                        : language === 'vi'
+                        ? 'Lưu ảnh'
+                        : 'Save Photo'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -455,7 +485,9 @@ export default function StopMemoryModal({
                     testID="stop-memory-note-input"
                     value={note}
                     onChangeText={setNote}
-                    placeholder="Quick note for your squad..."
+                    placeholder={
+                      language === 'vi' ? 'Ghi chú nhanh cho nhóm...' : 'Quick note for your squad...'
+                    }
                     placeholderTextColor={mutedColor}
                     style={[
                       styles.noteInput,
@@ -470,7 +502,7 @@ export default function StopMemoryModal({
                     style={[styles.compactSaveBtn, { backgroundColor: primaryBg }]}
                   >
                     <Text style={{ fontSize: 12.5, fontWeight: '800', color: primaryText }}>
-                      {isSaving ? '...' : 'Save'}
+                      {isSaving ? '...' : language === 'vi' ? 'Lưu' : 'Save'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -486,12 +518,14 @@ export default function StopMemoryModal({
               <View testID="stop-detail-user-photos-grid" style={{ gap: 10, marginTop: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text style={[styles.sectionTitle, { color: textColor }]}>
-                    Check-In Photos ({stopMemories.length})
+                    {language === 'vi'
+                      ? `Ảnh check-in (${stopMemories.length})`
+                      : `Check-In Photos (${stopMemories.length})`}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <LucideIcon name="lock" size={11} color="#10B981" />
                     <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>
-                      Squad Private
+                      {language === 'vi' ? 'Riêng tư nhóm' : 'Squad Private'}
                     </Text>
                   </View>
                 </View>
@@ -500,7 +534,9 @@ export default function StopMemoryModal({
                   <View style={[styles.emptyPhotosBox, { backgroundColor: surfaceBg, borderColor }]}>
                     <LucideIcon name="camera" size={20} color={mutedColor} />
                     <Text style={{ fontSize: 12.5, color: mutedColor }}>
-                      No check-in photos yet. Tap Add Photo to share one.
+                      {language === 'vi'
+                        ? 'Chưa có ảnh check-in nào. Nhấn Thêm ảnh để chia sẻ.'
+                        : 'No check-in photos yet. Tap Add Photo to share one.'}
                     </Text>
                   </View>
                 ) : (
@@ -523,7 +559,7 @@ export default function StopMemoryModal({
                         )}
                         <View style={styles.gridOverlay}>
                           <Text style={styles.gridAuthor} numberOfLines={1}>
-                            {mem.authorName || 'Member'}
+                            {mem.authorName || (language === 'vi' ? 'Thành viên' : 'Member')}
                           </Text>
                         </View>
                       </TouchableOpacity>
@@ -541,7 +577,7 @@ export default function StopMemoryModal({
                     <View style={styles.expandedCaptionRow}>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 13, fontWeight: '800', color: textColor }}>
-                          {expandedPhoto.authorName || 'Squad Member'}
+                          {expandedPhoto.authorName || (language === 'vi' ? 'Thành viên nhóm' : 'Squad Member')}
                         </Text>
                         {expandedPhoto.note ? (
                           <Text style={{ fontSize: 12, color: mutedColor, marginTop: 2 }}>
@@ -565,7 +601,13 @@ export default function StopMemoryModal({
                 style={[styles.doneFooterBtn, { backgroundColor: surfaceBg, borderColor }]}
               >
                 <Text style={{ fontSize: 13.5, fontWeight: '800', color: textColor }}>
-                  {isFromCompletion ? 'Skip, mark done' : 'Done'}
+                  {isFromCompletion
+                    ? language === 'vi'
+                      ? 'Bỏ qua, đánh dấu xong'
+                      : 'Skip, mark done'
+                    : language === 'vi'
+                    ? 'Xong'
+                    : 'Done'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -604,10 +646,10 @@ export default function StopMemoryModal({
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '800', color: textColor, textAlign: 'center' }}>
-                Add Photo
+                {t('plan.addPhoto')}
               </Text>
               <Text style={{ fontSize: 12.5, color: mutedColor, textAlign: 'center', marginBottom: 4 }}>
-                Choose how you want to attach a photo
+                {language === 'vi' ? 'Chọn cách bạn muốn đính kèm ảnh' : 'Choose how you want to attach a photo'}
               </Text>
 
               <TouchableOpacity
@@ -629,7 +671,7 @@ export default function StopMemoryModal({
               >
                 <LucideIcon name="camera" size={16} color={primaryText} />
                 <Text style={{ fontSize: 14, fontWeight: '800', color: primaryText }}>
-                  Take Photo (Camera)
+                  {language === 'vi' ? 'Chụp ảnh (Camera)' : 'Take Photo (Camera)'}
                 </Text>
               </TouchableOpacity>
 
@@ -654,7 +696,7 @@ export default function StopMemoryModal({
               >
                 <LucideIcon name="image" size={16} color={textColor} />
                 <Text style={{ fontSize: 14, fontWeight: '700', color: textColor }}>
-                  Choose from Library
+                  {language === 'vi' ? 'Chọn từ thư viện' : 'Choose from Library'}
                 </Text>
               </TouchableOpacity>
 
@@ -664,7 +706,9 @@ export default function StopMemoryModal({
                 activeOpacity={0.75}
                 style={{ paddingVertical: 10, alignItems: 'center' }}
               >
-                <Text style={{ fontSize: 13.5, fontWeight: '700', color: mutedColor }}>Cancel</Text>
+                <Text style={{ fontSize: 13.5, fontWeight: '700', color: mutedColor }}>
+                  {language === 'vi' ? 'Hủy' : 'Cancel'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

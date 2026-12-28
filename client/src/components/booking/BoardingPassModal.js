@@ -9,10 +9,16 @@ import {
   Image,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import {
+  formatDurationLocalized,
+  translateCabinClass,
+  useT,
+} from '../../stores/language.store';
 import { getCityNameByIata } from '../../utils/airport.util';
 
 const BoardingPassModal = ({ visible, ticket, onClose, onOpenSupport }) => {
   const { colors: themeColors, mode } = useThemeStore();
+  const { t, language } = useT();
   const isDark = mode === 'dark';
   const styles = React.useMemo(() => getStyles(themeColors, isDark), [themeColors, isDark]);
 
@@ -43,7 +49,7 @@ const BoardingPassModal = ({ visible, ticket, onClose, onOpenSupport }) => {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Image source={{ uri: logoUri }} style={styles.headerLogo} resizeMode="contain" />
               <View>
-                <Text style={styles.headerSubtitle}>ELECTRONIC BOARDING PASS</Text>
+                <Text style={styles.headerSubtitle}>{t('flights.electronicBoardingPass')}</Text>
                 <Text style={styles.airlineName}>{ticket.airlineName || 'Vietnam Airlines'}</Text>
               </View>
             </View>
@@ -61,7 +67,11 @@ const BoardingPassModal = ({ visible, ticket, onClose, onOpenSupport }) => {
             </View>
 
             <View style={styles.flightPathCol}>
-              <Text style={styles.durationBadge}>{ticket.durationMinutes ? `${Math.floor(ticket.durationMinutes/60)}h ${ticket.durationMinutes%60}m` : '2h 10m'}</Text>
+              <Text style={styles.durationBadge}>
+                {ticket.durationMinutes
+                  ? formatDurationLocalized(ticket.durationMinutes, language)
+                  : formatDurationLocalized(130, language)}
+              </Text>
               <View style={styles.flightLine}>
                 <Text style={styles.planeIcon}>✈</Text>
               </View>
@@ -78,31 +88,41 @@ const BoardingPassModal = ({ visible, ticket, onClose, onOpenSupport }) => {
           {/* Passenger Details Grid */}
           <View style={styles.detailsGrid}>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>PASSENGER</Text>
-              <Text style={styles.detailValue}>{ticket.passenger?.fullName || 'John Doe'}</Text>
+              <Text style={styles.detailLabel}>{t('flights.passengerUpper')}</Text>
+              <Text style={styles.detailValue}>{ticket.passenger?.fullName || ticket.passengerName || 'John Doe'}</Text>
             </View>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>SEAT</Text>
+              <Text style={styles.detailLabel}>{t('flights.seatUpper')}</Text>
               <Text style={[styles.detailValue, styles.seatHighlight]}>
-                {ticket.seat?.code || (ticket.seat && typeof ticket.seat === 'string' ? ticket.seat : '12A')}
+                {ticket.seat?.code || (ticket.seat && typeof ticket.seat === 'string' ? ticket.seat : ticket.selectedSeat || '12A')}
               </Text>
             </View>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>CABIN CLASS</Text>
-              <Text style={styles.detailValue}>{ticket.cabinClass || 'Economy'}</Text>
+              <Text style={styles.detailLabel}>{t('flights.cabinClassUpper')}</Text>
+              <Text style={styles.detailValue}>{translateCabinClass(ticket.cabinClass || 'Economy', t)}</Text>
             </View>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>BOOKING CODE (PNR)</Text>
+              <Text style={styles.detailLabel}>{t('flights.pnrUpper')}</Text>
               <Text style={[styles.detailValue, styles.pnrHighlight]}>{ticket.pnr || 'VN-8X2K9P'}</Text>
             </View>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>GATE</Text>
-              <Text style={styles.detailValue}>Terminal 1 • Gate 04</Text>
+              <Text style={styles.detailLabel}>{t('flights.gateUpper')}</Text>
+              <Text style={styles.detailValue}>
+                {language === 'vi' ? 'Nhà ga T1 • Cửa 04' : 'Terminal 1 • Gate 04'}
+              </Text>
             </View>
             <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>STATUS</Text>
+              <Text style={styles.detailLabel}>
+                {language === 'vi' ? 'TRẠNG THÁI' : 'STATUS'}
+              </Text>
               <Text style={[styles.detailValue, ticket.status === 'REFUNDED' ? { color: '#EF4444' } : null]}>
-                {ticket.status || 'CONFIRMED'}
+                {language === 'vi'
+                  ? ticket.status === 'REFUNDED'
+                    ? 'ĐÃ HOÀN TIỀN'
+                    : ticket.status === 'CANCELLED'
+                    ? 'ĐÃ HỦY'
+                    : 'ĐÃ XÁC NHẬN'
+                  : ticket.status || 'CONFIRMED'}
               </Text>
             </View>
           </View>
@@ -130,7 +150,10 @@ const BoardingPassModal = ({ visible, ticket, onClose, onOpenSupport }) => {
                 />
               ))}
             </View>
-            <Text style={styles.eTicketText}>E-TICKET NUMBER: {ticket.ticketNumber || '738-2491048291'}</Text>
+            <Text style={styles.eTicketText}>
+              {language === 'vi' ? 'SỐ VÉ ĐIỆN TỬ: ' : 'E-TICKET NUMBER: '}
+              {ticket.ticketNumber || '738-2491048291'}
+            </Text>
           </View>
 
           {/* Support / Change & Refund Link */}
@@ -140,12 +163,16 @@ const BoardingPassModal = ({ visible, ticket, onClose, onOpenSupport }) => {
             onPress={() => onOpenSupport?.(ticket)}
             activeOpacity={0.8}
           >
-            <Text style={styles.supportBtnText}>Need support?</Text>
+            <Text style={styles.supportBtnText}>
+              {language === 'vi' ? 'Cần hỗ trợ / đổi hoàn vé?' : 'Need support?'}
+            </Text>
           </TouchableOpacity>
 
           {/* Close Action */}
           <TouchableOpacity style={styles.doneBtn} onPress={onClose}>
-            <Text style={styles.doneBtnText}>Close Boarding Pass</Text>
+            <Text style={styles.doneBtnText}>
+              {language === 'vi' ? 'Đóng thẻ lên máy bay' : 'Close Boarding Pass'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

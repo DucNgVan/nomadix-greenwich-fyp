@@ -9,9 +9,10 @@ import {
   TextInput,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-const MONTHS = [
+const MONTHS_EN = [
   { value: 1, label: 'January (01)' },
   { value: 2, label: 'February (02)' },
   { value: 3, label: 'March (03)' },
@@ -25,15 +26,32 @@ const MONTHS = [
   { value: 11, label: 'November (11)' },
   { value: 12, label: 'December (12)' },
 ];
+const MONTHS_VI = [
+  { value: 1, label: 'Tháng 1 (01)' },
+  { value: 2, label: 'Tháng 2 (02)' },
+  { value: 3, label: 'Tháng 3 (03)' },
+  { value: 4, label: 'Tháng 4 (04)' },
+  { value: 5, label: 'Tháng 5 (05)' },
+  { value: 6, label: 'Tháng 6 (06)' },
+  { value: 7, label: 'Tháng 7 (07)' },
+  { value: 8, label: 'Tháng 8 (08)' },
+  { value: 9, label: 'Tháng 9 (09)' },
+  { value: 10, label: 'Tháng 10 (10)' },
+  { value: 11, label: 'Tháng 11 (11)' },
+  { value: 12, label: 'Tháng 12 (12)' },
+];
 const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: 80 }, (_, i) => CURRENT_YEAR - 10 - i); // e.g. 2016 down to 1937
 
 export default function DobDropdownPicker({
   value = '',
   onChangeDate,
-  label = 'Date of Birth',
+  label,
   error = '',
 }) {
+  const { t, language } = useT();
+  const resolvedLabel = label !== undefined ? label : (language === 'vi' ? 'Ngày sinh' : 'Date of Birth');
+  const monthsList = language === 'vi' ? MONTHS_VI : MONTHS_EN;
   const { colors: themeColors } = useThemeStore();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
 
@@ -102,12 +120,16 @@ export default function DobDropdownPicker({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>{resolvedLabel}</Text>
 
       {/* Hidden/Accessible input for test backward compatibility */}
       <TextInput
         style={styles.hiddenInput}
-        placeholder="Date of Birth (YYYY-MM-DD, e.g. 1998-05-15)"
+        placeholder={
+          language === 'vi'
+            ? 'Ngày sinh (YYYY-MM-DD, VD: 1998-05-15)'
+            : 'Date of Birth (YYYY-MM-DD, e.g. 1998-05-15)'
+        }
         value={value || formattedDate}
         onChangeText={(text) => {
           if (onChangeDate) onChangeDate(text);
@@ -128,7 +150,7 @@ export default function DobDropdownPicker({
           activeOpacity={0.7}
         >
           <Text style={[styles.dropdownBtnText, !selectedDay && styles.placeholderText]}>
-            {selectedDay ? `Day ${selectedDay}` : 'Day ▾'}
+            {selectedDay ? `${t('auth.day')} ${selectedDay}` : `${t('auth.day')} ▾`}
           </Text>
         </TouchableOpacity>
 
@@ -140,7 +162,7 @@ export default function DobDropdownPicker({
           activeOpacity={0.7}
         >
           <Text style={[styles.dropdownBtnText, !selectedMonth && styles.placeholderText]}>
-            {selectedMonth ? `Month ${selectedMonth}` : 'Month ▾'}
+            {selectedMonth ? `${t('auth.month')} ${selectedMonth}` : `${t('auth.month')} ▾`}
           </Text>
         </TouchableOpacity>
 
@@ -152,7 +174,7 @@ export default function DobDropdownPicker({
           activeOpacity={0.7}
         >
           <Text style={[styles.dropdownBtnText, !selectedYear && styles.placeholderText]}>
-            {selectedYear ? `${selectedYear}` : 'Year ▾'}
+            {selectedYear ? `${selectedYear}` : `${t('auth.year')} ▾`}
           </Text>
         </TouchableOpacity>
       </View>
@@ -180,9 +202,9 @@ export default function DobDropdownPicker({
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {activePicker === 'day' && 'Select Birth Day'}
-                {activePicker === 'month' && 'Select Birth Month'}
-                {activePicker === 'year' && 'Select Birth Year'}
+                {activePicker === 'day' && (language === 'vi' ? 'Chọn ngày sinh' : 'Select Birth Day')}
+                {activePicker === 'month' && (language === 'vi' ? 'Chọn tháng sinh' : 'Select Birth Month')}
+                {activePicker === 'year' && (language === 'vi' ? 'Chọn năm sinh' : 'Select Birth Year')}
               </Text>
               <TouchableOpacity onPress={() => setActivePicker(null)}>
                 <Text style={styles.modalCloseText}>✕</Text>
@@ -207,13 +229,13 @@ export default function DobDropdownPicker({
                         String(selectedDay) === String(day) && styles.optionTextActive,
                       ]}
                     >
-                      Day {day}
+                      {t('auth.day')} {day}
                     </Text>
                   </TouchableOpacity>
                 ))}
 
               {activePicker === 'month' &&
-                MONTHS.map((m) => (
+                monthsList.map((m) => (
                   <TouchableOpacity
                     key={m.value}
                     testID={`dob-option-month-${m.value}`}

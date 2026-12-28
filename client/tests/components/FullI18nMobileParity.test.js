@@ -93,7 +93,7 @@ describe('TD-184 Mobile RED: Complete VI/EN i18n Across Profile, Wizard, Modals,
         onClose={jest.fn()}
       />
     );
-    expect(stopModal.getByText(/Thêm ảnh/i)).toBeTruthy();
+    expect(stopModal.getByText('Thêm ảnh')).toBeTruthy();
 
     const chatCard = render(
       <TripSquadChatCard

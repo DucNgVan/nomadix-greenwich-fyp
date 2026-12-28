@@ -69,7 +69,7 @@ class OtpService {
     this.memoryStore.delete(key);
   }
 
-  async generateAndStoreOtp(identifier, type = 'email') {
+  async generateAndStoreOtp(identifier, type = 'email', { language = 'en' } = {}) {
     const key = this.normalizeIdentifier(identifier);
     const now = Date.now();
     const existing = await this._getEntry(key);
@@ -114,6 +114,7 @@ class OtpService {
           to: String(identifier || '').trim(),
           code: otp,
           expiresInSeconds,
+          language,
         });
         providerMode = smsRes.mode || 'SANDBOX';
         deliveryChannel =

@@ -13,9 +13,11 @@ import {
 import { useSupportStore } from '../../stores/support.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { useT } from '../../stores/language.store';
 import { subscribeSocketEvent } from '../../realtime/chatSocket';
 
 export default function LiveSupportChatModal({ visible, ticketId = null, onClose }) {
+  const { language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
   const { user } = useAuthStore();
@@ -81,12 +83,12 @@ export default function LiveSupportChatModal({ visible, ticketId = null, onClose
 
   const handleSend = () => {
     if (!inputText.trim()) return;
-    const senderName = user?.fullName || user?.name || 'Me';
+    const senderName = user?.fullName || user?.name || (language === 'vi' ? 'Tôi' : 'Me');
     sendMessage(ticketId, inputText.trim(), senderName);
     setInputText('');
   };
 
-  const agentDisplayName = activeTicket?.assignedAgent || 'Nomadix Support Desk';
+  const agentDisplayName = activeTicket?.assignedAgent || (language === 'vi' ? 'Bộ phận hỗ trợ Nomadix' : 'Nomadix Support Desk');
   const agentInitials = agentDisplayName
     .split(' ')
     .map((w) => w[0])
@@ -96,10 +98,10 @@ export default function LiveSupportChatModal({ visible, ticketId = null, onClose
 
   const statusLabel =
     activeTicket?.refundStatus === 'APPROVED'
-      ? 'REFUND APPROVED'
+      ? (language === 'vi' ? 'ĐÃ DUYỆT HOÀN TIỀN' : 'REFUND APPROVED')
       : activeTicket?.status
       ? activeTicket.status.replace('_', ' ')
-      : 'ACTIVE';
+      : (language === 'vi' ? 'ĐANG XỬ LÝ' : 'ACTIVE');
 
   const statusBg =
     activeTicket?.refundStatus === 'APPROVED' || activeTicket?.status === 'RESOLVED'
@@ -153,7 +155,8 @@ export default function LiveSupportChatModal({ visible, ticketId = null, onClose
                     </View>
                   </View>
                   <Text style={styles.agentStatus}>
-                    ● {activeTicket?.ticketNumber ? `${activeTicket.ticketNumber} • ` : ''}24/7 Omnichannel Support Desk
+                    ● {activeTicket?.ticketNumber ? `${activeTicket.ticketNumber} • ` : ''}
+                    {language === 'vi' ? 'Tổng đài hỗ trợ đa kênh 24/7' : '24/7 Omnichannel Support Desk'}
                   </Text>
                 </View>
               </View>
@@ -200,7 +203,9 @@ export default function LiveSupportChatModal({ visible, ticketId = null, onClose
               {messages.length === 0 ? (
                 <View style={{ paddingVertical: 28, alignItems: 'center' }}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.textMuted, textAlign: 'center' }}>
-                    Your ticket is in the priority queue. A Nomadix specialist will respond here shortly — you will also receive a live notification.
+                    {language === 'vi'
+                      ? 'Yêu cầu của bạn đang ở hàng đợi ưu tiên. Chuyên viên Nomadix sẽ phản hồi ngay tại đây — bạn cũng sẽ nhận được thông báo trực tiếp.'
+                      : 'Your ticket is in the priority queue. A Nomadix specialist will respond here shortly — you will also receive a live notification.'}
                   </Text>
                 </View>
               ) : null}
@@ -216,7 +221,7 @@ export default function LiveSupportChatModal({ visible, ticketId = null, onClose
                   >
                     {!isUser && (
                       <Text style={[styles.senderNameLabel, { color: themeColors.textMuted }]}>
-                        {item.senderName || 'Support Specialist'}
+                        {item.senderName || (language === 'vi' ? 'Chuyên viên hỗ trợ' : 'Support Specialist')}
                       </Text>
                     )}
                     <View
@@ -254,7 +259,7 @@ export default function LiveSupportChatModal({ visible, ticketId = null, onClose
                       </Text>
                     </View>
                     <Text style={[styles.timestamp, { color: themeColors.textMuted }]}>
-                      {item.createdAt || 'Just now'}
+                      {item.createdAt || (language === 'vi' ? 'Vừa xong' : 'Just now')}
                     </Text>
                   </View>
                 );
@@ -278,7 +283,7 @@ export default function LiveSupportChatModal({ visible, ticketId = null, onClose
               ]}
             >
               <TextInput
-                placeholder="Type your message to support..."
+                placeholder={language === 'vi' ? 'Nhập tin nhắn gửi hỗ trợ viên...' : 'Type your message to support...'}
                 placeholderTextColor={themeColors.textMuted}
                 value={inputText}
                 onChangeText={setInputText}

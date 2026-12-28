@@ -1,18 +1,23 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useT } from '../../stores/language.store';
 
 const TRACK_WIDTH = 220;
-const CRITERIA = ['Plan Together', 'Split Fairly', 'Privacy First'];
 
 /**
  * Midnight Minimal Editorial Loading Screen (1:1 parity with Web).
  * Ultra-lightweight: zero heavy SVGs, 100% pure GPU native-driver animations.
  */
 export default function NomadixLoadingScreen({
-  message = 'Preparing your journeys...',
+  message,
   testID = 'app-post-login-loader',
 }) {
+  const { t, language } = useT();
+  const criteriaList = language === 'vi'
+    ? ['Lên kế hoạch cùng nhau', 'Chia tiền công bằng', 'Ưu tiên riêng tư']
+    : ['Plan Together', 'Split Fairly', 'Privacy First'];
+  const resolvedMessage = message || (language === 'vi' ? 'Đang chuẩn bị hành trình của bạn...' : 'Preparing your journeys...');
   const isJest = typeof process !== 'undefined' && Boolean(process.env?.JEST_WORKER_ID);
   const fadeAnim = useRef(new Animated.Value(isJest ? 1 : 0)).current;
   const breathAnim = useRef(new Animated.Value(0)).current;
@@ -101,11 +106,13 @@ export default function NomadixLoadingScreen({
 
         {/* Brand Name & Editorial Tagline */}
         <Text style={styles.brandName}>NOMADIX</Text>
-        <Text style={styles.tagline}>Travel Together. Split Nothing But Joy.</Text>
+        <Text style={styles.tagline}>
+          {language === 'vi' ? t('app.tagline') : 'Travel Together. Split Nothing But Joy.'}
+        </Text>
 
         {/* 3 Core App Criteria */}
         <View testID="nomadix-mobile-criteria" style={styles.criteriaRow}>
-          {CRITERIA.map((label, idx) => (
+          {criteriaList.map((label, idx) => (
             <React.Fragment key={label}>
               {idx > 0 ? <View style={styles.criteriaDot} /> : null}
               <Text style={styles.criteriaText}>{label}</Text>
@@ -123,7 +130,7 @@ export default function NomadixLoadingScreen({
               ]}
             />
           </View>
-          <Text style={styles.statusMessage}>{message}</Text>
+          <Text style={styles.statusMessage}>{resolvedMessage}</Text>
         </View>
       </Animated.View>
     </SafeAreaView>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Crosshair, Map as MapIcon, Compass, Navigation, Utensils } from 'lucide-react';
 import { StopItem, TripDay } from '../../stores/itinerary.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 import { normalizeSearchText } from '../../utils/format';
 
 const LIGHT_DAY_PALETTE = ['#0E1B2C', '#0B7A75', '#D97706', '#7C3AED', '#E11D48'];
@@ -378,6 +379,8 @@ export default function MapboxRouteMap({
   fullHeight = false,
   onSelectStop,
 }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const theme = useThemeStore((s) => s.mode);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<{ flyTo?: (opts: unknown) => void } | null>(null);
@@ -596,7 +599,7 @@ export default function MapboxRouteMap({
                 type: 'geojson',
                 data: {
                   type: 'Feature',
-                  properties: { label: 'Your GPS' },
+                  properties: { label: isVi ? 'GPS của bạn' : 'Your GPS' },
                   geometry: { type: 'Point', coordinates: [userLocation.lng, userLocation.lat] },
                 },
               });
@@ -852,11 +855,18 @@ export default function MapboxRouteMap({
           </div>
           <div>
             <div className="text-xs font-extrabold">
-              {destinationCity} · Day {activeDay?.dayNumber || 1} Route Map
+              {destinationCity} ·{' '}
+              {isVi
+                ? `Bản đồ lộ trình Ngày ${activeDay?.dayNumber || 1}`
+                : `Day ${activeDay?.dayNumber || 1} Route Map`}
             </div>
             <div className="text-[10px] font-semibold text-slate-500">
-              {geoStops.length} mapped stops ·{' '}
-              {activeDay?.distanceKm ? `${Number(activeDay.distanceKm).toFixed(1)} km` : 'Optimized corridor'}
+              {geoStops.length} {isVi ? 'điểm trên bản đồ' : 'mapped stops'} ·{' '}
+              {activeDay?.distanceKm
+                ? `${Number(activeDay.distanceKm).toFixed(1)} km`
+                : isVi
+                ? 'Tuyến đường tối ưu'
+                : 'Optimized corridor'}
             </div>
           </div>
         </div>
@@ -867,7 +877,11 @@ export default function MapboxRouteMap({
             onClick={handleGpsButtonClick}
             title={
               gpsStatus === 'denied'
-                ? 'Location permission denied — enable in browser settings'
+                ? isVi
+                  ? 'Quyền vị trí bị từ chối — hãy bật trong cài đặt trình duyệt'
+                  : 'Location permission denied — enable in browser settings'
+                : isVi
+                ? 'Định vị vị trí GPS trực tiếp của tôi'
                 : 'Locate my live GPS position'
             }
             className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 border transition ${
@@ -879,16 +893,27 @@ export default function MapboxRouteMap({
             <Crosshair className="w-3 h-3" />
             <span>
               {gpsStatus === 'locating'
-                ? 'Locating...'
+                ? isVi
+                  ? 'Đang định vị...'
+                  : 'Locating...'
                 : userLocation
-                ? 'GPS Active'
+                ? isVi
+                  ? 'GPS đang bật'
+                  : 'GPS Active'
                 : gpsStatus === 'denied'
-                ? 'GPS Off'
+                ? isVi
+                  ? 'GPS tắt'
+                  : 'GPS Off'
                 : 'GPS'}
             </span>
           </button>
           <span className="px-2.5 py-1 rounded-full bg-[#F5F6F2] dark:bg-[#121316] text-[10px] font-extrabold text-[#0B7A75] hidden sm:inline-flex items-center gap-1">
-            <Compass className="w-3 h-3" /> {webglReady ? 'Mapbox GL v3' : 'Interactive Vector'}
+            <Compass className="w-3 h-3" />{' '}
+            {webglReady
+              ? 'Mapbox GL v3'
+              : isVi
+              ? 'Bản đồ Vector tương tác'
+              : 'Interactive Vector'}
           </span>
         </div>
       </div>
@@ -1039,12 +1064,18 @@ export default function MapboxRouteMap({
             </span>
             <span className="text-xs font-extrabold text-[#0E1B2C] dark:text-white truncate flex-1">
               {nextUncompletedEntry
-                ? `Next · #${nextUncompletedEntry.index} ${nextUncompletedEntry.stop.name || nextUncompletedEntry.stop.title}`
+                ? `${isVi ? 'Tiếp theo' : 'Next'} · #${nextUncompletedEntry.index} ${
+                    nextUncompletedEntry.stop.name || nextUncompletedEntry.stop.title
+                  }`
+                : isVi
+                ? `Đã hoàn thành Ngày ${activeDay?.dayNumber || 1}`
                 : `Day ${activeDay?.dayNumber || 1} completed`}
             </span>
             {nextUncompletedEntry && (
               <span className="text-[11px] font-bold text-[#0284C7] shrink-0">
-                {nextGpsDistanceLabel || nextUncompletedEntry.stop.startTime || 'View'}
+                {nextGpsDistanceLabel ||
+                  nextUncompletedEntry.stop.startTime ||
+                  (isVi ? 'Xem' : 'View')}
               </span>
             )}
           </button>

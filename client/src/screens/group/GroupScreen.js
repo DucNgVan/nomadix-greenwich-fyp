@@ -11,8 +11,10 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useItineraryStore } from '../../stores/itinerary.store';
 import { useExpenseStore } from '../../stores/expense.store';
+import { useT, translateCategoryBadge } from '../../stores/language.store';
 
 export default function GroupScreen() {
+  const { t, language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const { user } = useAuthStore();
   const { currentTrip, addPackingItem, togglePackingItem } = useItineraryStore();
@@ -21,12 +23,12 @@ export default function GroupScreen() {
   const isDark = mode === 'dark';
 
   // Packing list state
-  const [localPackingItems, setLocalPackingItems] = useState([
-    { id: '1', title: 'ID Cards & Passports', category: 'Documents', assignee: 'All Squad', checked: true },
-    { id: '2', title: 'Sunscreen SPF 50+', category: 'Personal', assignee: 'Alex', checked: true },
-    { id: '3', title: 'Powerbank 20,000mAh', category: 'Electronics', assignee: 'Duc', checked: false },
-    { id: '4', title: 'First Aid Kit & Panadol', category: 'Medical', assignee: 'Sarah', checked: false },
-    { id: '5', title: 'Selfie Stick & Tripod', category: 'Electronics', assignee: 'Duc', checked: true },
+  const [localPackingItems, setLocalPackingItems] = useState(() => [
+    { id: '1', title: language === 'vi' ? 'CCCD & Hộ chiếu' : 'ID Cards & Passports', category: 'Documents', assignee: language === 'vi' ? 'Cả nhóm' : 'All Squad', checked: true },
+    { id: '2', title: language === 'vi' ? 'Kem chống nắng SPF 50+' : 'Sunscreen SPF 50+', category: 'Personal', assignee: 'Alex', checked: true },
+    { id: '3', title: language === 'vi' ? 'Sạc dự phòng 20.000mAh' : 'Powerbank 20,000mAh', category: 'Electronics', assignee: 'Duc', checked: false },
+    { id: '4', title: language === 'vi' ? 'Túi y tế & Panadol' : 'First Aid Kit & Panadol', category: 'Medical', assignee: 'Sarah', checked: false },
+    { id: '5', title: language === 'vi' ? 'Gậy chụp ảnh & Tripod' : 'Selfie Stick & Tripod', category: 'Electronics', assignee: 'Duc', checked: true },
   ]);
 
   const packingItems = Array.isArray(currentTrip?.packingList) && currentTrip.packingList.length > 0
@@ -50,7 +52,7 @@ export default function GroupScreen() {
       id: String(Date.now()),
       title: newItemTitle.trim(),
       category: 'Shared Gear',
-      assignee: user?.fullName || 'Me',
+      assignee: user?.fullName || (language === 'vi' ? 'Tôi' : 'Me'),
       checked: false,
     };
     if (currentTrip?.id && addPackingItem) {
@@ -62,7 +64,7 @@ export default function GroupScreen() {
 
   // Mock squad collaborators
   const collaborators = currentTrip?.collaborators || [
-    { id: 'u1', fullName: user?.fullName || 'Guest Traveler', email: user?.email || 'guest@nomadix.app', role: 'OWNER' },
+    { id: 'u1', fullName: user?.fullName || (language === 'vi' ? 'Khách trải nghiệm' : 'Guest Traveler'), email: user?.email || 'guest@nomadix.app', role: 'OWNER' },
     { id: 'u2', fullName: 'Linh Hoang', email: 'linh@gmail.com', role: 'USER' },
     { id: 'u3', fullName: 'Nam Tran', email: 'nam@gmail.com', role: 'USER' },
   ];
@@ -77,10 +79,10 @@ export default function GroupScreen() {
       <View style={styles.headerRow}>
         <View>
           <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-            Squad & Shared Ledger
+            {t('group.title')}
           </Text>
           <Text style={[styles.headerSubtitle, { color: themeColors.textMuted }]}>
-            {currentTrip?.title || 'Danang & Hoi An 2026'} • {collaborators.length} Members
+            {currentTrip?.title || (language === 'vi' ? 'Đà Nẵng & Hội An 2026' : 'Danang & Hoi An 2026')} • {collaborators.length} {language === 'vi' ? 'thành viên' : 'Members'}
           </Text>
         </View>
 
@@ -88,7 +90,7 @@ export default function GroupScreen() {
           style={[styles.inviteBtn, { backgroundColor: themeColors.pineGreen || '#2E7D5B' }]}
           activeOpacity={0.8}
         >
-          <Text style={styles.inviteBtnText}>+ Invite Friend</Text>
+          <Text style={styles.inviteBtnText}>{language === 'vi' ? '+ Mời bạn' : '+ Invite Friend'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -104,7 +106,7 @@ export default function GroupScreen() {
         ]}
       >
         <Text style={[styles.sectionLabel, { color: themeColors.textMuted }]}>
-          SQUAD MEMBERS
+          {t('group.membersUpper')}
         </Text>
 
         <View style={styles.membersList}>
@@ -118,7 +120,7 @@ export default function GroupScreen() {
 
               <View style={styles.memberInfo}>
                 <Text style={[styles.memberName, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                  {member.fullName || 'Member'}
+                  {member.fullName || (language === 'vi' ? 'Thành viên' : 'Member')}
                 </Text>
                 <Text style={[styles.memberEmail, { color: themeColors.textMuted }]}>
                   {member.email || 'member@nomadix.app'}
@@ -140,10 +142,10 @@ export default function GroupScreen() {
                   ]}
                 >
                   {member.role === 'OWNER'
-                    ? 'Trip Owner'
+                    ? (language === 'vi' ? 'Chủ chuyến đi' : 'Trip Owner')
                     : member.role === 'USER'
-                    ? 'User'
-                    : 'User'}
+                    ? (language === 'vi' ? 'Thành viên' : 'User')
+                    : (language === 'vi' ? 'Thành viên' : 'User')}
                 </Text>
               </View>
             </View>
@@ -163,25 +165,25 @@ export default function GroupScreen() {
         ]}
       >
         <Text style={[styles.sectionLabel, { color: themeColors.textMuted }]}>
-          TRIP BUDGET & EXPENSES
+          {t('group.budgetExpensesUpper')}
         </Text>
 
         {/* Total Spend Hero Card (Dark Background like TREK) */}
         <View style={[styles.totalSpendCard, { backgroundColor: isDark ? '#121316' : '#111827' }]}>
-          <Text style={styles.totalSpendLabel}>Total Trip Spend</Text>
+          <Text style={styles.totalSpendLabel}>{t('group.totalTripSpend')}</Text>
           <Text style={styles.totalSpendAmount}>12,450,000 ₫</Text>
-          <Text style={styles.totalSpendSub}>Includes flights, hotel stays & squad activities</Text>
+          <Text style={styles.totalSpendSub}>{t('group.includesFlightsStays')}</Text>
         </View>
 
         {/* You Owe / You're Owed Row */}
         <View style={styles.balancesRow}>
           <View style={[styles.balanceBox, { backgroundColor: isDark ? '#121316' : '#F9FAFB', borderColor: isDark ? '#2A2D35' : '#E5E7EB' }]}>
-            <Text style={[styles.balanceBoxLabel, { color: '#EF4444' }]}>You Owe</Text>
+            <Text style={[styles.balanceBoxLabel, { color: '#EF4444' }]}>{t('group.youOwe')}</Text>
             <Text style={[styles.balanceBoxAmount, { color: isDark ? '#FFFFFF' : '#111827' }]}>0 ₫</Text>
           </View>
 
           <View style={[styles.balanceBox, { backgroundColor: isDark ? '#121316' : '#F9FAFB', borderColor: isDark ? '#2A2D35' : '#E5E7EB' }]}>
-            <Text style={[styles.balanceBoxLabel, { color: '#2E7D5B' }]}>You're Owed</Text>
+            <Text style={[styles.balanceBoxLabel, { color: '#2E7D5B' }]}>{language === 'vi' ? 'Bạn được nhận' : "You're Owed"}</Text>
             <Text style={[styles.balanceBoxAmount, { color: isDark ? '#FFFFFF' : '#111827' }]}>850,000 ₫</Text>
           </View>
         </View>
@@ -191,10 +193,12 @@ export default function GroupScreen() {
           <Text style={{ fontSize: 16, marginRight: 8 }}>✅</Text>
           <View style={{ flex: 1 }}>
             <Text style={[styles.settleUpTitle, { color: isDark ? '#FFFFFF' : '#166534' }]}>
-              All balances are settled
+              {language === 'vi' ? 'Tất cả khoản chi đã cân bằng' : 'All balances are settled'}
             </Text>
             <Text style={[styles.settleUpSub, { color: isDark ? '#9CA3AF' : '#2E7D5B' }]}>
-              Greedy Minimum Cash-flow reduction $O(N \log N)$ ensures zero remaining debt
+              {language === 'vi'
+                ? 'Thuật toán tối ưu dòng tiền đảm bảo không còn nợ chéo tồn đọng'
+                : 'Greedy Minimum Cash-flow reduction $O(N \\log N)$ ensures zero remaining debt'}
             </Text>
           </View>
         </View>
@@ -213,17 +217,17 @@ export default function GroupScreen() {
       >
         <View style={styles.cardHeaderRow}>
           <Text style={[styles.sectionLabel, { color: themeColors.textMuted }]}>
-            PACKING LIST
+            {language === 'vi' ? 'HÀNH LÝ CẦN MANG' : 'PACKING LIST'}
           </Text>
           <Text style={[styles.packingProgress, { color: themeColors.pineGreen || '#2E7D5B' }]}>
-            {packingItems.filter((i) => i.checked).length}/{packingItems.length} completed
+            {packingItems.filter((i) => i.checked).length}/{packingItems.length} {language === 'vi' ? 'đã xong' : 'completed'}
           </Text>
         </View>
 
         {/* Add Item Row */}
         <View style={styles.addPackingRow}>
           <TextInput
-            placeholder="Add item to packing list..."
+            placeholder={t('group.addPackingPlaceholder')}
             placeholderTextColor={themeColors.textMuted}
             value={newItemTitle}
             onChangeText={setNewItemTitle}
@@ -281,7 +285,7 @@ export default function GroupScreen() {
                   {item.title}
                 </Text>
                 <Text style={[styles.itemSubtitle, { color: themeColors.textMuted }]}>
-                  {item.category} • Assigned: {item.assignee}
+                  {translateCategoryBadge(item.category, t)} • {language === 'vi' ? 'Phụ trách' : 'Assigned'}: {item.assignee}
                 </Text>
               </View>
             </TouchableOpacity>

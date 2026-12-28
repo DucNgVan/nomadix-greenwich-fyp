@@ -1,5 +1,6 @@
 import React from 'react';
 import { Award, MapPin, Trophy, Crown, Compass, ShieldCheck } from 'lucide-react';
+import { useT } from '../../stores/language.store';
 
 export interface BadgeItem {
   id?: string;
@@ -16,6 +17,8 @@ interface Props {
 }
 
 export default function AchievementsGrid({ badges = [], frameColor = '#10B981' }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const list = Array.isArray(badges) ? badges : [];
 
   return (
@@ -30,24 +33,28 @@ export default function AchievementsGrid({ badges = [], frameColor = '#10B981' }
           </div>
           <div>
             <h3 className="text-base font-extrabold text-[#0E1B2C] dark:text-white">
-              Achievements
+              {isVi ? 'Thành tựu' : 'Achievements'}
             </h3>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Verified explorer milestones
+              {isVi ? 'Cột mốc khám phá đã xác thực' : 'Verified explorer milestones'}
             </p>
           </div>
         </div>
         <span className="px-3 py-1 rounded-full text-xs font-extrabold border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#242730]">
-          {list.length} earned
+          {isVi ? `${list.length} đã đạt` : `${list.length} earned`}
         </span>
       </div>
 
       {list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#14161B] py-8 px-5 text-center">
           <Trophy className="w-8 h-8 mx-auto text-slate-400 mb-2" />
-          <p className="text-sm font-extrabold">No achievements unlocked yet</p>
+          <p className="text-sm font-extrabold">
+            {isVi ? 'Chưa mở khóa thành tựu nào' : 'No achievements unlocked yet'}
+          </p>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-            Finish journeys with real photos or share public plans (+150 XP) to unlock verified achievements.
+            {isVi
+              ? 'Hoàn thành hành trình với ảnh thực tế hoặc chia sẻ lịch trình công khai (+150 XP) để mở khóa thành tựu xác thực.'
+              : 'Finish journeys with real photos or share public plans (+150 XP) to unlock verified achievements.'}
           </p>
         </div>
       ) : (
@@ -80,16 +87,32 @@ export default function AchievementsGrid({ badges = [], frameColor = '#10B981' }
                 </div>
                 <div className="mt-3">
                   <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-85">
-                    {isCity ? 'CITY ACHIEVEMENT' : isLevel ? 'LEVEL MILESTONE' : 'CULTURAL BADGE'}
+                    {isCity
+                      ? isVi
+                        ? 'THÀNH TỰU THÀNH PHỐ'
+                        : 'CITY ACHIEVEMENT'
+                      : isLevel
+                      ? isVi
+                        ? 'CỘT MỐC CẤP ĐỘ'
+                        : 'LEVEL MILESTONE'
+                      : isVi
+                      ? 'HUY HIỆU VĂN HÓA'
+                      : 'CULTURAL BADGE'}
                   </div>
                   <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white mt-0.5">
                     {b.name}
                   </div>
                   <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                     {b.city
-                      ? `Verified journey · ${b.city}`
+                      ? isVi
+                        ? `Hành trình đã xác thực · ${b.city}`
+                        : `Verified journey · ${b.city}`
                       : b.minLevel
-                      ? `Reached Explorer Level ${b.minLevel}`
+                      ? isVi
+                        ? `Đạt cấp độ Khám phá ${b.minLevel}`
+                        : `Reached Explorer Level ${b.minLevel}`
+                      : isVi
+                      ? 'Thành tựu lữ hành đã xác thực'
                       : 'Verified traveler achievement'}
                   </div>
                 </div>

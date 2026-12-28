@@ -11,8 +11,10 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useBookingStore } from '../../stores/booking.store';
 import { ChevronLeftIcon, BedIcon } from '../../components/common/NomadixIcons';
 import { REDESIGN_THEME } from '../../theme/designTokens';
+import { useT } from '../../stores/language.store';
 
 export default function MyBookingsModal({ visible, onClose }) {
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
   const storeHotels = useBookingStore((state) => state.bookedHotels);
@@ -40,11 +42,14 @@ export default function MyBookingsModal({ visible, onClose }) {
     .map((h, i) => ({
       id: h.id || `stay-live-${i}`,
       hotelName: h.hotelName,
-      location: `${h.city || 'Da Nang'} · Luxury Stay`,
+      location: `${h.city || (language === 'vi' ? 'Đà Nẵng' : 'Da Nang')} · ${language === 'vi' ? 'Lưu trú cao cấp' : 'Luxury Stay'}`,
       dates: `${h.checkIn} – ${h.checkOut}`,
-      stayDetails: `${h.nights} night${h.nights > 1 ? 's' : ''} · 2 adults · 1 room`,
+      stayDetails: language === 'vi'
+        ? `${h.nights} đêm · 2 người lớn · 1 phòng`
+        : `${h.nights} night${h.nights > 1 ? 's' : ''} · 2 adults · 1 room`,
       totalPrice: `${Number(h.totalPrice || 0).toLocaleString('en-US')} ₫`,
-      status: 'Confirmed',
+      statusKey: 'Confirmed',
+      status: language === 'vi' ? 'Đã xác nhận' : 'Confirmed',
       bannerColor: i % 2 === 0 ? '#0B5F66' : '#5C4B99',
     }));
 
@@ -53,26 +58,38 @@ export default function MyBookingsModal({ visible, onClose }) {
     .map((h, i) => ({
       id: h.id || `stay-past-${i}`,
       hotelName: h.hotelName,
-      location: `${h.city || 'Da Nang'} · Luxury Stay`,
+      location: `${h.city || (language === 'vi' ? 'Đà Nẵng' : 'Da Nang')} · ${language === 'vi' ? 'Lưu trú cao cấp' : 'Luxury Stay'}`,
       dates: `${h.checkIn} – ${h.checkOut}`,
-      stayDetails: `${h.nights} night${h.nights > 1 ? 's' : ''} · 2 adults · 1 room`,
+      stayDetails: language === 'vi'
+        ? `${h.nights} đêm · 2 người lớn · 1 phòng`
+        : `${h.nights} night${h.nights > 1 ? 's' : ''} · 2 adults · 1 room`,
       totalPrice: `${Number(h.totalPrice || 0).toLocaleString('en-US')} ₫`,
-      status: 'Completed',
+      statusKey: 'Completed',
+      status: language === 'vi' ? 'Đã hoàn thành' : 'Completed',
       bannerColor: '#334155',
     }));
 
   const cancelledStays = hotelList
     .filter((h) => h.status === 'CANCELLED' || h.status === 'Cancelled' || h.status === 'REFUNDED')
-    .map((h, i) => ({
-      id: h.id || `stay-cancelled-${i}`,
-      hotelName: h.hotelName,
-      location: `${h.city || 'Da Nang'} · Luxury Stay`,
-      dates: `${h.checkIn} – ${h.checkOut}`,
-      stayDetails: `${h.nights} night${h.nights > 1 ? 's' : ''} · 2 adults · 1 room`,
-      totalPrice: `${Number(h.totalPrice || 0).toLocaleString('en-US')} ₫ (${h.status === 'REFUNDED' ? 'Refunded' : 'Cancelled'})`,
-      status: h.status === 'REFUNDED' ? 'Refunded' : 'Cancelled',
-      bannerColor: '#881337',
-    }));
+    .map((h, i) => {
+      const isRefunded = h.status === 'REFUNDED';
+      const label = isRefunded
+        ? (language === 'vi' ? 'Đã hoàn tiền' : 'Refunded')
+        : (language === 'vi' ? 'Đã hủy' : 'Cancelled');
+      return {
+        id: h.id || `stay-cancelled-${i}`,
+        hotelName: h.hotelName,
+        location: `${h.city || (language === 'vi' ? 'Đà Nẵng' : 'Da Nang')} · ${language === 'vi' ? 'Lưu trú cao cấp' : 'Luxury Stay'}`,
+        dates: `${h.checkIn} – ${h.checkOut}`,
+        stayDetails: language === 'vi'
+          ? `${h.nights} đêm · 2 người lớn · 1 phòng`
+          : `${h.nights} night${h.nights > 1 ? 's' : ''} · 2 adults · 1 room`,
+        totalPrice: `${Number(h.totalPrice || 0).toLocaleString('en-US')} ₫ (${label})`,
+        statusKey: 'Cancelled',
+        status: label,
+        bannerColor: '#881337',
+      };
+    });
 
   const staysToDisplay =
     activeTab === 'cancelled'
@@ -109,7 +126,12 @@ export default function MyBookingsModal({ visible, onClose }) {
   const borderColor = isDark ? '#2A2D35' : (REDESIGN_THEME.border || '#E3E6E0');
 
   const handleViewVoucher = (stay) => {
-    Alert.alert('Hotel Voucher', `Voucher confirmed for ${stay.hotelName}.\nDates: ${stay.dates}`);
+    Alert.alert(
+      t('hotels.hotelVoucher'),
+      language === 'vi'
+        ? `Xác nhận voucher cho ${stay.hotelName}.\nNgày nhận/trả: ${stay.dates}`
+        : `Voucher confirmed for ${stay.hotelName}.\nDates: ${stay.dates}`
+    );
   };
 
   const handleRequestHotelRefund = async (stay) => {
@@ -121,11 +143,16 @@ export default function MyBookingsModal({ visible, onClose }) {
         details: `Mobile traveler requested cancellation/refund for ${stay.hotelName} (${stay.dates})`,
       });
       Alert.alert(
-        'Refund Request Submitted',
-        `Ticket ${res?.ticketNumber || 'created'} sent to Nomadix Support for ${stay.hotelName}.`
+        language === 'vi' ? 'Đã gửi yêu cầu hoàn tiền' : 'Refund Request Submitted',
+        language === 'vi'
+          ? `Yêu cầu ${res?.ticketNumber || 'đã tạo'} đã được gửi tới bộ phận hỗ trợ Nomadix cho ${stay.hotelName}.`
+          : `Ticket ${res?.ticketNumber || 'created'} sent to Nomadix Support for ${stay.hotelName}.`
       );
     } catch (err) {
-      Alert.alert('Unable to Submit', err?.message || 'Please open Help & Support to submit this hotel refund.');
+      Alert.alert(
+        language === 'vi' ? 'Không thể gửi yêu cầu' : 'Unable to Submit',
+        err?.message || (language === 'vi' ? 'Vui lòng mở Trợ giúp & Hỗ trợ để gửi yêu cầu hoàn phòng.' : 'Please open Help & Support to submit this hotel refund.')
+      );
     } finally {
       setSubmittingHotelId(null);
     }
@@ -143,7 +170,7 @@ export default function MyBookingsModal({ visible, onClose }) {
         >
           <ChevronLeftIcon size={20} color={textColor} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textColor }]}>My Bookings</Text>
+        <Text style={[styles.headerTitle, { color: textColor }]}>{t('account.myBookingsTitle')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -166,7 +193,7 @@ export default function MyBookingsModal({ visible, onClose }) {
                 activeTab === 'upcoming' && styles.segmentTextActive,
               ]}
             >
-              Upcoming
+              {t('account.upcoming')}
             </Text>
           </TouchableOpacity>
 
@@ -186,7 +213,7 @@ export default function MyBookingsModal({ visible, onClose }) {
                 activeTab === 'past' && styles.segmentTextActive,
               ]}
             >
-              Past
+              {t('account.past')}
             </Text>
           </TouchableOpacity>
 
@@ -206,7 +233,7 @@ export default function MyBookingsModal({ visible, onClose }) {
                 activeTab === 'cancelled' && styles.segmentTextActive,
               ]}
             >
-              Cancelled
+              {t('account.cancelled')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -217,9 +244,11 @@ export default function MyBookingsModal({ visible, onClose }) {
             <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? '#1C1D21' : '#F1F5F9' }]}>
               <BedIcon size={34} color={isDark ? '#64748B' : '#94A3B8'} />
             </View>
-            <Text style={[styles.emptyTitle, { color: textColor }]}>No Hotel Bookings</Text>
+            <Text style={[styles.emptyTitle, { color: textColor }]}>{t('account.noHotelBookings')}</Text>
             <Text style={[styles.emptySub, { color: textMuted }]}>
-              You have no hotel reservations yet. When you book a stay, your reservation details and vouchers will appear here.
+              {language === 'vi'
+                ? 'Bạn chưa có đặt phòng khách sạn nào. Khi đặt chỗ lưu trú, chi tiết và voucher sẽ hiển thị tại đây.'
+                : 'You have no hotel reservations yet. When you book a stay, your reservation details and vouchers will appear here.'}
             </Text>
           </View>
         ) : (
@@ -232,13 +261,13 @@ export default function MyBookingsModal({ visible, onClose }) {
                     <View
                       style={[
                         styles.confirmedPill,
-                        { backgroundColor: getStatusBadgeStyle(activeStay.status).pillBg },
+                        { backgroundColor: getStatusBadgeStyle(activeStay.statusKey).pillBg },
                       ]}
                     >
                       <Text
                         style={[
                           styles.confirmedPillText,
-                          { color: getStatusBadgeStyle(activeStay.status).textColor },
+                          { color: getStatusBadgeStyle(activeStay.statusKey).textColor },
                         ]}
                       >
                         {activeStay.status}
@@ -254,11 +283,11 @@ export default function MyBookingsModal({ visible, onClose }) {
 
                   <View style={styles.frontDetailsRow}>
                     <View>
-                      <Text style={styles.frontLabel}>DATES</Text>
+                      <Text style={styles.frontLabel}>{t('hotels.datesUpper')}</Text>
                       <Text style={styles.frontVal}>{activeStay.dates}</Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={styles.frontLabel}>STAY</Text>
+                      <Text style={styles.frontLabel}>{t('hotels.stayUpper')}</Text>
                       <Text style={styles.frontVal}>{activeStay.stayDetails}</Text>
                     </View>
                   </View>
@@ -271,7 +300,9 @@ export default function MyBookingsModal({ visible, onClose }) {
                       activeOpacity={0.8}
                     >
                       <Text style={[styles.voucherBtnText, { color: '#FFFFFF', fontSize: 12 }]}>
-                        {submittingHotelId === activeStay.id ? 'Submitting...' : 'Request Refund'}
+                        {submittingHotelId === activeStay.id
+                          ? (language === 'vi' ? 'Đang gửi...' : 'Submitting...')
+                          : (language === 'vi' ? 'Yêu cầu hoàn tiền' : 'Request Refund')}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -291,13 +322,13 @@ export default function MyBookingsModal({ visible, onClose }) {
                   <View
                     style={[
                       styles.confirmedBadge,
-                      { backgroundColor: getStatusBadgeStyle(stay.status).pillBg },
+                      { backgroundColor: getStatusBadgeStyle(stay.statusKey).pillBg },
                     ]}
                   >
                     <Text
                       style={[
                         styles.confirmedBadgeText,
-                        { color: getStatusBadgeStyle(stay.status).textColor },
+                        { color: getStatusBadgeStyle(stay.statusKey).textColor },
                       ]}
                     >
                       {stay.status}
@@ -312,11 +343,11 @@ export default function MyBookingsModal({ visible, onClose }) {
 
                   <View style={styles.detailsRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.kvLabel, { color: textMuted }]}>Dates</Text>
+                      <Text style={[styles.kvLabel, { color: textMuted }]}>{language === 'vi' ? 'Ngày' : 'Dates'}</Text>
                       <Text style={[styles.kvValue, { color: textColor }]}>{stay.dates}</Text>
                     </View>
                     <View style={{ flex: 1.2 }}>
-                      <Text style={[styles.kvLabel, { color: textMuted }]}>Stay</Text>
+                      <Text style={[styles.kvLabel, { color: textMuted }]}>{language === 'vi' ? 'Lưu trú' : 'Stay'}</Text>
                       <Text style={[styles.kvValue, { color: textColor }]}>{stay.stayDetails}</Text>
                     </View>
                   </View>
@@ -324,7 +355,7 @@ export default function MyBookingsModal({ visible, onClose }) {
                   {/* Footer with Total and View Voucher */}
                   <View style={[styles.cardFooter, { borderColor }]}>
                     <View>
-                      <Text style={[styles.totalLabel, { color: textMuted }]}>Total</Text>
+                      <Text style={[styles.totalLabel, { color: textMuted }]}>{language === 'vi' ? 'Tổng cộng' : 'Total'}</Text>
                       <Text style={[styles.totalValue, { color: textColor }]}>{stay.totalPrice}</Text>
                     </View>
 
@@ -338,7 +369,7 @@ export default function MyBookingsModal({ visible, onClose }) {
                           activeOpacity={0.8}
                         >
                           <Text style={[styles.voucherBtnText, { color: '#B91C1C' }]}>
-                            {submittingHotelId === stay.id ? '...' : 'Refund'}
+                            {submittingHotelId === stay.id ? '...' : (language === 'vi' ? 'Hoàn tiền' : 'Refund')}
                           </Text>
                         </TouchableOpacity>
                       )}
@@ -347,7 +378,7 @@ export default function MyBookingsModal({ visible, onClose }) {
                         onPress={() => handleViewVoucher(stay)}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.voucherBtnText}>View voucher</Text>
+                        <Text style={styles.voucherBtnText}>{language === 'vi' ? 'Xem voucher' : 'View voucher'}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>

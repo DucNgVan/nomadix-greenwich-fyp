@@ -7,6 +7,8 @@ import { BookedHotel, BookedTicket, useBookingStore } from '../../stores/booking
 import { useItineraryStore } from '../../stores/itinerary.store';
 import { buildLinkedBookingsPayload } from '../../utils/tripBookings';
 import { formatVND } from '../../utils/format';
+import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 
 const ALLOWED_MOBILE_RETURN_SCHEMES = /^(nomadix|exp|exps):\/\//i;
 
@@ -35,6 +37,9 @@ interface PaymentReturnPageProps {
 }
 
 export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPageProps) {
+  const { language } = useT();
+  const isVi = language === 'vi';
+  useCurrencyStore((s) => s.displayCurrency);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -130,7 +135,9 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
     });
 
     if (!vnpParams.vnp_TxnRef || !vnpParams.vnp_SecureHash) {
-      setErrorMessage('Missing VNPay verification parameters.');
+      setErrorMessage(
+        isVi ? 'Thiếu tham số xác thực VNPay.' : 'Missing VNPay verification parameters.'
+      );
       setPhase('error');
       return;
     }
@@ -157,7 +164,11 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
               sessionStorage.removeItem(PENDING_VNPAY_BOOKING_KEY);
             } catch {
               setPendingToRetry(pending);
-              setLinkWarning('Payment succeeded, but attaching this booking to your itinerary failed. Please retry.');
+              setLinkWarning(
+                isVi
+                  ? 'Thanh toán thành công, nhưng việc gắn đặt chỗ vào lịch trình gặp lỗi. Vui lòng thử lại.'
+                  : 'Payment succeeded, but attaching this booking to your itinerary failed. Please retry.'
+              );
             }
           }
         }
@@ -167,11 +178,13 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
       .catch((err: unknown) => {
         const msg =
           (err as { message?: string })?.message ||
-          'VNPay payment could not be verified or was declined.';
+          (isVi
+            ? 'Không thể xác thực giao dịch VNPay hoặc giao dịch đã bị từ chối.'
+            : 'VNPay payment could not be verified or was declined.');
         setErrorMessage(msg);
         setPhase('error');
       });
-  }, [searchParams, onMobileRedirect]);
+  }, [searchParams, onMobileRedirect, isVi]);
 
   return (
     <div className="min-h-screen bg-[#F5F6F2] dark:bg-[#121316] flex items-center justify-center p-6">
@@ -180,10 +193,12 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
           <div data-testid="vnpay-return-loading" className="py-8 space-y-3">
             <Loader2 className="w-10 h-10 text-[#0B7A75] animate-spin mx-auto" />
             <h1 className="text-lg font-extrabold text-[#0E1B2C] dark:text-white">
-              Verifying VNPay Signature...
+              {isVi ? 'Đang xác thực chữ ký VNPay...' : 'Verifying VNPay Signature...'}
             </h1>
             <p className="text-xs text-slate-500">
-              Checking HMAC-SHA512 checksum and confirming your transaction receipt.
+              {isVi
+                ? 'Đang kiểm tra mã kiểm soát HMAC-SHA512 và xác nhận biên lai giao dịch của bạn.'
+                : 'Checking HMAC-SHA512 checksum and confirming your transaction receipt.'}
             </p>
           </div>
         )}
@@ -193,10 +208,12 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
             <ShieldCheck className="w-11 h-11 text-[#0B7A75] mx-auto" />
             <div>
               <h1 className="text-lg font-extrabold text-[#0E1B2C] dark:text-white">
-                Returning to Nomadix Mobile App
+                {isVi ? 'Đang quay lại ứng dụng Nomadix' : 'Returning to Nomadix Mobile App'}
               </h1>
               <p className="text-xs text-slate-500 mt-1">
-                Completing secure VNPay verification inside the Nomadix app.
+                {isVi
+                  ? 'Đang hoàn tất xác minh VNPay an toàn trong ứng dụng Nomadix.'
+                  : 'Completing secure VNPay verification inside the Nomadix app.'}
               </p>
             </div>
             {relayTarget && (
@@ -205,7 +222,7 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
                 className="inline-flex items-center justify-center gap-1.5 px-5 h-10 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Nomadix App</span>
+                <span>{isVi ? 'Mở ứng dụng Nomadix' : 'Open Nomadix App'}</span>
               </a>
             )}
           </div>
@@ -216,35 +233,37 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
             <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
             <div>
               <h1 className="text-xl font-black text-[#0E1B2C] dark:text-white">
-                Payment Confirmed!
+                {isVi ? 'Đã xác nhận thanh toán!' : 'Payment Confirmed!'}
               </h1>
               <p className="text-xs text-slate-500 mt-1">
-                Verified via VNPay HMAC-SHA512 signature &amp; saved to your Nomadix account.
+                {isVi
+                  ? 'Đã xác thực qua chữ ký VNPay HMAC-SHA512 & lưu vào tài khoản Nomadix của bạn.'
+                  : 'Verified via VNPay HMAC-SHA512 signature & saved to your Nomadix account.'}
               </p>
             </div>
 
             {receipt && (
               <div className="rounded-2xl bg-[#0E1B2C] text-white p-4 text-left space-y-2 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Reference</span>
+                  <span className="text-slate-400">{isVi ? 'Mã tham chiếu' : 'Reference'}</span>
                   <span className="font-mono font-bold">{receipt.transactionReference}</span>
                 </div>
                 {receipt.amount !== undefined && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Amount Paid</span>
+                    <span className="text-slate-400">{isVi ? 'Số tiền đã thanh toán' : 'Amount Paid'}</span>
                     <span className="font-mono font-bold text-emerald-300">
-                      {formatVND(receipt.amount)}
+                      {formatDisplayMoney(receipt.amount, receipt.currency || 'VND') || formatVND(receipt.amount)}
                     </span>
                   </div>
                 )}
                 {receipt.vnpBankCode && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Bank</span>
+                    <span className="text-slate-400">{isVi ? 'Ngân hàng' : 'Bank'}</span>
                     <span className="font-bold">{receipt.vnpBankCode}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Gateway</span>
+                  <span className="text-slate-400">{isVi ? 'Cổng thanh toán' : 'Gateway'}</span>
                   <span className="font-bold">{receipt.paymentMethod || 'VNPAY'}</span>
                 </div>
               </div>
@@ -268,7 +287,7 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
                     }}
                     className="px-4 h-9 rounded-lg bg-[#0B7A75] text-white font-extrabold"
                   >
-                    Retry Attach to Trip
+                    {isVi ? 'Thử gắn lại vào chuyến đi' : 'Retry Attach to Trip'}
                   </button>
                 )}
               </div>
@@ -289,7 +308,7 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
                   }}
                   className="px-5 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
                 >
-                  Return to Trip Plan
+                  {isVi ? 'Quay lại Lịch trình chuyến đi' : 'Return to Trip Plan'}
                 </button>
               )}
               <button
@@ -304,7 +323,11 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
                 className="px-5 h-10 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold"
               >
                 {bookingKind === 'HOTEL' || receipt?.bookingType === 'HOTEL'
-                  ? 'View My Bookings'
+                  ? isVi
+                    ? 'Xem đặt phòng của tôi'
+                    : 'View My Bookings'
+                  : isVi
+                  ? 'Xem vé của tôi'
                   : 'View My Tickets'}
               </button>
               <button
@@ -312,7 +335,7 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
                 onClick={() => navigate('/explore')}
                 className="px-4 h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
               >
-                Back to Explore
+                {isVi ? 'Quay lại Khám phá' : 'Back to Explore'}
               </button>
             </div>
           </div>
@@ -323,7 +346,7 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
             <XCircle className="w-12 h-12 text-red-500 mx-auto" />
             <div>
               <h1 className="text-lg font-extrabold text-[#0E1B2C] dark:text-white">
-                Payment Not Completed
+                {isVi ? 'Thanh toán chưa hoàn tất' : 'Payment Not Completed'}
               </h1>
               <p className="text-xs text-red-600 dark:text-red-400 mt-1">{errorMessage}</p>
             </div>
@@ -333,14 +356,14 @@ export default function PaymentReturnPage({ onMobileRedirect }: PaymentReturnPag
                 onClick={() => navigate('/flights')}
                 className="px-4 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
               >
-                Back to Flights
+                {isVi ? 'Quay lại Vé máy bay' : 'Back to Flights'}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/hotels')}
                 className="px-4 h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
               >
-                Back to Hotels
+                {isVi ? 'Quay lại Khách sạn' : 'Back to Hotels'}
               </button>
             </div>
           </div>

@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
-import { SUPPORT_KB_CATEGORIES, SUPPORT_KB_ARTICLES } from '../data/supportKnowledgeBase';
+import {
+  SUPPORT_KB_CATEGORIES,
+  SUPPORT_KB_ARTICLES,
+  localizeSupportKbCategories,
+  localizeSupportKbArticles,
+} from '../data/supportKnowledgeBase';
+import { useLanguageStore } from './language.store';
 
 function unwrapPayload(res) {
   if (!res) return null;
@@ -21,15 +27,19 @@ export const useSupportStore = create((set, get) => ({
   error: null,
 
   fetchKnowledgeBase: async () => {
+    const lang = useLanguageStore.getState().language;
     try {
-      const res = await apiClient.get('/support/kb');
+      const res = await apiClient.get(`/support/kb?language=${lang}`);
       const payload = unwrapPayload(res);
       if (payload && Array.isArray(payload.articles) && payload.articles.length > 0) {
         set({
-          kbCategories: Array.isArray(payload.categories) && payload.categories.length > 0
-            ? payload.categories
-            : SUPPORT_KB_CATEGORIES,
-          kbArticles: payload.articles,
+          kbCategories: localizeSupportKbCategories(
+            Array.isArray(payload.categories) && payload.categories.length > 0
+              ? payload.categories
+              : SUPPORT_KB_CATEGORIES,
+            lang
+          ),
+          kbArticles: localizeSupportKbArticles(payload.articles, lang),
         });
       }
     } catch {
@@ -89,11 +99,13 @@ export const useSupportStore = create((set, get) => ({
 
   askAiSupport: async ({ message, history = [], bookingRef = null }) => {
     set({ isAiThinking: true, error: null });
+    const lang = useLanguageStore.getState().language;
     try {
       const res = await apiClient.post('/support/ai-chat', {
         message,
         history,
         bookingRef: bookingRef || undefined,
+        language: lang,
       });
       const data = unwrapPayload(res);
       set({ isAiThinking: false });
@@ -102,7 +114,9 @@ export const useSupportStore = create((set, get) => ({
       const msg =
         err?.response?.data?.error?.message ||
         err?.message ||
-        'AI Support Assistant is temporarily unavailable.';
+        (lang === 'vi'
+          ? 'Trợ lý Hỗ trợ AI tạm thời không khả dụng.'
+          : 'AI Support Assistant is temporarily unavailable.');
       set({ isAiThinking: false, error: msg });
       throw err;
     }

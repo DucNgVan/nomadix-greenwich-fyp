@@ -20,6 +20,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
   const hotelBreakfastIncluded = Boolean(
     input.hotelBreakfastIncluded === true || input.stayInfo?.breakfastIncluded === true
   );
+  const isVi = String(input.language || 'en').toLowerCase() === 'vi';
   const dietary = state.parsedPreferences?.dietaryRestrictions || [];
   const mobility = state.parsedPreferences?.mobilityConstraints || [];
 
@@ -68,6 +69,9 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
     '11. WRITE RICH ACTIONABLE OUTPUT: Give each day a vivid neighborhoodFocus & energyCurve, and give each stop a concrete insiderTip, recommendedOrderOrHighlight, and why-this-slot reason.',
     '12. CRITIC REPAIR PASS: If CRITIC_FEEDBACK_TO_FIX is non-empty, inspect PREVIOUS_DRAFT_SUMMARY and fix EVERY single listed issue cleanly.',
     '13. Output ONLY JSON matching schema: { "tripTitle": string, "days": [{ "dayNumber": number, "theme": string, "neighborhoodFocus": string, "energyCurve": string, "weatherAdvisory": string, "stops": [{ "placeId": string, "timeSlot": "BREAKFAST"|"MORNING"|"LUNCH"|"AFTERNOON"|"SUNSET"|"DINNER"|"EVENING", "duration": string, "durationMinutes": number, "bestTimeToVisit": string, "bestTimeReason": string, "openingHours": string, "insiderTip": string, "recommendedOrderOrHighlight": string, "reservationRequired": boolean, "isOptional": boolean, "estimatedCost": number, "reason": string }] }], "tips": string[] }.',
+    isVi
+      ? '14. STRICT OUTPUT LANGUAGE (VIETNAMESE ONLY): Write ALL human-readable fields ("tripTitle", "theme", "neighborhoodFocus", "energyCurve", "weatherAdvisory", "bestTimeToVisit", "bestTimeReason", "insiderTip", "recommendedOrderOrHighlight", "reason", "tips") 100% in natural Vietnamese — zero English sentences or labels.'
+      : '14. STRICT OUTPUT LANGUAGE (ENGLISH ONLY): Write ALL descriptive fields in natural concise English.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -102,6 +106,7 @@ async function runSynthesizerAgent(state, { llmClient = callGeminiJson } = {}) {
       vibes: input.vibes,
       stayInfo: input.stayInfo || null,
       hotelBreakfastIncluded,
+      language: isVi ? 'vi' : 'en',
       linkedBookings,
       startDate: input.startDate || null,
       preferencesNote: input.preferencesNote || '',

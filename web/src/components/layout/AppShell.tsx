@@ -41,7 +41,8 @@ interface Props {
 
 export default function AppShell({ children, onSelectNotification }: Props) {
   const { mode, toggleTheme } = useThemeStore();
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const { user, isGuest, logout } = useAuthStore();
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const isPlanningAi = usePlacesStore((s) => Boolean(s.isPlanningAi));
@@ -59,7 +60,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
   }, [location.pathname, setCurrentAppRoute]);
 
   const isDark = mode === 'dark';
-  const frame = getLevelFrameSpec(user?.level || 1);
+  const frame = getLevelFrameSpec(user?.level || 1, null, language);
 
   return (
     <div className="min-h-screen flex bg-[#F5F6F2] dark:bg-[#121316] text-[#0E1B2C] dark:text-white">
@@ -72,12 +73,15 @@ export default function AppShell({ children, onSelectNotification }: Props) {
           <div>
             <div className="text-base font-extrabold tracking-tight">NOMADIX</div>
             <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Privacy-First Travel Planner
+              {isVi ? 'Lập kế hoạch du lịch riêng tư' : 'Privacy-First Travel Planner'}
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1.5" aria-label="Main navigation">
+        <nav
+          className="flex-1 px-3 py-4 space-y-1.5"
+          aria-label={isVi ? 'Điều hướng chính' : 'Main navigation'}
+        >
           {NAV_ITEMS.map(({ to, key, Icon }) => {
             const active = location.pathname.startsWith(to);
             return (
@@ -95,7 +99,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                 {to === '/plan' && isPlanningAi && (
                   <span
                     data-testid="web-plan-generating-dot"
-                    aria-label="Generating plan"
+                    aria-label={isVi ? 'Đang tạo lịch trình' : 'Generating plan'}
                     className="ml-auto w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"
                   />
                 )}
@@ -128,9 +132,15 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-xs font-extrabold truncate">{user?.fullName || 'Guest'}</p>
+                <p className="text-xs font-extrabold truncate">
+                  {user?.fullName || (isVi ? 'Khách' : 'Guest')}
+                </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {isGuest ? 'Guest Mode' : `Lv.${user?.level || 1} · ${frame.label}`}
+                  {isGuest
+                    ? isVi
+                      ? 'Chế độ Khách'
+                      : 'Guest Mode'
+                    : `${isVi ? 'Cấp' : 'Lv.'} ${user?.level || 1} · ${frame.label}`}
                 </p>
               </div>
             </button>
@@ -141,7 +151,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                 logout();
                 navigate('/login');
               }}
-              aria-label="Log out"
+              aria-label={isVi ? 'Đăng xuất' : 'Log out'}
               className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
             >
               <LogOut className="w-4 h-4" />
@@ -169,7 +179,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
             <button
               type="button"
               data-testid="web-theme-toggle-btn"
-              aria-label="Toggle dark mode"
+              aria-label={isVi ? 'Chuyển chế độ tối/sáng' : 'Toggle dark mode'}
               onClick={toggleTheme}
               className="w-10 h-10 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] flex items-center justify-center hover:opacity-85 transition"
             >
@@ -179,7 +189,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
             <button
               type="button"
               data-testid="web-bell-btn"
-              aria-label="Open notifications"
+              aria-label={isVi ? 'Mở thông báo' : 'Open notifications'}
               onClick={() => setNotifOpen(true)}
               className="relative w-10 h-10 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] flex items-center justify-center hover:opacity-85 transition"
             >
@@ -206,7 +216,8 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                 <div className="flex items-center gap-2 min-w-0">
                   <CheckCircle2 className="w-4 h-4 text-[#0B7A75] dark:text-emerald-300 shrink-0" />
                   <span className="font-bold text-[#0E1B2C] dark:text-white truncate">
-                    AI itinerary ready: <strong>{completedPlanNotice.title}</strong>
+                    {isVi ? 'Lịch trình AI đã sẵn sàng:' : 'AI itinerary ready:'}{' '}
+                    <strong>{completedPlanNotice.title}</strong>
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -220,11 +231,11 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                     }}
                     className="px-3 py-1 rounded-lg bg-[#0B7A75] text-white font-extrabold hover:bg-[#096460]"
                   >
-                    View Plan
+                    {isVi ? 'Xem lịch trình' : 'View Plan'}
                   </button>
                   <button
                     type="button"
-                    aria-label="Dismiss notification"
+                    aria-label={isVi ? 'Đóng thông báo' : 'Dismiss notification'}
                     onClick={clearCompletedPlanNotice}
                     className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
                   >
@@ -244,7 +255,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
                 </div>
                 <button
                   type="button"
-                  aria-label="Dismiss plan error"
+                  aria-label={isVi ? 'Đóng lỗi tạo lịch trình' : 'Dismiss plan error'}
                   onClick={clearPlanGenerationError}
                   className="p-1 hover:opacity-75 shrink-0"
                 >
@@ -259,7 +270,7 @@ export default function AppShell({ children, onSelectNotification }: Props) {
 
       {/* Mobile Web 5-Tab Symmetrical Floating Bottom Dock */}
       <nav
-        aria-label="Mobile navigation"
+        aria-label={isVi ? 'Điều hướng di động' : 'Mobile navigation'}
         className="lg:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[26px] border border-[#E3E6E0] dark:border-[#2A2D35] bg-white/95 dark:bg-[#1C1D21]/95 backdrop-blur-md shadow-nav px-2 py-2 flex items-center justify-around"
       >
         {NAV_ITEMS.map(({ to, key, Icon, isCenterBrand }) => {

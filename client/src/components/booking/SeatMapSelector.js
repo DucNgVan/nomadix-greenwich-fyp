@@ -8,6 +8,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT, translateCabinClass } from '../../stores/language.store';
 import colors from '../../theme/colors';
 
 const ROWS = [
@@ -31,6 +32,7 @@ export default function SeatMapSelector({
   onClose,
   aircraft = 'Airbus A321',
 }) {
+  const { t, language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
   const styles = React.useMemo(() => getStyles(themeColors, isDark), [themeColors, isDark]);
@@ -70,8 +72,10 @@ export default function SeatMapSelector({
           {/* Header */}
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>Cabin Seat Map</Text>
-              <Text style={styles.subtitle}>{aircraft} • 3-3 Cabin Layout</Text>
+              <Text style={styles.title}>{t('flights.selectSeat')}</Text>
+              <Text style={styles.subtitle}>
+                {aircraft} • {language === 'vi' ? 'Sơ đồ khoang 3-3' : '3-3 Cabin Layout'}
+              </Text>
             </View>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
               <Text style={styles.closeBtnText}>✕</Text>
@@ -82,15 +86,15 @@ export default function SeatMapSelector({
           <View style={styles.legendRow}>
             <View style={styles.legendItem}>
               <View style={[styles.legendBox, styles.seatAvailable]} />
-              <Text style={styles.legendText}>Available</Text>
+              <Text style={styles.legendText}>{t('flights.seatAvailable')}</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendBox, styles.seatSelected]} />
-              <Text style={styles.legendText}>Selected</Text>
+              <Text style={styles.legendText}>{t('flights.seatSelected')}</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendBox, styles.seatOccupied]} />
-              <Text style={styles.legendText}>Occupied</Text>
+              <Text style={styles.legendText}>{t('flights.seatOccupied')}</Text>
             </View>
           </View>
 
@@ -98,7 +102,9 @@ export default function SeatMapSelector({
           <ScrollView style={styles.cabinScroll} showsVerticalScrollIndicator={false}>
             {/* Front cockpit indicator */}
             <View style={styles.cockpitIndicator}>
-              <Text style={styles.cockpitText}>▲ FRONT / CABIN NOSE ▲</Text>
+              <Text style={styles.cockpitText}>
+                {language === 'vi' ? '▲ PHẦN ĐẦU KHOANG BAY ▲' : '▲ FRONT / CABIN NOSE ▲'}
+              </Text>
             </View>
 
             {/* Column letters */}
@@ -106,7 +112,7 @@ export default function SeatMapSelector({
               <Text style={styles.colLetter}>A</Text>
               <Text style={styles.colLetter}>B</Text>
               <Text style={styles.colLetter}>C</Text>
-              <View style={styles.aisleSpace}><Text style={styles.aisleText}>AISLE</Text></View>
+              <View style={styles.aisleSpace}><Text style={styles.aisleText}>{t('flights.seatAisle')}</Text></View>
               <Text style={styles.colLetter}>D</Text>
               <Text style={styles.colLetter}>E</Text>
               <Text style={styles.colLetter}>F</Text>
@@ -193,11 +199,11 @@ export default function SeatMapSelector({
           {/* Footer Selection Summary & Confirm Button */}
           <View style={styles.footer}>
             <View>
-              <Text style={styles.selectedSeatLabel}>Selected Seat:</Text>
-              <Text style={styles.selectedSeatCode}>{currentSeat} • Economy</Text>
+              <Text style={styles.selectedSeatLabel}>{t('flights.selectedSeatLabel')}</Text>
+              <Text style={styles.selectedSeatCode}>{currentSeat} • {translateCabinClass('Economy', t)}</Text>
             </View>
             <TouchableOpacity style={styles.confirmBtn} onPress={onClose} activeOpacity={0.8}>
-              <Text style={styles.confirmBtnText}>Confirm Seat</Text>
+              <Text style={styles.confirmBtnText}>{language === 'vi' ? 'Xác nhận ghế' : 'Confirm Seat'}</Text>
             </TouchableOpacity>
           </View>
         </View>

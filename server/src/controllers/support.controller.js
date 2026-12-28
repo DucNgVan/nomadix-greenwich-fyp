@@ -230,8 +230,8 @@ class SupportController {
 
   async getKnowledgeBase(req, res, next) {
     try {
-      const { category = 'ALL', q = '' } = req.query || {};
-      const data = aiSupportService.getKnowledgeBase({ category, q });
+      const { category = 'ALL', q = '', language = 'en' } = req.query || {};
+      const data = aiSupportService.getKnowledgeBase({ category, q, language });
       return res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);
@@ -241,12 +241,13 @@ class SupportController {
   async aiChat(req, res, next) {
     try {
       const userId = req.user?.userId || req.user?.id || req.ip || 'guest';
-      const { message, history = [], bookingRef = null } = req.body || {};
+      const { message, history = [], bookingRef = null, language = null } = req.body || {};
       const data = await aiSupportService.chat({
         userId,
         message,
         history,
         bookingRef,
+        language,
       });
       return res.status(200).json({ success: true, data });
     } catch (err) {

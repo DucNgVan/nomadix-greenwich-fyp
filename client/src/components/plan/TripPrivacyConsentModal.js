@@ -11,28 +11,38 @@ import {
 } from 'react-native';
 import LucideIcon from '../common/LucideIcon';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 const PRIVACY_LEVELS = [
   {
     id: 'PRIVATE',
     testId: 'privacy-option-private',
     title: 'Private (Squad Only)',
+    titleVi: 'Riêng tư (Chỉ nhóm)',
     badge: 'Default',
+    badgeVi: 'Mặc định',
     description: 'Visible only to your trip members.',
+    descriptionVi: 'Chỉ thành viên trong chuyến đi mới xem được.',
   },
   {
     id: 'PUBLIC_BLUEPRINT_NO_PHOTOS',
     testId: 'privacy-option-blueprint-no-photos',
     title: 'Public · Route Only',
+    titleVi: 'Công khai · Chỉ lộ trình',
     badge: 'No Photos',
+    badgeVi: 'Không ảnh',
     description: 'Share stops & schedule. All photos stay private.',
+    descriptionVi: 'Chia sẻ điểm dừng & lịch trình. Mọi ảnh vẫn giữ riêng tư.',
   },
   {
     id: 'PUBLIC_BLUEPRINT_SELECTED_PHOTOS',
     testId: 'privacy-option-blueprint-selected-photos',
     title: 'Public · With Selected Photos',
+    titleVi: 'Công khai · Kèm ảnh đã chọn',
     badge: 'Pick Photos',
+    badgeVi: 'Chọn ảnh',
     description: 'Share route plus only the photos you tick below.',
+    descriptionVi: 'Chia sẻ lộ trình cùng các ảnh bạn đánh dấu bên dưới.',
   },
 ];
 
@@ -48,6 +58,7 @@ export default function TripPrivacyConsentModal({
   onClose,
 }) {
   const { mode } = useThemeStore();
+  const { language } = useT();
   const [selectedLevel, setSelectedLevel] = useState(trip?.privacyLevel || 'PRIVATE');
   const [selectedPhotoIds, setSelectedPhotoIds] = useState(trip?.publishedPhotoIds || []);
   const [includeAnonymizedExpenses, setIncludeAnonymizedExpenses] = useState(
@@ -120,7 +131,11 @@ export default function TripPrivacyConsentModal({
       cleanPhotos.length === 0
     ) {
       setStatusBanner('');
-      setWarningBanner('Select at least 1 photo above (or tap Select All) to show photos on Explore.');
+      setWarningBanner(
+        language === 'vi'
+          ? 'Chọn ít nhất 1 ảnh ở trên (hoặc nhấn Chọn tất cả) để hiển thị trên Khám phá.'
+          : 'Select at least 1 photo above (or tap Select All) to show photos on Explore.'
+      );
       return;
     }
     setWarningBanner('');
@@ -136,9 +151,15 @@ export default function TripPrivacyConsentModal({
     }
     setStatusBanner(
       selectedLevel === 'PRIVATE'
-        ? 'Saved as Private.'
+        ? language === 'vi'
+          ? 'Đã lưu ở chế độ Riêng tư.'
+          : 'Saved as Private.'
         : cleanPhotos.length > 0
-        ? `Published with ${cleanPhotos.length} ${cleanPhotos.length === 1 ? 'photo' : 'photos'}.`
+        ? language === 'vi'
+          ? `Đã đăng công khai kèm ${cleanPhotos.length} ảnh.`
+          : `Published with ${cleanPhotos.length} ${cleanPhotos.length === 1 ? 'photo' : 'photos'}.`
+        : language === 'vi'
+        ? 'Đã lưu lên mục Khám phá.'
         : 'Saved to Explore.'
     );
     if (typeof onClose === 'function') {
@@ -159,7 +180,7 @@ export default function TripPrivacyConsentModal({
         allowAnonymousPoiGrounding: false,
       });
     }
-    setStatusBanner('Revoked to Private.');
+    setStatusBanner(language === 'vi' ? 'Đã thu hồi về Riêng tư.' : 'Revoked to Private.');
     if (typeof onClose === 'function') {
       onClose();
     }
@@ -173,7 +194,9 @@ export default function TripPrivacyConsentModal({
         includeBudget: recapIncludeBudget,
       });
     }
-    setStatusBanner('Interactive Web Recap link updated.');
+    setStatusBanner(
+      language === 'vi' ? 'Đã cập nhật liên kết Tóm tắt Web.' : 'Interactive Web Recap link updated.'
+    );
   };
 
   return (
@@ -188,9 +211,11 @@ export default function TripPrivacyConsentModal({
         <View style={[styles.sheet, { backgroundColor: sheetBg, borderColor }]}>
         <View style={[styles.header, { borderBottomColor: borderColor }]}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.eyebrow, { color: textMuted }]}>TRIP PRIVACY</Text>
+            <Text style={[styles.eyebrow, { color: textMuted }]}>
+              {language === 'vi' ? 'QUYỀN RIÊNG TƯ CHUYẾN ĐI' : 'TRIP PRIVACY'}
+            </Text>
             <Text style={[styles.title, { color: textColor }]} numberOfLines={1}>
-              {trip?.title || 'Trip Privacy & Recap'}
+              {trip?.title || (language === 'vi' ? 'Quyền riêng tư & Tóm tắt' : 'Trip Privacy & Recap')}
             </Text>
           </View>
           <TouchableOpacity
@@ -217,10 +242,12 @@ export default function TripPrivacyConsentModal({
               <LucideIcon name="trophy" size={18} color="#10B981" />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: isDark ? '#34D399' : '#065F46', fontSize: 13, fontWeight: '800' }}>
-                  Journey Completed!
+                  {language === 'vi' ? 'Hành trình đã hoàn thành!' : 'Journey Completed!'}
                 </Text>
                 <Text style={{ color: isDark ? '#A7F3D0' : '#047857', fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>
-                  Share this route on Explore (+150 XP) or keep it private.
+                  {language === 'vi'
+                    ? 'Chia sẻ lộ trình lên Khám phá (+150 XP) hoặc giữ riêng tư.'
+                    : 'Share this route on Explore (+150 XP) or keep it private.'}
                 </Text>
               </View>
             </View>
@@ -235,7 +262,7 @@ export default function TripPrivacyConsentModal({
           ) : null}
 
           <Text style={[styles.sectionTitle, { color: textColor }]}>
-            Visibility
+            {language === 'vi' ? 'Chế độ hiển thị' : 'Visibility'}
           </Text>
 
           {PRIVACY_LEVELS.map((opt) => {
@@ -268,16 +295,24 @@ export default function TripPrivacyConsentModal({
                   >
                     {active ? <View style={[styles.radioInner, { backgroundColor: accentBg }]} /> : null}
                   </View>
-                  <Text style={[styles.optionTitle, { color: textColor }]}>{opt.title}</Text>
+                  <Text style={[styles.optionTitle, { color: textColor }]}>
+                    {language === 'vi' ? opt.titleVi : opt.title}
+                  </Text>
                   <View style={[styles.badge, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]}>
                     <Text style={[styles.badgeText, { color: textColor }]}>
                       {opt.id === 'PUBLIC_BLUEPRINT_SELECTED_PHOTOS' && photoMemories.length > 0
-                        ? `${photoMemories.length} ${photoMemories.length === 1 ? 'Photo' : 'Photos'}`
+                        ? language === 'vi'
+                          ? `${photoMemories.length} ảnh`
+                          : `${photoMemories.length} ${photoMemories.length === 1 ? 'Photo' : 'Photos'}`
+                        : language === 'vi'
+                        ? opt.badgeVi
                         : opt.badge}
                     </Text>
                   </View>
                 </View>
-                <Text style={[styles.optionDesc, { color: textMuted }]}>{opt.description}</Text>
+                <Text style={[styles.optionDesc, { color: textMuted }]}>
+                  {language === 'vi' ? opt.descriptionVi : opt.description}
+                </Text>
               </TouchableOpacity>
             );
           })}
@@ -287,7 +322,9 @@ export default function TripPrivacyConsentModal({
             <View style={[styles.photoPickerBox, { backgroundColor: surfaceBg, borderColor }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <Text style={[styles.photoPickerTitle, { color: textColor, flex: 1 }]}>
-                  Photos to share ({selectedPhotoIds.length}/{photoMemories.length})
+                  {language === 'vi'
+                    ? `Ảnh muốn chia sẻ (${selectedPhotoIds.length}/${photoMemories.length})`
+                    : `Photos to share (${selectedPhotoIds.length}/${photoMemories.length})`}
                 </Text>
                 {photoMemories.length > 0 ? (
                   <TouchableOpacity
@@ -302,17 +339,27 @@ export default function TripPrivacyConsentModal({
                     }}
                   >
                     <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#2563EB' }}>
-                      {selectedPhotoIds.length === photoMemories.length ? 'Clear' : 'Select All'}
+                      {selectedPhotoIds.length === photoMemories.length
+                        ? language === 'vi'
+                          ? 'Bỏ chọn'
+                          : 'Clear'
+                        : language === 'vi'
+                        ? 'Chọn tất cả'
+                        : 'Select All'}
                     </Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
               <Text style={[styles.photoPickerSub, { color: textMuted }]}>
-                Only checked photos will appear on Explore.
+                {language === 'vi'
+                  ? 'Chỉ các ảnh đã tích mới hiển thị ở mục Khám phá.'
+                  : 'Only checked photos will appear on Explore.'}
               </Text>
               {photoMemories.length === 0 ? (
                 <Text style={[styles.emptyPhotoText, { color: textMuted }]}>
-                  No check-in photos uploaded for this trip yet.
+                  {language === 'vi'
+                    ? 'Chưa có ảnh check-in nào cho chuyến đi này.'
+                    : 'No check-in photos uploaded for this trip yet.'}
                 </Text>
               ) : (
                 photoMemories.map((mem) => {
@@ -335,10 +382,10 @@ export default function TripPrivacyConsentModal({
                       <Image source={{ uri: mem.photoUri }} style={styles.photoThumb} />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.photoLoc, { color: textColor }]} numberOfLines={1}>
-                          {mem.locationName || 'Trip Memory'}
+                          {mem.locationName || (language === 'vi' ? 'Kỷ niệm chuyến đi' : 'Trip Memory')}
                         </Text>
                         <Text style={[styles.photoNote, { color: textMuted }]} numberOfLines={1}>
-                          {mem.note || 'Check-in photo'}
+                          {mem.note || (language === 'vi' ? 'Ảnh check-in' : 'Check-in photo')}
                         </Text>
                       </View>
                       <View
@@ -367,11 +414,13 @@ export default function TripPrivacyConsentModal({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <LucideIcon name="wallet" size={14} color="#10B981" />
                     <Text style={[styles.photoPickerTitle, { color: textColor, flexShrink: 1 }]}>
-                      Share expense summary
+                      {language === 'vi' ? 'Chia sẻ tổng hợp chi phí' : 'Share expense summary'}
                     </Text>
                   </View>
                   <Text style={[styles.photoPickerSub, { color: textMuted, marginTop: 2 }]}>
-                    Totals &amp; category % only. No names.
+                    {language === 'vi'
+                      ? 'Chỉ hiện tổng chi & % hạng mục. Không lộ tên.'
+                      : 'Totals & category % only. No names.'}
                   </Text>
                 </View>
                 <Switch
@@ -390,11 +439,13 @@ export default function TripPrivacyConsentModal({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <LucideIcon name="shield-check" size={14} color="#2563EB" />
                     <Text style={[styles.photoPickerTitle, { color: textColor, flexShrink: 1 }]}>
-                      Verify places for Map &amp; AI
+                      {language === 'vi' ? 'Xác thực địa điểm cho Bản đồ & AI' : 'Verify places for Map & AI'}
                     </Text>
                   </View>
                   <Text style={[styles.photoPickerSub, { color: textMuted, marginTop: 2 }]}>
-                    Anonymous place photo check (1-time).
+                    {language === 'vi'
+                      ? 'Kiểm chứng ảnh địa điểm ẩn danh (1 lần).'
+                      : 'Anonymous place photo check (1-time).'}
                   </Text>
                 </View>
                 <Switch
@@ -433,7 +484,9 @@ export default function TripPrivacyConsentModal({
               onPress={handleSaveConsent}
               style={[styles.primaryBtn, { backgroundColor: accentBg }]}
             >
-              <Text style={[styles.primaryBtnText, { color: accentText }]}>Save</Text>
+              <Text style={[styles.primaryBtnText, { color: accentText }]}>
+                {language === 'vi' ? 'Lưu' : 'Save'}
+              </Text>
             </TouchableOpacity>
             {trip?.privacyLevel && trip.privacyLevel !== 'PRIVATE' ? (
               <TouchableOpacity
@@ -442,7 +495,7 @@ export default function TripPrivacyConsentModal({
                 style={[styles.revokeBtn, { borderColor: '#EF4444' }]}
               >
                 <Text style={{ color: '#EF4444', fontWeight: '800', fontSize: 12.5 }}>
-                  Revoke to Private
+                  {language === 'vi' ? 'Thu hồi về Riêng tư' : 'Revoke to Private'}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -451,7 +504,7 @@ export default function TripPrivacyConsentModal({
           {/* Compact Web Recap Link */}
           <View style={[styles.recapBox, { backgroundColor: surfaceBg, borderColor }]}>
             <Text style={[styles.sectionTitle, { color: textColor }]}>
-              Shareable Recap Link
+              {language === 'vi' ? 'Liên kết Tóm tắt chia sẻ' : 'Shareable Recap Link'}
             </Text>
 
             <TouchableOpacity
@@ -462,10 +515,10 @@ export default function TripPrivacyConsentModal({
               style={[styles.toggleRow, { borderColor }]}
             >
               <Text style={[styles.toggleLabel, { color: textColor }]}>
-                Include selected check-in photos
+                {language === 'vi' ? 'Bao gồm các ảnh check-in đã chọn' : 'Include selected check-in photos'}
               </Text>
               <Text style={{ color: recapIncludePhotos ? '#10B981' : textMuted, fontWeight: '800', fontSize: 12 }}>
-                {recapIncludePhotos ? 'ON' : 'OFF'}
+                {recapIncludePhotos ? (language === 'vi' ? 'BẬT' : 'ON') : language === 'vi' ? 'TẮT' : 'OFF'}
               </Text>
             </TouchableOpacity>
 
@@ -477,10 +530,10 @@ export default function TripPrivacyConsentModal({
               style={[styles.toggleRow, { borderColor }]}
             >
               <Text style={[styles.toggleLabel, { color: textColor }]}>
-                Include total trip budget
+                {language === 'vi' ? 'Bao gồm tổng ngân sách chuyến đi' : 'Include total trip budget'}
               </Text>
               <Text style={{ color: recapIncludeBudget ? '#10B981' : textMuted, fontWeight: '800', fontSize: 12 }}>
-                {recapIncludeBudget ? 'ON' : 'OFF'}
+                {recapIncludeBudget ? (language === 'vi' ? 'BẬT' : 'ON') : language === 'vi' ? 'TẮT' : 'OFF'}
               </Text>
             </TouchableOpacity>
 
@@ -499,7 +552,13 @@ export default function TripPrivacyConsentModal({
                 style={[styles.secondaryBtn, { borderColor: accentBg }]}
               >
                 <Text style={{ color: textColor, fontWeight: '800', fontSize: 12.5 }}>
-                  {existingRecap?.recapUrl ? 'Update Recap Link' : 'Create Recap Link'}
+                  {existingRecap?.recapUrl
+                    ? language === 'vi'
+                      ? 'Cập nhật liên kết'
+                      : 'Update Recap Link'
+                    : language === 'vi'
+                    ? 'Tạo liên kết tóm tắt'
+                    : 'Create Recap Link'}
                 </Text>
               </TouchableOpacity>
               {existingRecap?.recapUrl ? (
@@ -508,7 +567,9 @@ export default function TripPrivacyConsentModal({
                   onPress={() => onRevokeRecap && onRevokeRecap()}
                   style={[styles.revokeBtn, { borderColor: '#EF4444' }]}
                 >
-                  <Text style={{ color: '#EF4444', fontWeight: '800', fontSize: 12 }}>Revoke Link</Text>
+                  <Text style={{ color: '#EF4444', fontWeight: '800', fontSize: 12 }}>
+                    {language === 'vi' ? 'Thu hồi liên kết' : 'Revoke Link'}
+                  </Text>
                 </TouchableOpacity>
               ) : null}
             </View>

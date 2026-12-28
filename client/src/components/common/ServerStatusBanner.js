@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { useConnectivityStore } from '../../stores/connectivity.store';
+import { useT } from '../../stores/language.store';
 import { toServerOrigin } from '../../api/client';
 
 const isJestEnv = () => typeof process !== 'undefined' && Boolean(process.env?.JEST_WORKER_ID);
@@ -11,6 +12,7 @@ const isJestEnv = () => typeof process !== 'undefined' && Boolean(process.env?.J
  * clear warning BEFORE typing credentials or waiting 10s for an Axios timeout.
  */
 export default function ServerStatusBanner({ autoCheck = true, compact = false, style }) {
+  const { t, language } = useT();
   const status = useConnectivityStore((s) => s.status);
   const activeBaseUrl = useConnectivityStore((s) => s.activeBaseUrl);
   const lastError = useConnectivityStore((s) => s.lastError);
@@ -31,7 +33,7 @@ export default function ServerStatusBanner({ autoCheck = true, compact = false, 
   const detailMessage = (() => {
     const raw = String(lastError || '').trim();
     if (!raw || /5001|localhost|\d+\.\d+\.\d+\.\d+|backend|Wi-Fi/i.test(raw)) {
-      return 'Unable to connect right now. Please check your internet connection and try again.';
+      return t('server.unableConnect');
     }
     return raw;
   })();
@@ -55,9 +57,7 @@ export default function ServerStatusBanner({ autoCheck = true, compact = false, 
             <View style={styles.offlineDot} />
           )}
           <Text style={[styles.title, isChecking && styles.titleChecking]}>
-            {isChecking
-              ? 'Checking connection...'
-              : 'Connection unavailable'}
+            {isChecking ? t('server.checking') : t('server.unavailable')}
           </Text>
         </View>
 
@@ -65,12 +65,12 @@ export default function ServerStatusBanner({ autoCheck = true, compact = false, 
           <TouchableOpacity
             testID="server-retry-btn"
             accessibilityRole="button"
-            accessibilityLabel="Retry server connection"
+            accessibilityLabel={t('server.retryAria')}
             onPress={() => checkServerConnection()}
             style={styles.retryBtn}
             activeOpacity={0.8}
           >
-            <Text style={styles.retryBtnText}>Retry</Text>
+            <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
           </TouchableOpacity>
         ) : null}
       </View>

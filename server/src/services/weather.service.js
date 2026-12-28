@@ -6,12 +6,13 @@ class WeatherService {
     this.provider = provider;
   }
 
-  async getForecast({ lat = 16.0544, lng = 108.2022, city = 'Da Nang' } = {}) {
+  async getForecast({ lat = 16.0544, lng = 108.2022, city = 'Da Nang', language = 'en' } = {}) {
     const cleanCity = (city || 'Da Nang').trim();
     const cleanLat = parseFloat(lat) || 16.0544;
     const cleanLng = parseFloat(lng) || 108.2022;
+    const langCode = String(language || 'en').toLowerCase() === 'vi' ? 'vi' : 'en';
 
-    const cacheKey = `nomadix:weather:${cleanLat.toFixed(2)}_${cleanLng.toFixed(2)}`;
+    const cacheKey = `nomadix:weather:${cleanLat.toFixed(2)}_${cleanLng.toFixed(2)}:${langCode}`;
     const cached = await cacheService.get(cacheKey);
     if (cached) {
       return cached;
@@ -21,6 +22,7 @@ class WeatherService {
       lat: cleanLat,
       lng: cleanLng,
       city: cleanCity,
+      language: langCode,
     });
 
     // Cache in Redis / Memory for 1800s (30 mins)

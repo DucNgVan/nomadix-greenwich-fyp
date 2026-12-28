@@ -62,15 +62,66 @@ interface Props {
 }
 
 const VIBE_OPTIONS = [
-  { id: 'Beaches', label: 'Beaches & Nature' },
-  { id: 'Food', label: 'Local Food & Dining' },
-  { id: 'Culture', label: 'Culture & Landmarks' },
-  { id: 'Adventure', label: 'Adventure' },
-  { id: 'Nightlife', label: 'Nightlife & Markets' },
-  { id: 'Cafes', label: 'Cafes & Chill' },
+  { id: 'Beaches', label: 'Beaches & Nature', labelVi: 'Biển & Thiên nhiên' },
+  { id: 'Food', label: 'Local Food & Dining', labelVi: 'Ẩm thực địa phương' },
+  { id: 'Culture', label: 'Culture & Landmarks', labelVi: 'Văn hóa & Danh thắng' },
+  { id: 'Adventure', label: 'Adventure', labelVi: 'Khám phá & Phiêu lưu' },
+  { id: 'Nightlife', label: 'Nightlife & Markets', labelVi: 'Chợ đêm & Về đêm' },
+  { id: 'Cafes', label: 'Cafes & Chill', labelVi: 'Cà phê & Thư giãn' },
 ];
 
-function parseAnchorPointsText(rawText: string): AnchorPointInput[] {
+const PACE_LABELS: Record<'RELAXED' | 'BALANCED' | 'PACKED', { en: string; vi: string }> = {
+  RELAXED: { en: 'RELAXED', vi: 'THƯ GIÃN' },
+  BALANCED: { en: 'BALANCED', vi: 'CÂN BẰNG' },
+  PACKED: { en: 'PACKED', vi: 'KHÁM PHÁ MẠNH' },
+};
+
+const SPOT_CATEGORY_FILTERS = [
+  { id: 'All', labelEn: 'All', labelVi: 'Tất cả' },
+  { id: 'Sights', labelEn: 'Sights', labelVi: 'Tham quan' },
+  { id: 'Food', labelEn: 'Food', labelVi: 'Ẩm thực' },
+  { id: 'Culture', labelEn: 'Culture', labelVi: 'Văn hóa' },
+  { id: 'Nature', labelEn: 'Nature', labelVi: 'Thiên nhiên' },
+  { id: 'Cafes', labelEn: 'Cafes', labelVi: 'Cà phê' },
+];
+
+function localizeSpotCategory(category: string | undefined, isVi: boolean): string {
+  const raw = category || 'Attraction';
+  if (!isVi) return raw;
+  const map: Record<string, string> = {
+    All: 'Tất cả',
+    Sights: 'Tham quan',
+    Food: 'Ẩm thực',
+    Dining: 'Ẩm thực',
+    Culture: 'Văn hóa',
+    Nature: 'Thiên nhiên',
+    Cafes: 'Cà phê',
+    Cafe: 'Cà phê',
+    Saved: 'Đã lưu',
+    Attraction: 'Điểm tham quan',
+  };
+  return map[raw] || raw;
+}
+
+function formatCountryDisplay(country: string, isVi: boolean): string {
+  if (!isVi) return country;
+  const map: Record<string, string> = {
+    Vietnam: 'Việt Nam',
+    'Việt Nam': 'Việt Nam',
+    International: 'Quốc tế',
+    Worldwide: 'Toàn cầu',
+    Laos: 'Lào',
+    Thailand: 'Thái Lan',
+    Japan: 'Nhật Bản',
+    'South Korea': 'Hàn Quốc',
+    France: 'Pháp',
+    Indonesia: 'Indonesia',
+    Singapore: 'Singapore',
+  };
+  return map[country] || country;
+}
+
+function parseAnchorPointsText(rawText: string, isVi = false): AnchorPointInput[] {
   if (!rawText || !rawText.trim()) return [];
   return rawText
     .split(/[,;\n]+/)
@@ -90,7 +141,7 @@ function parseAnchorPointsText(rawText: string): AnchorPointInput[] {
         .replace(/\s+/g, ' ')
         .trim();
       return {
-        title: cleanedTitle || 'Fixed Anchor',
+        title: cleanedTitle || (isVi ? 'Điểm cố định' : 'Fixed Anchor'),
         dayNumber,
         time: normalizedTime,
         durationMinutes: 60,
@@ -106,7 +157,8 @@ function getDefaultStartDate(): string {
 }
 
 export default function TripWizardModal({ visible, onClose, onCreated, onNavigateBooking }: Props) {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const inRouter = useInRouterContext();
   const routerNavigateRef = useRef<((path: string) => void) | null>(null);
   const isGuest = useAuthStore((s) => Boolean(s.isGuest));
@@ -350,8 +402,8 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
       : null);
 
   const curatedSpotsForCity = React.useMemo(
-    () => getWebCitySpotsCatalog(city, effectiveCityCountry, resolvedStepCoords),
-    [city, effectiveCityCountry, resolvedStepCoords]
+    () => getWebCitySpotsCatalog(city, effectiveCityCountry, resolvedStepCoords, language),
+    [city, effectiveCityCountry, resolvedStepCoords, language]
   );
 
   const mergedDisplaySpots: Array<DiscoveredSpot & { image?: string; gallery?: string[] }> = React.useMemo(() => {
@@ -384,18 +436,22 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
   }, [mergedDisplaySpots, spotCategoryFilter]);
 
   const hotelSuggestions = React.useMemo(() => {
-    const allHotels = getCityHotelsCatalog(city);
+    const allHotels = getCityHotelsCatalog(city, language);
     const q = hotelName.trim().toLowerCase();
     if (!q) return allHotels;
     const filtered = allHotels.filter(
       (h) => h.name.toLowerCase().includes(q) || h.area.toLowerCase().includes(q)
     );
     return filtered.length > 0 ? filtered : allHotels;
-  }, [city, hotelName]);
+  }, [city, hotelName, language]);
 
   const handleGenerate = (overrideBreakfast?: boolean) => {
     if (isGuest) {
-      setWizardError('Please sign in with an account to generate and save a Multi-Agent AI plan.');
+      setWizardError(
+        isVi
+          ? 'Vui lòng đăng nhập tài khoản để tạo và lưu lịch trình AI đa tác tử.'
+          : 'Please sign in with an account to generate and save a Multi-Agent AI plan.'
+      );
       return;
     }
 
@@ -443,7 +499,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
     };
 
     const sanitizedSelected = selectedSpots.map(sanitizeSpot);
-    const parsedAnchors = parseAnchorPointsText(anchorText);
+    const parsedAnchors = parseAnchorPointsText(anchorText, isVi);
     const linkedBookingsPayload = buildLinkedBookingsPayload({
       arrivalFlight: includeMatchedArrivalFlight ? bookingMatch.arrivalFlight : null,
       returnFlight: includeMatchedReturnFlight ? bookingMatch.returnFlight : null,
@@ -624,7 +680,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                 <div className="mt-2 rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#16181D] max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-[#262932]">
                   {isSearchingCities && (
                     <div className="px-3.5 py-2.5 text-xs text-slate-500">
-                      Searching global destinations...
+                      {isVi ? 'Đang tìm điểm đến toàn cầu...' : 'Searching global destinations...'}
                     </div>
                   )}
                   {displayedCities.slice(0, 8).map((c) => (
@@ -640,12 +696,12 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         <div className="min-w-0">
                           <div className="text-xs font-extrabold truncate">{c.name}</div>
                           <div className="text-[11px] text-slate-500 truncate">
-                            {[c.region, c.country].filter(Boolean).join(', ')}
+                            {[c.region, formatCountryDisplay(c.country || '', isVi)].filter(Boolean).join(', ')}
                           </div>
                         </div>
                       </div>
                       <span className="text-[10px] font-mono text-[#0B7A75] shrink-0">
-                        {Number.isFinite(c.lat) ? `${c.lat.toFixed(1)}, ${c.lng.toFixed(1)}` : 'Global'}
+                        {Number.isFinite(c.lat) ? `${c.lat.toFixed(1)}, ${c.lng.toFixed(1)}` : isVi ? 'Toàn cầu' : 'Global'}
                       </span>
                     </button>
                   ))}
@@ -670,7 +726,11 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         className="w-full px-3.5 py-2.5 text-left hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 flex items-center gap-2 text-xs font-extrabold text-[#0B7A75]"
                       >
                         <MapPin className="w-3.5 h-3.5 shrink-0" />
-                        <span>Plan trip for &ldquo;{city.trim()}&rdquo; (Global AI Discovery)</span>
+                        <span>
+                          {isVi
+                            ? `Lên lịch trình cho “${city.trim()}” (Khám phá AI toàn cầu)`
+                            : `Plan trip for “${city.trim()}” (Global AI Discovery)`}
+                        </span>
                       </button>
                     )}
                 </div>
@@ -698,7 +758,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                 >
                   {[1, 2, 3, 4, 5, 6, 7, 10, 14].map((d) => (
                     <option key={d} value={d}>
-                      {d} {d === 1 ? 'Day' : 'Days'}
+                      {isVi ? `${d} ngày` : `${d} ${d === 1 ? 'Day' : 'Days'}`}
                     </option>
                   ))}
                 </select>
@@ -762,8 +822,12 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                           </span>
                         </div>
                         <div className="p-2 bg-white dark:bg-[#16181D]">
-                          <div className="text-[11px] font-extrabold truncate">{td.displayLabel}</div>
-                          <div className="text-[10px] text-slate-500 truncate">{td.tagline}</div>
+                          <div className="text-[11px] font-extrabold truncate">
+                            {isVi ? td.displayLabelVi || td.displayLabel : td.displayLabel}
+                          </div>
+                          <div className="text-[10px] text-slate-500 truncate">
+                            {isVi ? td.taglineVi || td.tagline : td.tagline}
+                          </div>
                         </div>
                       </button>
                     );
@@ -778,7 +842,10 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B7A75] inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Bookings Detected on Nomadix for {city || 'Trip'}
+                      <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+                      {isVi
+                        ? `Đã phát hiện đặt chỗ Nomadix cho ${city || 'chuyến đi'}`
+                        : `Bookings Detected on Nomadix for ${city || 'Trip'}`}
                     </span>
                   </div>
                   {bookingMatch.arrivalFlight && (
@@ -796,12 +863,14 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                             {bookingMatch.arrivalFlight.flight?.airlineName} {bookingMatch.arrivalFlight.flight?.flightNumber}
                           </span>{' '}
                           <span className="text-slate-500">
-                            ({bookingMatch.arrivalFlight.flight?.origin} → {bookingMatch.arrivalFlight.flight?.destination}) · PNR{' '}
+                            ({bookingMatch.arrivalFlight.flight?.origin} → {bookingMatch.arrivalFlight.flight?.destination}) · {isVi ? 'Mã' : 'PNR'}{' '}
                             <strong className="font-mono">{bookingMatch.arrivalFlight.pnr}</strong>
                           </span>
                         </div>
                       </div>
-                      <span className="text-[10px] font-bold text-[#0B7A75] shrink-0">Adjusts Day 1</span>
+                      <span className="text-[10px] font-bold text-[#0B7A75] shrink-0">
+                        {isVi ? 'Điều chỉnh Ngày 1' : 'Adjusts Day 1'}
+                      </span>
                     </label>
                   )}
                   {bookingMatch.returnFlight && (
@@ -816,15 +885,17 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         <Plane className="w-3.5 h-3.5 text-[#0E1B2C] dark:text-slate-300 shrink-0" />
                         <div className="truncate">
                           <span className="font-extrabold">
-                            Return {bookingMatch.returnFlight.flight?.flightNumber}
+                            {isVi ? 'Chuyến về' : 'Return'} {bookingMatch.returnFlight.flight?.flightNumber}
                           </span>{' '}
                           <span className="text-slate-500">
-                            ({bookingMatch.returnFlight.flight?.origin} → {bookingMatch.returnFlight.flight?.destination}) · PNR{' '}
+                            ({bookingMatch.returnFlight.flight?.origin} → {bookingMatch.returnFlight.flight?.destination}) · {isVi ? 'Mã' : 'PNR'}{' '}
                             <strong className="font-mono">{bookingMatch.returnFlight.pnr}</strong>
                           </span>
                         </div>
                       </div>
-                      <span className="text-[10px] font-bold text-slate-500 shrink-0">Adjusts Final Day</span>
+                      <span className="text-[10px] font-bold text-slate-500 shrink-0">
+                        {isVi ? 'Điều chỉnh Ngày cuối' : 'Adjusts Final Day'}
+                      </span>
                     </label>
                   )}
                   {bookingMatch.hotelBooking && (
@@ -840,11 +911,13 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         <div className="truncate">
                           <span className="font-extrabold">{bookingMatch.hotelBooking.hotel?.name}</span>{' '}
                           <span className="text-slate-500">
-                            · Voucher <strong className="font-mono">{bookingMatch.hotelBooking.voucherCode}</strong>
+                            · {isVi ? 'Mã voucher' : 'Voucher'} <strong className="font-mono">{bookingMatch.hotelBooking.voucherCode}</strong>
                           </span>
                         </div>
                       </div>
-                      <span className="text-[10px] font-bold text-[#0B7A75] shrink-0">Base Hub</span>
+                      <span className="text-[10px] font-bold text-[#0B7A75] shrink-0">
+                        {isVi ? 'Điểm lưu trú chính' : 'Base Hub'}
+                      </span>
                     </label>
                   )}
                 </div>
@@ -858,31 +931,47 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A75]">
-                        Travel Readiness
+                        {isVi ? 'Sẵn sàng khởi hành' : 'Travel Readiness'}
                       </div>
                       <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
-                        Have you booked your {(!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking) ? 'flights & hotel' : !bookingMatch.arrivalFlight ? 'flight' : 'hotel'} for {city || 'this trip'} yet?
+                        {isVi
+                          ? `Bạn đã đặt ${
+                              !bookingMatch.arrivalFlight && !bookingMatch.hotelBooking
+                                ? 'vé máy bay & khách sạn'
+                                : !bookingMatch.arrivalFlight
+                                ? 'vé máy bay'
+                                : 'khách sạn'
+                            } cho ${city || 'chuyến đi này'} chưa?`
+                          : `Have you booked your ${
+                              !bookingMatch.arrivalFlight && !bookingMatch.hotelBooking
+                                ? 'flights & hotel'
+                                : !bookingMatch.arrivalFlight
+                                ? 'flight'
+                                : 'hotel'
+                            } for ${city || 'this trip'} yet?`}
                       </div>
                     </div>
                     <span className="text-[10px] font-semibold text-slate-500">
-                      Book right here without leaving your plan
+                      {isVi
+                        ? 'Đặt ngay tại đây mà không rời khỏi kế hoạch'
+                        : 'Book right here without leaving your plan'}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {!bookingMatch.arrivalFlight && (
                       <>
                         <select
-                          aria-label="Origin airport"
+                          aria-label={isVi ? 'Sân bay khởi hành' : 'Origin airport'}
                           data-testid="web-wizard-origin-select"
                           value={originAirport}
                           onChange={(e) => setOriginAirport(e.target.value)}
                           className="h-9 px-2.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-[11px] font-bold"
                         >
-                          <option value="SGN">From SGN (Ho Chi Minh)</option>
-                          <option value="HAN">From HAN (Hanoi)</option>
-                          <option value="DAD">From DAD (Da Nang)</option>
-                          <option value="SIN">From SIN (Singapore)</option>
-                          <option value="BKK">From BKK (Bangkok)</option>
+                          <option value="SGN">{isVi ? 'Từ SGN (TP. Hồ Chí Minh)' : 'From SGN (Ho Chi Minh)'}</option>
+                          <option value="HAN">{isVi ? 'Từ HAN (Hà Nội)' : 'From HAN (Hanoi)'}</option>
+                          <option value="DAD">{isVi ? 'Từ DAD (Đà Nẵng)' : 'From DAD (Da Nang)'}</option>
+                          <option value="SIN">{isVi ? 'Từ SIN (Singapore)' : 'From SIN (Singapore)'}</option>
+                          <option value="BKK">{isVi ? 'Từ BKK (Bangkok)' : 'From BKK (Bangkok)'}</option>
                         </select>
                         <button
                           type="button"
@@ -891,7 +980,11 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                           className="h-9 px-3.5 rounded-xl bg-[#0E1B2C] hover:bg-[#192D46] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
                         >
                           <Plane className="w-3.5 h-3.5" />
-                          <span>Quick Book Flight ({originAirport} → {resolveCityIataCode(city)})</span>
+                          <span>
+                            {isVi
+                              ? `Đặt nhanh vé máy bay (${originAirport} → ${resolveCityIataCode(city)})`
+                              : `Quick Book Flight (${originAirport} → ${resolveCityIataCode(city)})`}
+                          </span>
                         </button>
                       </>
                     )}
@@ -903,7 +996,11 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         className="h-9 px-3.5 rounded-xl border border-[#0B7A75] bg-white dark:bg-[#1C1D21] text-[#0B7A75] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25 text-xs font-extrabold inline-flex items-center gap-1.5"
                       >
                         <Building2 className="w-3.5 h-3.5" />
-                        <span>Quick Book Hotel in {city || 'City'}</span>
+                        <span>
+                          {isVi
+                            ? `Đặt nhanh khách sạn tại ${city || 'thành phố'}`
+                            : `Quick Book Hotel in ${city || 'City'}`}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -916,10 +1013,30 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
           <div className="space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { id: 'hotel' as const, label: 'Hotel', sub: 'Search hotels', Icon: Hotel },
-                { id: 'airbnb' as const, label: 'Airbnb / Loft', sub: 'Apartments', Icon: Home },
-                { id: 'friends' as const, label: 'Friends', sub: 'Private host', Icon: Users },
-                { id: 'skip' as const, label: 'City Center', sub: 'Skip stay for now', Icon: Compass },
+                {
+                  id: 'hotel' as const,
+                  label: isVi ? 'Khách sạn' : 'Hotel',
+                  sub: isVi ? 'Tìm khách sạn' : 'Search hotels',
+                  Icon: Hotel,
+                },
+                {
+                  id: 'airbnb' as const,
+                  label: isVi ? 'Airbnb / Căn hộ' : 'Airbnb / Loft',
+                  sub: isVi ? 'Căn hộ / Homestay' : 'Apartments',
+                  Icon: Home,
+                },
+                {
+                  id: 'friends' as const,
+                  label: isVi ? 'Nhà bạn bè' : 'Friends',
+                  sub: isVi ? 'Ở nhờ nhà người quen' : 'Private host',
+                  Icon: Users,
+                },
+                {
+                  id: 'skip' as const,
+                  label: isVi ? 'Trung tâm TP' : 'City Center',
+                  sub: isVi ? 'Chọn chỗ ở sau' : 'Skip stay for now',
+                  Icon: Compass,
+                },
               ].map((opt) => (
                 <button
                   key={opt.id}
@@ -948,7 +1065,11 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                   value={hotelName}
                   onChange={(e) => setHotelName(e.target.value)}
                   placeholder={
-                    stayMode === 'airbnb'
+                    isVi
+                      ? stayMode === 'airbnb'
+                        ? `Tìm căn hộ hoặc khu vực tại ${city}...`
+                        : `Tên khách sạn tại ${city} (vd: Settha Palace Hotel)`
+                      : stayMode === 'airbnb'
                       ? `Search apartment or area in ${city}...`
                       : `Hotel name in ${city} (e.g. Settha Palace Hotel)`
                   }
@@ -1082,7 +1203,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         : 'border-[#E3E6E0] dark:border-[#2A2D35]'
                     }`}
                   >
-                    {p}
+                    {isVi ? PACE_LABELS[p].vi : PACE_LABELS[p].en}
                   </button>
                 ))}
               </div>
@@ -1105,7 +1226,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                           : 'bg-[#F5F6F2] dark:bg-[#121316] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {v.label}
+                      {isVi ? v.labelVi : v.label}
                     </button>
                   );
                 })}
@@ -1197,28 +1318,36 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-500">
-                Tap highlights in <strong>{city}</strong> to pin them as must-include stops ({selectedSpots.length} picked).
+                {isVi ? (
+                  <>
+                    Chạm vào các điểm nổi bật ở <strong>{city}</strong> để ghim làm điểm phải đi (đã chọn {selectedSpots.length}).
+                  </>
+                ) : (
+                  <>
+                    Tap highlights in <strong>{city}</strong> to pin them as must-include stops ({selectedSpots.length} picked).
+                  </>
+                )}
               </p>
               <div className="flex flex-wrap gap-1">
-                {['All', 'Sights', 'Food', 'Culture', 'Nature', 'Cafes'].map((cat) => (
+                {SPOT_CATEGORY_FILTERS.map((cat) => (
                   <button
-                    key={cat}
+                    key={cat.id}
                     type="button"
-                    onClick={() => setSpotCategoryFilter(cat)}
+                    onClick={() => setSpotCategoryFilter(cat.id)}
                     className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold border transition ${
-                      spotCategoryFilter === cat
+                      spotCategoryFilter === cat.id
                         ? 'bg-[#0E1B2C] text-white border-[#0E1B2C] dark:bg-white dark:text-[#0E1B2C]'
                         : 'bg-[#F5F6F2] dark:bg-[#121316] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-500'
                     }`}
                   >
-                    {cat}
+                    {isVi ? cat.labelVi : cat.labelEn}
                   </button>
                 ))}
               </div>
             </div>
             {isLoadingSpots ? (
               <div className="py-6 text-center text-xs text-slate-500">
-                Discovering real places in {city}...
+                {isVi ? `Đang tìm địa điểm thực tế tại ${city}...` : `Discovering real places in ${city}...`}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pr-1">
@@ -1246,7 +1375,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                             className="w-full h-full object-cover"
                           />
                           <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold">
-                            {spot.category || 'Attraction'}
+                            {localizeSpotCategory(spot.category, isVi)}
                           </span>
                           {spot.rating && (
                             <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-black/65 text-amber-300 text-[10px] font-mono font-bold">
@@ -1271,7 +1400,8 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                             onClick={() => setGallerySpot(spot as WebCuratedSpot)}
                             className="text-[10px] font-bold text-[#0B7A75] inline-flex items-center gap-1 hover:underline"
                           >
-                            <Images className="w-3 h-3" /> Gallery ({spot.gallery.length})
+                            <Images className="w-3 h-3" />{' '}
+                            {isVi ? `Thư viện ảnh (${spot.gallery.length})` : `Gallery (${spot.gallery.length})`}
                           </button>
                         </div>
                       )}
@@ -1283,13 +1413,15 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             {gallerySpot && (
               <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span>{gallerySpot.name} · Photo Preview</span>
+                  <span>
+                    {gallerySpot.name} · {isVi ? 'Xem trước hình ảnh' : 'Photo Preview'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setGallerySpot(null)}
                     className="text-[11px] text-slate-500 hover:text-[#0E1B2C]"
                   >
-                    Close
+                    {isVi ? 'Đóng' : 'Close'}
                   </button>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5">
@@ -1355,44 +1487,62 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                   <span>{t('wizard.boardingHeader')}</span>
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-white/15 font-mono text-[10px] font-bold">
-                  {daysCount}D · {pace}
+                  {isVi ? `${daysCount}N · ${PACE_LABELS[pace].vi}` : `${daysCount}D · ${pace}`}
                 </span>
               </div>
               <div className="p-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-[10px] font-bold uppercase text-slate-400">Trip Title</div>
+                    <div className="text-[10px] font-bold uppercase text-slate-400">
+                      {isVi ? 'Tên chuyến đi' : 'Trip Title'}
+                    </div>
                     <div className="font-extrabold text-sm">
-                      {tripName || `${city} ${daysCount}-Day AI Trip`}
+                      {tripName || (isVi ? `Chuyến đi AI ${city} ${daysCount} ngày` : `${city} ${daysCount}-Day AI Trip`)}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[10px] font-bold uppercase text-slate-400">Destination</div>
+                    <div className="text-[10px] font-bold uppercase text-slate-400">
+                      {isVi ? 'Điểm đến' : 'Destination'}
+                    </div>
                     <div className="font-extrabold text-sm text-[#0B7A75]">
-                      {city} · {effectiveCityCountry}
+                      {city} · {formatCountryDisplay(effectiveCityCountry, isVi)}
                     </div>
                   </div>
                 </div>
                 <div className="border-t border-dashed border-[#E3E6E0] dark:border-[#2A2D35] pt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                   <div>
-                    <span className="block text-slate-400 text-[10px]">Depart</span>
+                    <span className="block text-slate-400 text-[10px]">{isVi ? 'Khởi hành' : 'Depart'}</span>
                     <strong>{startDate}</strong>
                   </div>
                   <div>
-                    <span className="block text-slate-400 text-[10px]">Travelers</span>
-                    <strong>{travelMode === 'solo' ? 1 : travelers} ({travelMode})</strong>
+                    <span className="block text-slate-400 text-[10px]">{isVi ? 'Hành khách' : 'Travelers'}</span>
+                    <strong>
+                      {travelMode === 'solo' ? 1 : travelers} (
+                      {travelMode === 'solo' ? (isVi ? 'Một mình' : 'solo') : isVi ? 'Nhóm' : 'group'})
+                    </strong>
                   </div>
                   <div>
-                    <span className="block text-slate-400 text-[10px]">Base Hub</span>
+                    <span className="block text-slate-400 text-[10px]">{isVi ? 'Điểm lưu trú chính' : 'Base Hub'}</span>
                     <strong>
                       {(stayMode === 'hotel' || stayMode === 'airbnb') && hotelName
                         ? hotelName
+                        : isVi
+                        ? `Trung tâm ${city}`
                         : `${city} City Center`}
                     </strong>
                   </div>
                   <div>
-                    <span className="block text-slate-400 text-[10px]">Must-Include</span>
-                    <strong>{selectedSpots.length} spots · {vibes.slice(0, 2).join(', ') || 'All'}</strong>
+                    <span className="block text-slate-400 text-[10px]">{isVi ? 'Điểm phải đi' : 'Must-Include'}</span>
+                    <strong>
+                      {isVi
+                        ? `${selectedSpots.length} điểm · ${
+                            vibes
+                              .slice(0, 2)
+                              .map((id) => VIBE_OPTIONS.find((v) => v.id === id)?.labelVi || id)
+                              .join(', ') || 'Tất cả'
+                          }`
+                        : `${selectedSpots.length} spots · ${vibes.slice(0, 2).join(', ') || 'All'}`}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -1411,7 +1561,11 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                 type="email"
                 value={companionEmail}
                 onChange={(e) => setCompanionEmail(e.target.value)}
-                placeholder={`Optional co-traveler email (added as ${companionRole})`}
+                placeholder={
+                  isVi
+                    ? 'Email bạn đồng hành (tùy chọn · vai trò Thành viên)'
+                    : `Optional co-traveler email (added as ${companionRole})`
+                }
                 className="w-full h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
               />
             </div>
@@ -1459,10 +1613,14 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
               className="w-full max-w-sm nx-card p-5 space-y-3"
             >
               <h3 className="text-sm font-extrabold">
-                Does {hotelName.trim() || `your stay in ${city}`} provide breakfast?
+                {isVi
+                  ? `${hotelName.trim() || `Chỗ ở của bạn tại ${city}`} có kèm bữa sáng không?`
+                  : `Does ${hotelName.trim() || `your stay in ${city}`} provide breakfast?`}
               </h3>
               <p className="text-xs text-slate-500">
-                Let AI know so we schedule either Breakfast at your hotel (07:30) or a local morning dining stop, plus Lunch &amp; Dinner every day.
+                {isVi
+                  ? 'Hãy cho AI biết để lịch trình xếp Bữa sáng tại khách sạn (07:30) hoặc quán ăn sáng địa phương, cùng Bữa trưa & Bữa tối mỗi ngày.'
+                  : 'Let AI know so we schedule either Breakfast at your hotel (07:30) or a local morning dining stop, plus Lunch & Dinner every day.'}
               </p>
               <div className="space-y-2 pt-1">
                 <button
@@ -1475,7 +1633,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                   }}
                   className="w-full h-10 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold"
                 >
-                  Yes — Breakfast included at hotel
+                  {isVi ? 'Có — Khách sạn đã bao gồm bữa sáng' : 'Yes — Breakfast included at hotel'}
                 </button>
                 <button
                   type="button"
@@ -1487,7 +1645,9 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                   }}
                   className="w-full h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-extrabold"
                 >
-                  No — Find local breakfast places (3 meals out)
+                  {isVi
+                    ? 'Không — Gợi ý quán ăn sáng địa phương (3 bữa ngoài)'
+                    : 'No — Find local breakfast places (3 meals out)'}
                 </button>
               </div>
             </div>

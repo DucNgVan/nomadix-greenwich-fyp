@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import LucideIcon from '../common/LucideIcon';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT, translateBestTimeSlot, translateCategoryBadge } from '../../stores/language.store';
 
 /**
  * Full-Screen Direct Itinerary Swap Modal.
@@ -30,6 +31,7 @@ export default function SwapStopModal({
   onCommitEdit,
   onClose,
 }) {
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -42,7 +44,7 @@ export default function SwapStopModal({
 
   const tripId = trip?.id || trip?._id || '';
   const targetStopId = targetStop?.id || '';
-  const targetStopName = targetStop?.name || targetStop?.title || 'Selected Stop';
+  const targetStopName = targetStop?.name || targetStop?.title || (language === 'vi' ? 'Điểm đã chọn' : 'Selected Stop');
 
   useEffect(() => {
     if (!visible) return;
@@ -145,16 +147,16 @@ export default function SwapStopModal({
           <View style={[styles.header, { borderBottomColor: borderColor }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrow, { color: mutedColor }]}>
-                EDIT DAY {dayNumber} · AUTO-OPTIMIZES MAP
+                {language === 'vi' ? `SỬA NGÀY ${dayNumber} · TỰ ĐỘNG TỐI ƯU BẢN ĐỒ` : `EDIT DAY ${dayNumber} · AUTO-OPTIMIZES MAP`}
               </Text>
               <Text style={[styles.title, { color: textColor }]} numberOfLines={1}>
-                Replace {targetStopName}
+                {language === 'vi' ? `Thay thế ${targetStopName}` : `Replace ${targetStopName}`}
               </Text>
             </View>
             <TouchableOpacity
               testID="swap-stop-close-btn"
               accessibilityRole="button"
-              accessibilityLabel="Close swap stop"
+              accessibilityLabel={language === 'vi' ? 'Đóng đổi điểm dừng' : 'Close swap stop'}
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               style={[styles.closeBtn, { backgroundColor: surfaceBg, borderColor }]}
@@ -171,7 +173,11 @@ export default function SwapStopModal({
                 testID="swap-stop-search-input"
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search any place or spot from another day..."
+                placeholder={
+                  language === 'vi'
+                    ? 'Tìm địa điểm bất kỳ hoặc điểm từ ngày khác...'
+                    : 'Search any place or spot from another day...'
+                }
                 placeholderTextColor={mutedColor}
                 style={[styles.searchInput, { color: textColor }]}
               />
@@ -198,11 +204,15 @@ export default function SwapStopModal({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 6 }}>
                 <LucideIcon name="compass" size={16} color="#2563EB" />
                 <Text style={{ fontSize: 13.5, fontWeight: '800', color: textColor, flex: 1 }}>
-                  {conflictChoiceStop.name} is on Day {conflictChoiceStop.sourceDayNumber}
+                  {language === 'vi'
+                    ? `${conflictChoiceStop.name} đang ở Ngày ${conflictChoiceStop.sourceDayNumber}`
+                    : `${conflictChoiceStop.name} is on Day ${conflictChoiceStop.sourceDayNumber}`}
                 </Text>
               </View>
               <Text style={{ fontSize: 12, color: mutedColor, lineHeight: 17, marginBottom: 10 }}>
-                Choose how to handle this without duplicating places across your itinerary:
+                {language === 'vi'
+                  ? 'Chọn cách xử lý để không bị trùng điểm đến trong lịch trình của bạn:'
+                  : 'Choose how to handle this without duplicating places across your itinerary:'}
               </Text>
 
               <TouchableOpacity
@@ -220,10 +230,14 @@ export default function SwapStopModal({
                 style={[styles.choicePrimaryBtn, { backgroundColor: primaryBg }]}
               >
                 <Text style={{ fontSize: 13, fontWeight: '800', color: primaryText }}>
-                  Swap Day {dayNumber} ↔ Day {conflictChoiceStop.sourceDayNumber} (Recommended)
+                  {language === 'vi'
+                    ? `Hoán đổi Ngày ${dayNumber} ↔ Ngày ${conflictChoiceStop.sourceDayNumber} (Khuyên dùng)`
+                    : `Swap Day ${dayNumber} ↔ Day ${conflictChoiceStop.sourceDayNumber} (Recommended)`}
                 </Text>
                 <Text style={{ fontSize: 11, color: isDark ? '#475569' : '#CBD5E1', marginTop: 2 }}>
-                  Moves {targetStopName} to Day {conflictChoiceStop.sourceDayNumber} &amp; re-optimizes both routes
+                  {language === 'vi'
+                    ? `Chuyển ${targetStopName} sang Ngày ${conflictChoiceStop.sourceDayNumber} & tối ưu lại cả hai tuyến`
+                    : `Moves ${targetStopName} to Day ${conflictChoiceStop.sourceDayNumber} & re-optimizes both routes`}
                 </Text>
               </TouchableOpacity>
 
@@ -242,7 +256,9 @@ export default function SwapStopModal({
                 style={[styles.choiceSecondaryBtn, { backgroundColor: sheetBg, borderColor }]}
               >
                 <Text style={{ fontSize: 12.5, fontWeight: '800', color: textColor }}>
-                  Move to Day {dayNumber} &amp; Remove {targetStopName}
+                  {language === 'vi'
+                    ? `Chuyển sang Ngày ${dayNumber} & Xóa ${targetStopName}`
+                    : `Move to Day ${dayNumber} & Remove ${targetStopName}`}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -264,7 +280,7 @@ export default function SwapStopModal({
             {otherDayStops.length > 0 ? (
               <View style={{ gap: 8 }}>
                 <Text style={[styles.sectionHeader, { color: mutedColor }]}>
-                  IN YOUR TRIP (OTHER DAYS)
+                  {language === 'vi' ? 'TRONG CHUYẾN ĐI (NGÀY KHÁC)' : 'IN YOUR TRIP (OTHER DAYS)'}
                 </Text>
                 {otherDayStops.map((st) => (
                   <TouchableOpacity
@@ -277,15 +293,19 @@ export default function SwapStopModal({
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <View style={styles.otherDayPill}>
-                          <Text style={styles.otherDayPillText}>Day {st.sourceDayNumber}</Text>
+                          <Text style={styles.otherDayPillText}>
+                            {t('plan.dayLabel')} {st.sourceDayNumber}
+                          </Text>
                         </View>
                         <Text style={[styles.stopName, { color: textColor }]} numberOfLines={1}>
                           {st.name}
                         </Text>
                       </View>
                       <Text style={[styles.stopMeta, { color: mutedColor }]}>
-                        {st.category || 'Sights'}
-                        {typeof st.detourKm === 'number' ? ` · +${st.detourKm} km corridor` : ''}
+                        {translateCategoryBadge(st.category || 'Sights', t)}
+                        {typeof st.detourKm === 'number'
+                          ? ` · +${st.detourKm} km ${language === 'vi' ? 'cung đường' : 'corridor'}`
+                          : ''}
                       </Text>
                     </View>
                     <LucideIcon name="arrow-right" size={16} color={mutedColor} />
@@ -297,11 +317,13 @@ export default function SwapStopModal({
             {/* Group 2: Nearby Corridor Alternatives (Not in Trip yet) */}
             <View style={{ gap: 8 }}>
               <Text style={[styles.sectionHeader, { color: mutedColor }]}>
-                NEARBY ALONG THIS ROUTE
+                {language === 'vi' ? 'GẦN CUNG ĐƯỜNG NÀY' : 'NEARBY ALONG THIS ROUTE'}
               </Text>
               {nearbyAlternatives.length === 0 && !loading ? (
                 <Text style={{ fontSize: 12.5, color: mutedColor }}>
-                  No additional nearby suggestions matched. Search any destination above to add it directly.
+                  {language === 'vi'
+                    ? 'Không tìm thấy thêm gợi ý lân cận phù hợp. Tìm bất kỳ địa điểm nào ở trên để thêm trực tiếp.'
+                    : 'No additional nearby suggestions matched. Search any destination above to add it directly.'}
                 </Text>
               ) : (
                 nearbyAlternatives.map((alt) => (
@@ -318,13 +340,15 @@ export default function SwapStopModal({
                         {alt.name}
                       </Text>
                       <Text style={[styles.stopMeta, { color: mutedColor }]}>
-                        {alt.category || 'Sights'} · +{alt.detourKm ?? 0.8} km
-                        {alt.bestTimeToVisit ? ` · Best ${alt.bestTimeToVisit}` : ''}
+                        {translateCategoryBadge(alt.category || 'Sights', t)} · +{alt.detourKm ?? 0.8} km
+                        {alt.bestTimeToVisit
+                          ? ` · ${t('plan.bestPrefix')} ${translateBestTimeSlot(alt.bestTimeToVisit, language)}`
+                          : ''}
                       </Text>
                     </View>
                     <View style={[styles.useChip, { backgroundColor: primaryBg }]}>
                       <Text style={{ fontSize: 11.5, fontWeight: '800', color: primaryText }}>
-                        Replace
+                        {t('plan.replace')}
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -341,9 +365,11 @@ export default function SwapStopModal({
                 >
                   <LucideIcon name="map-pin" size={16} color={textColor} />
                   <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: textColor }}>
-                    Replace with &quot;{query.trim()}&quot;
+                    {language === 'vi' ? `Thay bằng "${query.trim()}"` : `Replace with "${query.trim()}"`}
                   </Text>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>Use</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>
+                    {language === 'vi' ? 'Chọn' : 'Use'}
+                  </Text>
                 </TouchableOpacity>
               ) : null}
             </View>

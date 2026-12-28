@@ -39,19 +39,40 @@ import apiClient from '../../api/client';
 import FlightTicketCard from '../../components/booking/FlightTicketCard';
 
 const QUICK_ROUTES = [
-  { label: 'SGN ⇄ HAN', origin: 'SGN', originName: 'Ho Chi Minh City', dest: 'HAN', destName: 'Hanoi' },
-  { label: 'HAN ⇄ DAD', origin: 'HAN', originName: 'Hanoi', dest: 'DAD', destName: 'Da Nang' },
-  { label: 'SGN ⇄ DAD', origin: 'SGN', originName: 'Ho Chi Minh City', dest: 'DAD', destName: 'Da Nang' },
-  { label: 'SGN ⇄ SIN', origin: 'SGN', originName: 'Ho Chi Minh City', dest: 'SIN', destName: 'Singapore' },
-  { label: 'HAN ⇄ NRT', origin: 'HAN', originName: 'Hanoi', dest: 'NRT', destName: 'Tokyo' },
-  { label: 'SGN ⇄ CDG', origin: 'SGN', originName: 'Ho Chi Minh City', dest: 'CDG', destName: 'Paris' },
-  { label: 'SGN ⇄ DXB', origin: 'SGN', originName: 'Ho Chi Minh City', dest: 'DXB', destName: 'Dubai' },
+  { label: 'SGN ⇄ HAN', origin: 'SGN', originNameEn: 'Ho Chi Minh City', originNameVi: 'TP. Hồ Chí Minh', dest: 'HAN', destNameEn: 'Hanoi', destNameVi: 'Hà Nội' },
+  { label: 'HAN ⇄ DAD', origin: 'HAN', originNameEn: 'Hanoi', originNameVi: 'Hà Nội', dest: 'DAD', destNameVi: 'Đà Nẵng', destNameEn: 'Da Nang' },
+  { label: 'SGN ⇄ DAD', origin: 'SGN', originNameEn: 'Ho Chi Minh City', originNameVi: 'TP. Hồ Chí Minh', dest: 'DAD', destNameEn: 'Da Nang', destNameVi: 'Đà Nẵng' },
+  { label: 'SGN ⇄ SIN', origin: 'SGN', originNameEn: 'Ho Chi Minh City', originNameVi: 'TP. Hồ Chí Minh', dest: 'SIN', destNameEn: 'Singapore', destNameVi: 'Singapore' },
+  { label: 'HAN ⇄ NRT', origin: 'HAN', originNameEn: 'Hanoi', originNameVi: 'Hà Nội', dest: 'NRT', destNameEn: 'Tokyo', destNameVi: 'Tokyo' },
+  { label: 'SGN ⇄ CDG', origin: 'SGN', originNameEn: 'Ho Chi Minh City', originNameVi: 'TP. Hồ Chí Minh', dest: 'CDG', destNameEn: 'Paris', destNameVi: 'Paris' },
+  { label: 'SGN ⇄ DXB', origin: 'SGN', originNameEn: 'Ho Chi Minh City', originNameVi: 'TP. Hồ Chí Minh', dest: 'DXB', destNameEn: 'Dubai', destNameVi: 'Dubai' },
 ];
 
 const FARE_TIERS = [
-  { id: 'SAVER', label: 'Economy Saver', multiplier: 1, perks: '1 cabin bag (7kg) · Standard seat' },
-  { id: 'FLEX', label: 'Economy Flex', multiplier: 1.15, perks: '1 checked bag (23kg) · Free date change' },
-  { id: 'BUSINESS', label: 'Business Class', multiplier: 1.85, perks: 'Lounge access · 2 checked bags · Priority' },
+  {
+    id: 'SAVER',
+    labelEn: 'Economy Saver',
+    labelVi: 'Phổ thông Tiết kiệm',
+    multiplier: 1,
+    perksEn: '1 cabin bag (7kg) · Standard seat',
+    perksVi: '1 hành lý xách tay (7kg) · Ghế tiêu chuẩn',
+  },
+  {
+    id: 'FLEX',
+    labelEn: 'Economy Flex',
+    labelVi: 'Phổ thông Linh hoạt',
+    multiplier: 1.15,
+    perksEn: '1 checked bag (23kg) · Free date change',
+    perksVi: '1 hành lý ký gửi (23kg) · Đổi ngày miễn phí',
+  },
+  {
+    id: 'BUSINESS',
+    labelEn: 'Business Class',
+    labelVi: 'Hạng Thương gia',
+    multiplier: 1.85,
+    perksEn: 'Lounge access · 2 checked bags · Priority',
+    perksVi: 'Phòng chờ thương gia · 2 kiện ký gửi · Ưu tiên',
+  },
 ];
 
 const SEAT_ROWS = [1, 2, 3, 4, 8, 9, 10, 11, 12, 14, 15, 16];
@@ -148,11 +169,11 @@ const FALLBACK_DIRECT_ROUTES: PopularDirectRoute[] = [
   },
 ];
 
-const formatDealDuration = (minutes?: number): string => {
-  if (!minutes && minutes !== 0) return '1h 30m';
+const formatDealDuration = (minutes?: number, isVi = false): string => {
+  if (!minutes && minutes !== 0) return isVi ? '1g 30p' : '1h 30m';
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return `${h}h ${m}m`;
+  return isVi ? `${h}g ${m}p` : `${h}h ${m}m`;
 };
 
 const formatDealPrice = (priceObj?: { amount: number; currency: string } | number): string => {
@@ -163,7 +184,8 @@ const formatDealPrice = (priceObj?: { amount: number; currency: string } | numbe
 };
 
 export default function FlightsPage() {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
   const navigate = useNavigate();
@@ -366,7 +388,7 @@ export default function FlightsPage() {
         flight: selectedFlight,
         passengers: [
           {
-            fullName: passengerName || authUser?.fullName || 'Traveler',
+            fullName: passengerName || authUser?.fullName || (isVi ? 'Du khách' : 'Traveler'),
             email: passengerEmail || authUser?.email,
             seat: selectedSeat,
           },
@@ -396,15 +418,18 @@ export default function FlightsPage() {
       }
       setConfirmedPnr(pnr);
     } catch (err: unknown) {
-      setCheckoutPayError((err as Error)?.message || 'Payment failed. Please try again.');
+      setCheckoutPayError(
+        (err as Error)?.message ||
+          (isVi ? 'Thanh toán thất bại. Vui lòng thử lại.' : 'Payment failed. Please try again.')
+      );
     }
   };
 
   const handleSelectQuickRoute = (route: (typeof QUICK_ROUTES)[number]) => {
     setOriginCode(route.origin);
     setDestCode(route.dest);
-    setOriginQuery(`${route.origin} · ${route.originName}`);
-    setDestQuery(`${route.dest} · ${route.destName}`);
+    setOriginQuery(`${route.origin} · ${isVi ? route.originNameVi : route.originNameEn}`);
+    setDestQuery(`${route.dest} · ${isVi ? route.destNameVi : route.destNameEn}`);
     setActiveAirportField(null);
     searchFlights({
       origin: route.origin,
@@ -415,10 +440,22 @@ export default function FlightsPage() {
     });
   };
 
+  const localizeFlightCity = (cityName?: string): string => {
+    const raw = String(cityName || '').trim();
+    if (!raw || !isVi) return raw;
+    const map: Record<string, string> = {
+      'Ho Chi Minh City': 'TP. Hồ Chí Minh',
+      'Da Nang': 'Đà Nẵng',
+      'Phu Quoc': 'Phú Quốc',
+      Hanoi: 'Hà Nội',
+    };
+    return map[raw] || raw;
+  };
+
   const resolveCityLabel = (code: string, fallbackCity?: string): string => {
-    if (fallbackCity) return `${code} · ${fallbackCity}`;
+    if (fallbackCity) return `${code} · ${localizeFlightCity(fallbackCity)}`;
     const matched = searchLocalAirports(code, 'ALL').find((a) => a.code === code);
-    return matched ? `${code} · ${matched.city}` : code;
+    return matched ? `${code} · ${localizeFlightCity(matched.city)}` : code;
   };
 
   const handleSelectTrendingDeal = (deal: FlightDiscoveryDeal) => {
@@ -474,7 +511,15 @@ export default function FlightsPage() {
           className="rounded-2xl border border-[#0B7A75]/40 bg-emerald-50/60 dark:bg-emerald-950/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2"
         >
           <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
-            Booking flight for your <span className="text-[#0B7A75]">{planBookingFlow.destinationCity}</span> trip ({planBookingFlow.startDate})
+            {isVi ? (
+              <>
+                Đang đặt vé máy bay cho chuyến đi <span className="text-[#0B7A75]">{planBookingFlow.destinationCity}</span> ({planBookingFlow.startDate})
+              </>
+            ) : (
+              <>
+                Booking flight for your <span className="text-[#0B7A75]">{planBookingFlow.destinationCity}</span> trip ({planBookingFlow.startDate})
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -606,7 +651,7 @@ export default function FlightsPage() {
                         : 'bg-white dark:bg-[#1C1D21] text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {reg.label}
+                    {isVi ? reg.labelVi : reg.label}
                   </button>
                 ))}
               </div>
@@ -615,7 +660,7 @@ export default function FlightsPage() {
                 onClick={() => setActiveAirportField(null)}
                 className="text-xs font-bold text-slate-500 hover:text-slate-800"
               >
-                Done
+                {isVi ? 'Xong' : 'Done'}
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto">
@@ -676,7 +721,7 @@ export default function FlightsPage() {
             >
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <option key={n} value={n}>
-                  {n} {n === 1 ? 'Adult' : 'Adults'}
+                  {isVi ? `${n} người lớn` : `${n} ${n === 1 ? 'Adult' : 'Adults'}`}
                 </option>
               ))}
             </select>
@@ -690,10 +735,12 @@ export default function FlightsPage() {
               onChange={(e) => setCabinClass(e.target.value)}
               className="w-full h-11 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold"
             >
-              <option value="ECONOMY">Economy</option>
-              <option value="PREMIUM_ECONOMY">Premium Economy</option>
-              <option value="BUSINESS">Business</option>
-              <option value="FIRST">First Class</option>
+              <option value="ECONOMY">{t('flights.cabinEconomy')}</option>
+              <option value="PREMIUM_ECONOMY">
+                {isVi ? 'Phổ thông đặc biệt' : 'Premium Economy'}
+              </option>
+              <option value="BUSINESS">{t('flights.cabinBusiness')}</option>
+              <option value="FIRST">{t('flights.cabinFirst')}</option>
             </select>
           </div>
           <button
@@ -736,7 +783,7 @@ export default function FlightsPage() {
                 onClick={() => setMaxPrice(null)}
                 className="px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800"
               >
-                Max {formatDisplayMoney(maxPrice, 'VND')} ×
+                {isVi ? 'Tối đa' : 'Max'} {formatDisplayMoney(maxPrice, 'VND')} ×
               </button>
             )}
           </div>
@@ -830,7 +877,7 @@ export default function FlightsPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#1C1D21] border border-[#E3E6E0] dark:border-[#2A2D35] text-[11px] font-extrabold tracking-wide text-[#0E1B2C] dark:text-white hover:border-[#0B7A75] transition"
               >
                 <RefreshCw className={`w-3 h-3 text-[#0B7A75] ${isLoadingDiscovery ? 'animate-spin' : ''}`} />
-                <span>LIVE NDC</span>
+                <span>{isVi ? 'GIÁ TRỰC TIẾP NDC' : 'LIVE NDC'}</span>
               </button>
             </div>
 
@@ -857,10 +904,21 @@ export default function FlightsPage() {
                   ))
                 : visibleTrendingDeals.map((deal) => {
                     const dealKey = deal.id || `${deal.origin}-${deal.destination}`;
-                    const badgeText = deal.badgeLabel || 'HOT DEAL';
+                    const rawBadgeText = deal.badgeLabel || 'HOT DEAL';
+                    const badgeText = !isVi
+                      ? rawBadgeText
+                      : rawBadgeText === 'HOT DEAL'
+                      ? 'ƯU ĐÃI HOT'
+                      : rawBadgeText === 'DIRECT NDC'
+                      ? 'BAY THẲNG NDC'
+                      : rawBadgeText === 'LIVE FARE'
+                      ? 'GIÁ TRỰC TIẾP'
+                      : rawBadgeText.startsWith('SAVE ')
+                      ? rawBadgeText.replace(/^SAVE\s+/i, 'GIẢM ')
+                      : rawBadgeText;
                     const isHotBadge =
-                      badgeText.toUpperCase().includes('HOT') ||
-                      badgeText.toUpperCase().includes('SAVE');
+                      rawBadgeText.toUpperCase().includes('HOT') ||
+                      rawBadgeText.toUpperCase().includes('SAVE');
                     return (
                       <button
                         key={dealKey}
@@ -875,7 +933,7 @@ export default function FlightsPage() {
                             {deal.airlineLogo ? (
                               <img
                                 src={deal.airlineLogo}
-                                alt={deal.airlineName || deal.airlineCode || 'Airline'}
+                                alt={deal.airlineName || deal.airlineCode || (isVi ? 'Hãng bay' : 'Airline')}
                                 className="w-5 h-5 rounded bg-white object-contain p-0.5 shrink-0"
                               />
                             ) : (
@@ -884,7 +942,7 @@ export default function FlightsPage() {
                               </span>
                             )}
                             <span className="text-xs font-bold text-white/95 truncate">
-                              {deal.airlineName || 'Partner Carrier'}
+                              {deal.airlineName || (isVi ? 'Hãng đối tác' : 'Partner Carrier')}
                             </span>
                           </div>
                           <span
@@ -914,9 +972,14 @@ export default function FlightsPage() {
                             </span>
                           </div>
                           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
-                            {deal.city || deal.destination} · {formatDealDuration(deal.durationMinutes)} ·{' '}
+                            {localizeFlightCity(deal.city) || deal.destination} ·{' '}
+                            {formatDealDuration(deal.durationMinutes, isVi)} ·{' '}
                             {deal.stops === 0 || deal.stops === undefined
-                              ? 'Direct'
+                              ? isVi
+                                ? 'Bay thẳng'
+                                : 'Direct'
+                              : isVi
+                              ? `${deal.stops} điểm dừng`
                               : `${deal.stops} stop`}
                           </p>
                         </div>
@@ -970,7 +1033,7 @@ export default function FlightsPage() {
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1C1D21] border border-[#E3E6E0] dark:border-[#2A2D35] text-[10px] font-black tracking-wider text-slate-600 dark:text-slate-300">
-                NON-STOP
+                {isVi ? 'BAY THẲNG' : 'NON-STOP'}
               </span>
             </div>
 
@@ -1002,12 +1065,12 @@ export default function FlightsPage() {
                             {route.origin} ⇄ {destCodeVal}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[9px] font-black tracking-wider">
-                            NON-STOP
+                            {isVi ? 'BAY THẲNG' : 'NON-STOP'}
                           </span>
                         </div>
 
                         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
-                          {route.city || destCodeVal} · {formatDealDuration(route.durationMinutes)}
+                          {localizeFlightCity(route.city) || destCodeVal} · {formatDealDuration(route.durationMinutes, isVi)}
                         </p>
 
                         <div className="pt-2.5 border-t border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between gap-2">
@@ -1043,7 +1106,7 @@ export default function FlightsPage() {
                   {selectedFlight.airlineName} · {selectedFlight.flightNumber}
                 </p>
                 <h2 className="text-lg font-extrabold">
-                  {selectedFlight.origin} → {selectedFlight.destination} Checkout
+                  {selectedFlight.origin} → {selectedFlight.destination} · {isVi ? 'Thanh toán' : 'Checkout'}
                 </h2>
               </div>
               <button
@@ -1061,7 +1124,11 @@ export default function FlightsPage() {
                 <div>
                   <h3 className="text-xl font-extrabold">{t('flights.ticketIssued')}</h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    PNR Reference: <span className="font-mono font-black text-[#0E1B2C] dark:text-white">{confirmedPnr}</span> · Seat {selectedSeat}
+                    {isVi ? 'Mã đặt chỗ (PNR):' : 'PNR Reference:'}{' '}
+                    <span className="font-mono font-black text-[#0E1B2C] dark:text-white">
+                      {confirmedPnr}
+                    </span>{' '}
+                    · {isVi ? 'Ghế' : 'Seat'} {selectedSeat}
                   </p>
                 </div>
                 <div className="max-w-sm mx-auto rounded-2xl bg-[#0E1B2C] text-white p-4 text-left space-y-2">
@@ -1076,7 +1143,10 @@ export default function FlightsPage() {
                   </div>
                   <div className="flex justify-between text-xs text-slate-300 pt-2 border-t border-white/15">
                     <span>{passengerName || authUser?.fullName}</span>
-                    <span>Seat {selectedSeat} · {formatDisplayMoney(computedTotal, selectedFlight.price?.currency || 'VND')}</span>
+                    <span>
+                      {isVi ? 'Ghế' : 'Seat'} {selectedSeat} ·{' '}
+                      {formatDisplayMoney(computedTotal, selectedFlight.price?.currency || 'VND')}
+                    </span>
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -1155,8 +1225,12 @@ export default function FlightsPage() {
                         }`}
                       >
                         <div>
-                          <div className="text-sm font-extrabold">{tier.label}</div>
-                          <div className="text-xs text-slate-500 mt-0.5">{tier.perks}</div>
+                          <div className="text-sm font-extrabold">
+                            {isVi ? tier.labelVi : tier.labelEn}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5">
+                            {isVi ? tier.perksVi : tier.perksEn}
+                          </div>
                         </div>
                         <div className="font-mono text-sm font-extrabold text-[#0B7A75]">
                           {formatDisplayMoney(Number(selectedFlight.price?.amount || 0) * tier.multiplier, selectedFlight.price?.currency || 'VND')}
@@ -1197,8 +1271,13 @@ export default function FlightsPage() {
                 {checkoutStep === 3 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span>Airbus A321 Cabin · Selected: <strong className="font-mono text-[#0B7A75]">{selectedSeat}</strong></span>
-                      <span className="text-slate-500">Seat Fee: {formatDisplayMoney(seatFee, 'VND')}</span>
+                      <span>
+                        {isVi ? 'Khoang Airbus A321 · Đã chọn:' : 'Airbus A321 Cabin · Selected:'}{' '}
+                        <strong className="font-mono text-[#0B7A75]">{selectedSeat}</strong>
+                      </span>
+                      <span className="text-slate-500">
+                        {isVi ? 'Phí chọn ghế:' : 'Seat Fee:'} {formatDisplayMoney(seatFee, 'VND')}
+                      </span>
                     </div>
                     <div
                       data-testid="web-seat-map-grid"
@@ -1302,7 +1381,9 @@ export default function FlightsPage() {
                               </div>
                             </div>
                             {card.isDefault && (
-                              <span className="text-[10px] font-extrabold text-[#0B7A75]">Default</span>
+                              <span className="text-[10px] font-extrabold text-[#0B7A75]">
+                                {isVi ? 'Mặc định' : 'Default'}
+                              </span>
                             )}
                           </button>
                         ))}
@@ -1344,7 +1425,11 @@ export default function FlightsPage() {
                               onClick={async () => {
                                 const candidate = newCardNumber.trim() || '4242424242424242';
                                 if (!isValidLuhnCard(candidate)) {
-                                  setCheckoutPayError('Invalid card number (Luhn check failed).');
+                                  setCheckoutPayError(
+                                    isVi
+                                      ? 'Số thẻ không hợp lệ (kiểm tra Luhn thất bại).'
+                                      : 'Invalid card number (Luhn check failed).'
+                                  );
                                   return;
                                 }
                                 setCheckoutPayError(null);
@@ -1365,7 +1450,10 @@ export default function FlightsPage() {
                                   setShowAddCard(false);
                                   setNewCardNumber('');
                                 } catch (err: unknown) {
-                                  setCheckoutPayError((err as Error)?.message || 'Unable to save card.');
+                                  setCheckoutPayError(
+                                    (err as Error)?.message ||
+                                      (isVi ? 'Không thể lưu thẻ.' : 'Unable to save card.')
+                                  );
                                 }
                               }}
                               className="px-3 py-1.5 rounded-lg bg-[#0E1B2C] text-white text-xs font-bold"

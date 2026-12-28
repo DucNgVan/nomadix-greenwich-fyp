@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useT } from '../../stores/language.store';
 
 interface NomadixLoadingScreenProps {
   progress?: number;
@@ -6,7 +7,8 @@ interface NomadixLoadingScreenProps {
   loopPreview?: boolean;
 }
 
-const CRITERIA = ['Plan Together', 'Split Fairly', 'Privacy First'] as const;
+const CRITERIA_EN = ['Plan Together', 'Split Fairly', 'Privacy First'] as const;
+const CRITERIA_VI = ['Lên kế hoạch cùng nhau', 'Chia tiền công bằng', 'Ưu tiên riêng tư'] as const;
 
 /**
  * Midnight Minimal Editorial Loading Screen (1:1 parity with Mobile).
@@ -14,9 +16,11 @@ const CRITERIA = ['Plan Together', 'Split Fairly', 'Privacy First'] as const;
  */
 export default function NomadixLoadingScreen({
   progress,
-  message = 'Preparing your journeys...',
+  message,
   loopPreview = false,
 }: NomadixLoadingScreenProps) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const [autoProgress, setAutoProgress] = useState(14);
 
   useEffect(() => {
@@ -33,13 +37,16 @@ export default function NomadixLoadingScreen({
   const rawPct = typeof progress === 'number' ? progress : autoProgress;
   const pct = Math.max(0, Math.min(100, Math.round(rawPct)));
   const ratio = Number((pct / 100).toFixed(4));
+  const criteria = isVi ? CRITERIA_VI : CRITERIA_EN;
+  const displayMessage =
+    message || (isVi ? 'Đang chuẩn bị hành trình của bạn...' : 'Preparing your journeys...');
 
   return (
     <div
       data-testid="nomadix-loading-screen"
       role="status"
       aria-live="polite"
-      aria-label="Loading Nomadix"
+      aria-label={isVi ? 'Đang tải Nomadix' : 'Loading Nomadix'}
       className="min-h-screen w-full bg-[#0E1B2C] text-white flex flex-col items-center justify-center px-6 py-10 select-none"
     >
       <div className="w-full max-w-sm flex flex-col items-center text-center nx-anim-fade-up">
@@ -62,7 +69,7 @@ export default function NomadixLoadingScreen({
           NOMADIX
         </h1>
         <p className="text-[13.5px] font-semibold text-slate-300 mb-5">
-          Travel Together. Split Nothing But Joy.
+          {isVi ? 'Cùng nhau du lịch. Chỉ chia sẻ niềm vui.' : 'Travel Together. Split Nothing But Joy.'}
         </p>
 
         {/* 3 Core App Criteria */}
@@ -70,7 +77,7 @@ export default function NomadixLoadingScreen({
           data-testid="nomadix-loading-criteria"
           className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-white/[0.05] border border-white/[0.09] mb-9"
         >
-          {CRITERIA.map((label, idx) => (
+          {criteria.map((label, idx) => (
             <React.Fragment key={label}>
               {idx > 0 && (
                 <span aria-hidden="true" className="w-1 h-1 rounded-full bg-[#0B7A75]" />
@@ -95,7 +102,7 @@ export default function NomadixLoadingScreen({
               className="w-full h-full rounded-full bg-[#0B7A75] transition-transform duration-200 ease-out"
             />
           </div>
-          <p className="mt-3.5 text-xs font-semibold text-slate-400">{message}</p>
+          <p className="mt-3.5 text-xs font-semibold text-slate-400">{displayMessage}</p>
         </div>
       </div>
     </div>

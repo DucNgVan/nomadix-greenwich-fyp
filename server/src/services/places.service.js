@@ -111,10 +111,11 @@ class PlacesService {
    * @param {{ city: string, category?: string, query?: string }} params 
    * @returns {Promise<Array>} List of UnifiedPlace objects
    */
-  async searchPlaces({ city = 'Da Nang', category = 'all', query = '' } = {}) {
+  async searchPlaces({ city = 'Da Nang', category = 'all', query = '', language = 'en' } = {}) {
     const c = city.toLowerCase().trim();
     const cat = (category || 'all').toLowerCase().trim();
-    const cacheKey = `nomadix:v3:places:${c}:${cat}`;
+    const langCode = String(language || 'en').toLowerCase() === 'vi' ? 'vi' : 'en';
+    const cacheKey = `nomadix:v3:places:${c}:${cat}:${langCode}`;
 
     const filterAndSort = (list) => {
       let filtered = (Array.isArray(list) ? list : []).filter(
@@ -221,7 +222,8 @@ class PlacesService {
    * Priority 3: Previously On-Demand Cached External Places
    * Priority 4: External Places API (only on complete miss, auto-cached for reuse)
    */
-  async searchPlacesTiered({ city = 'Da Nang', category = 'all', query = '' } = {}) {
+  async searchPlacesTiered({ city = 'Da Nang', category = 'all', query = '', language = 'en' } = {}) {
+    const _langCode = String(language || 'en').toLowerCase() === 'vi' ? 'vi' : 'en';
     const curatedHits = placeUgcRepository.searchCurated({ city, category, query });
     const ugcHits = await placeUgcRepository.searchUgc({ city, category, query });
     const cachedExternalHits = await placeUgcRepository.searchCachedExternal({ city, category, query });

@@ -20,10 +20,10 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useGoogleOAuth } from '../../utils/googleAuth.util';
-import { useT } from '../../stores/language.store';
+import { translateServerErrorMessage, useT } from '../../stores/language.store';
 
 export default function RegisterScreen({ navigation }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors: themeColors } = useThemeStore();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
 
@@ -69,7 +69,7 @@ export default function RegisterScreen({ navigation }) {
     let isValid = true;
 
     if (!fullName || fullName.trim().length < 2) {
-      setFullNameError('Full name must be at least 2 characters');
+      setFullNameError(t('reg.errNameMin'));
       isValid = false;
     } else {
       setFullNameError('');
@@ -77,7 +77,7 @@ export default function RegisterScreen({ navigation }) {
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email || !emailRegex.test(email.trim())) {
-      setEmailError('Please enter a valid email address');
+      setEmailError(t('reg.errEmailValid'));
       isValid = false;
     } else {
       setEmailError('');
@@ -86,7 +86,7 @@ export default function RegisterScreen({ navigation }) {
     if (verificationChannel === 'phone') {
       const cleanPhone = (phoneNumber || '').replace(/\D/g, '');
       if (cleanPhone.length < 9) {
-        setPhoneError('Please enter a valid phone number');
+        setPhoneError(t('reg.errPhoneValid'));
         isValid = false;
       } else {
         setPhoneError('');
@@ -96,23 +96,23 @@ export default function RegisterScreen({ navigation }) {
     }
 
     if (!password || password.length < 8) {
-      setPasswordError('Password must be at least 8 characters');
+      setPasswordError(t('reg.errPwLen'));
       isValid = false;
     } else if (!/[A-Z]/.test(password)) {
-      setPasswordError('Password must contain at least 1 uppercase letter');
+      setPasswordError(t('reg.errPwUpper'));
       isValid = false;
     } else if (!/[!@#$%^&*(),.?":{}|<>_~`\-+=\\[\]\\/]/.test(password)) {
-      setPasswordError('Password must contain at least 1 special character');
+      setPasswordError(t('reg.errPwSpecial'));
       isValid = false;
     } else {
       setPasswordError('');
     }
 
     if (!confirmPassword) {
-      setConfirmPasswordError('Please confirm your password');
+      setConfirmPasswordError(t('reg.errPwConfirmReq'));
       isValid = false;
     } else if (confirmPassword !== password) {
-      setConfirmPasswordError('Passwords do not match');
+      setConfirmPasswordError(t('reg.errPwMismatch'));
       isValid = false;
     } else {
       setConfirmPasswordError('');
@@ -154,9 +154,9 @@ export default function RegisterScreen({ navigation }) {
         setShowOtpModal(true);
         if (code) {
           Alert.alert(
-            '📲 Demo OTP Verification',
-            `Your DEMO verification code is: [ ${code} ]\n(Tap the banner to auto-fill)`,
-            [{ text: 'Enter code now', onPress: () => {} }]
+            t('reg.demoOtpTitle'),
+            t('reg.demoOtpMsg', { code }),
+            [{ text: t('reg.enterCodeNow'), onPress: () => {} }]
           );
         }
         return;
@@ -164,8 +164,9 @@ export default function RegisterScreen({ navigation }) {
         if (err?.code === 'SERVER_UNREACHABLE') {
           setOfflineFromError(err.message);
         }
-        setOtpError(err.message || 'Unable to send verification code');
-        Alert.alert('Verification Error', err.message || 'Unable to send verification code');
+        const errMsg = translateServerErrorMessage(err.message, language) || t('reg.errSendOtp');
+        setOtpError(errMsg);
+        Alert.alert(t('reg.errVerifyTitle'), errMsg);
         return;
       }
     }
@@ -193,7 +194,7 @@ export default function RegisterScreen({ navigation }) {
       await register(payload);
       setShowOtpModal(false);
     } catch (err) {
-      setOtpError(err.message || 'Invalid or expired OTP code');
+      setOtpError(translateServerErrorMessage(err?.message, language) || t('reg.errInvalidOtp'));
     } finally {
       setIsVerifying(false);
     }
@@ -216,10 +217,7 @@ export default function RegisterScreen({ navigation }) {
       await register(payload);
       setShowOtpModal(false);
     } catch (err) {
-      setOtpError(
-        err?.message ||
-          'Email has not been verified yet. Please click the verification link in your inbox first.'
-      );
+      setOtpError(translateServerErrorMessage(err?.message, language) || t('reg.errEmailNotVerified'));
     } finally {
       setIsVerifying(false);
     }
@@ -234,19 +232,22 @@ export default function RegisterScreen({ navigation }) {
           setVerificationMode('FIREBASE_EMAIL_LINK');
           setOtpError('');
           Alert.alert(
-            'Verification Link Sent',
-            `A fresh Firebase verification link has been sent to ${email.trim()}.`
+            t('reg.verifLinkSent'),
+            t('reg.verifLinkSentMsg', { email: email.trim() })
           );
           return;
         }
         const code = res?.devOtp || '';
         setDevOtp(code);
         if (code) {
-          Alert.alert('📲 New OTP Code', `New code: [ ${code} ]`);
+          Alert.alert(
+            t('reg.newOtpTitle'),
+            t('reg.newOtpMsg', { code })
+          );
         }
       }
     } catch (err) {
-      setOtpError(err.message || 'Failed to resend verification');
+      setOtpError(translateServerErrorMessage(err.message, language) || t('reg.errResend'));
     }
   };
 
@@ -267,7 +268,7 @@ export default function RegisterScreen({ navigation }) {
         });
       }
     } catch (err) {
-      setGoogleError(err?.message || 'Google Sign-In failed. Please try again.');
+      setGoogleError(translateServerErrorMessage(err?.message, language) || t('reg.googleFailed'));
     }
   };
 
@@ -301,7 +302,7 @@ export default function RegisterScreen({ navigation }) {
                 {t('auth.regHeroSub')}
               </Text>
               <Text style={{ position: 'absolute', opacity: 0, height: 0, width: 0 }}>
-                Create a new account
+                {t('reg.createNewAccount')}
               </Text>
             </View>
           </View>
@@ -336,7 +337,7 @@ export default function RegisterScreen({ navigation }) {
             {/* 3. Phone Number with Auto-Detect Country Flag & Dropdown */}
             <PhoneNumberInput
               label={t('auth.phoneNumber')}
-              placeholder="Phone Number (e.g. +84 912 345 678)"
+              placeholder={t('reg.phonePlaceholder')}
               value={phoneNumber}
               onChangeText={(text) => {
                 setPhoneNumber(text);
@@ -348,7 +349,7 @@ export default function RegisterScreen({ navigation }) {
             {/* 4. Email Address */}
             <Input
               label={t('auth.emailLabel')}
-              placeholder="Enter your email (e.g. alex@example.com)"
+              placeholder={t('reg.emailPlaceholder')}
               value={email}
               onChangeText={(text) => {
                 setEmail(text);
@@ -389,7 +390,7 @@ export default function RegisterScreen({ navigation }) {
                     hasLength ? styles.pwdRuleTextSuccess : { color: themeColors.textMuted },
                   ]}
                 >
-                  At least 8 characters
+                  {t('auth.pwRuleLen')}
                 </Text>
               </View>
 
@@ -408,7 +409,7 @@ export default function RegisterScreen({ navigation }) {
                     hasUppercase ? styles.pwdRuleTextSuccess : { color: themeColors.textMuted },
                   ]}
                 >
-                  At least 1 uppercase letter
+                  {t('auth.pwRuleUpper')}
                 </Text>
               </View>
 
@@ -427,7 +428,7 @@ export default function RegisterScreen({ navigation }) {
                     hasSpecial ? styles.pwdRuleTextSuccess : { color: themeColors.textMuted },
                   ]}
                 >
-                  At least 1 special character
+                  {t('auth.pwRuleSpecial')}
                 </Text>
               </View>
             </View>
@@ -446,8 +447,12 @@ export default function RegisterScreen({ navigation }) {
               testID="confirm-password-input"
             />
 
-            {authError ? <Text style={styles.authError}>{authError}</Text> : null}
-            {googleError ? <Text style={styles.authError}>{googleError}</Text> : null}
+            {authError ? (
+              <Text style={styles.authError}>{translateServerErrorMessage(authError, language)}</Text>
+            ) : null}
+            {googleError ? (
+              <Text style={styles.authError}>{translateServerErrorMessage(googleError, language)}</Text>
+            ) : null}
 
             <Button
               title={t('auth.signUp')}

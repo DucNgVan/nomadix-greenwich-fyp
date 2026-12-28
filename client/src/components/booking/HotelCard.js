@@ -4,6 +4,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 
 const DEFAULT_HOTEL_IMG = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600';
 
@@ -16,6 +17,7 @@ export default function HotelCard({ hotel, onSelect, testID }) {
   const { mode, colors: themeColors } = useThemeStore();
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
+  const { t, language } = useT();
 
   if (!hotel) return null;
 
@@ -29,10 +31,14 @@ export default function HotelCard({ hotel, onSelect, testID }) {
   const totalPrice = typeof hotel.totalPrice === 'number'
     ? hotel.totalPrice
     : (priceNight * nightsCount);
-  const hotelType = hotel.type || 'LUXURY RESORT';
+  const hotelType = hotel.type || t('hotels.luxuryResortBadge');
   const ratingScore = hotel.rating || hotel.reviewScore || 9.4;
   const starCount = hotel.starRating || 5;
-  const amenitiesList = hotel.amenities || ['Riverfront Pool', 'Anantara Spa', 'Breakfast Incl.'];
+  const amenitiesList =
+    hotel.amenities ||
+    (language === 'vi'
+      ? ['Hồ bơi ven sông', 'Spa cao cấp', 'Bao gồm bữa sáng']
+      : ['Riverfront Pool', 'Anantara Spa', 'Breakfast Incl.']);
 
   return (
     <TouchableOpacity
@@ -50,11 +56,11 @@ export default function HotelCard({ hotel, onSelect, testID }) {
       {/* Top Header Strip matching User Image 1 */}
       <View testID="hotel-top-header-strip" style={styles.topHeaderStrip}>
         <Text style={styles.topHeaderType} numberOfLines={1}>
-          {hotelType} • {starCount} Stars ★
+          {hotelType} • {starCount} {language === 'vi' ? 'Sao ★' : 'Stars ★'}
         </Text>
         <View style={styles.topHeaderScoreBadge}>
           <Text style={styles.topHeaderScoreText} numberOfLines={1}>
-            {Number(ratingScore).toFixed(1)} Excellent
+            {Number(ratingScore).toFixed(1)} {language === 'vi' ? 'Xuất sắc' : 'Excellent'}
           </Text>
         </View>
       </View>
@@ -68,7 +74,7 @@ export default function HotelCard({ hotel, onSelect, testID }) {
           resizeMode="cover"
         />
         <View style={styles.tagBadgeOverlay}>
-          <Text style={styles.tagBadgeText}>Beachfront</Text>
+          <Text style={styles.tagBadgeText}>{t('hotels.vibeBeachfront')}</Text>
         </View>
         <View style={styles.heartBtnOverlay}>
           <Text style={{ fontSize: 14 }}>🤍</Text>
@@ -106,7 +112,7 @@ export default function HotelCard({ hotel, onSelect, testID }) {
         <View style={styles.footerRow}>
           <View style={styles.footerPriceCol}>
             <Text style={[styles.pricePerNightText, { color: themeColors.textMuted }]} numberOfLines={1}>
-              {formatCurrency(priceNight, hotel.currency || 'VND')} / night
+              {formatCurrency(priceNight, hotel.currency || 'VND')} {t('hotels.perNightShort')}
             </Text>
             <Text
               style={styles.totalPriceText}
@@ -114,7 +120,10 @@ export default function HotelCard({ hotel, onSelect, testID }) {
               adjustsFontSizeToFit
               minimumFontScale={0.78}
             >
-              {formatCurrency(totalPrice, hotel.currency || 'VND')} <Text style={{ fontSize: 13, fontWeight: '500', color: themeColors.textMuted }}>total</Text>
+              {formatCurrency(totalPrice, hotel.currency || 'VND')}{' '}
+              <Text style={{ fontSize: 13, fontWeight: '500', color: themeColors.textMuted }}>
+                {t('hotels.totalSuffix')}
+              </Text>
             </Text>
           </View>
 
@@ -125,10 +134,10 @@ export default function HotelCard({ hotel, onSelect, testID }) {
             activeOpacity={0.85}
           >
             <Text style={[styles.bookBtnText, { color: mode === 'dark' ? '#111827' : '#FFFFFF' }]}>
-              Book Stay
+              {t('hotels.bookStay')}
             </Text>
             <Text style={{ position: 'absolute', opacity: 0, width: 0, height: 0, color: mode === 'dark' ? '#111827' : '#FFFFFF' }}>
-              Book now
+              {t('hotels.bookNow')}
             </Text>
           </TouchableOpacity>
         </View>

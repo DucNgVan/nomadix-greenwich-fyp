@@ -15,10 +15,10 @@ import ServerStatusBanner from '../../components/common/ServerStatusBanner';
 import { useAuthStore } from '../../stores/auth.store';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { useThemeStore } from '../../stores/theme.store';
-import { useT } from '../../stores/language.store';
+import { translateServerErrorMessage, useT } from '../../stores/language.store';
 
 export default function ForgotPasswordScreen({ navigation }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -49,7 +49,7 @@ export default function ForgotPasswordScreen({ navigation }) {
     setLocalError('');
     const digits = String(phoneNumber || '').replace(/\D/g, '');
     if (digits.length < 9) {
-      setLocalError('Please enter a valid phone number');
+      setLocalError(language === 'vi' ? 'Vui lòng nhập số điện thoại hợp lệ' : 'Please enter a valid phone number');
       return;
     }
     try {
@@ -61,14 +61,14 @@ export default function ForgotPasswordScreen({ navigation }) {
       if (err?.code === 'SERVER_UNREACHABLE') {
         setOfflineFromError(err.message);
       }
-      setLocalError(err?.message || 'Unable to send OTP to this phone number');
+      setLocalError(translateServerErrorMessage(err?.message, language) || (language === 'vi' ? 'Không thể gửi mã OTP tới số điện thoại này' : 'Unable to send OTP to this phone number'));
     }
   };
 
   const handleVerifyOtp = async () => {
     setLocalError('');
     if (!otp || otp.trim().length !== 6) {
-      setLocalError('Please enter the 6-digit OTP code');
+      setLocalError(language === 'vi' ? 'Vui lòng nhập đủ 6 chữ số mã OTP' : 'Please enter the 6-digit OTP code');
       return;
     }
     try {
@@ -78,31 +78,35 @@ export default function ForgotPasswordScreen({ navigation }) {
         setStep(3);
       }
     } catch (err) {
-      setLocalError(err?.message || 'Invalid or expired OTP code');
+      setLocalError(translateServerErrorMessage(err?.message, language) || (language === 'vi' ? 'Mã OTP không đúng hoặc đã hết hạn' : 'Invalid or expired OTP code'));
     }
   };
 
   const handleResetPassword = async () => {
     setLocalError('');
     if (!newPassword || newPassword.length < 8) {
-      setLocalError('Password must be at least 8 characters');
+      setLocalError(language === 'vi' ? 'Mật khẩu phải có ít nhất 8 ký tự' : 'Password must be at least 8 characters');
       return;
     }
     if (!/[A-Z]/.test(newPassword) || !/[!@#$%^&*(),.?":{}|<>_~`\-+=\\[\]\\/]/.test(newPassword)) {
-      setLocalError('Password must include at least 1 uppercase letter and 1 special character');
+      setLocalError(
+        language === 'vi'
+          ? 'Mật khẩu phải gồm ít nhất 1 chữ hoa và 1 ký tự đặc biệt'
+          : 'Password must include at least 1 uppercase letter and 1 special character'
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
-      setLocalError('Passwords do not match');
+      setLocalError(language === 'vi' ? 'Mật khẩu xác nhận không khớp' : 'Passwords do not match');
       return;
     }
 
     try {
       await resetPassword(resetToken, newPassword);
-      setSuccessMsg('Password updated! Redirecting to login...');
+      setSuccessMsg(language === 'vi' ? 'Đã cập nhật mật khẩu! Đang chuyển về đăng nhập...' : 'Password updated! Redirecting to login...');
       navigation.navigate('Login');
     } catch (err) {
-      setLocalError(err?.message || 'Failed to reset password');
+      setLocalError(err?.message || (language === 'vi' ? 'Không thể đặt lại mật khẩu' : 'Failed to reset password'));
     }
   };
 
@@ -126,9 +130,15 @@ export default function ForgotPasswordScreen({ navigation }) {
         <ServerStatusBanner />
         <Text style={[styles.title, { color: textColor }]}>{t('auth.forgotTitle')}</Text>
         <Text style={[styles.subtitle, { color: mutedColor }]}>
-          {step === 1 && 'Enter the phone number linked to your account to receive an SMS OTP.'}
-          {step === 2 && `Enter the 6-digit verification code sent to ${phoneNumber}.`}
-          {step === 3 && 'Create a strong new password for your Nomadix account.'}
+          {step === 1 && (language === 'vi'
+            ? 'Nhập số điện thoại liên kết với tài khoản để nhận mã OTP qua SMS.'
+            : 'Enter the phone number linked to your account to receive an SMS OTP.')}
+          {step === 2 && (language === 'vi'
+            ? `Nhập mã xác thực 6 chữ số đã gửi tới ${phoneNumber}.`
+            : `Enter the 6-digit verification code sent to ${phoneNumber}.`)}
+          {step === 3 && (language === 'vi'
+            ? 'Tạo mật khẩu mới an toàn cho tài khoản Nomadix của bạn.'
+            : 'Create a strong new password for your Nomadix account.')}
         </Text>
 
         {/* Step Indicator */}
@@ -177,13 +187,15 @@ export default function ForgotPasswordScreen({ navigation }) {
           <View>
             <View style={styles.devBanner}>
               <Text style={styles.devBannerText}>
-                Default Verification Code: {devOtpHint || '123456'} (SMS API pending)
+                {language === 'vi'
+                  ? `Mã xác thực mặc định: ${devOtpHint || '123456'} (SMS đang chờ cấu hình)`
+                  : `Default Verification Code: ${devOtpHint || '123456'} (SMS API pending)`}
               </Text>
             </View>
             <Input
               testID="fp-otp-input"
-              label="6-Digit OTP Code"
-              placeholder="Enter 6-digit code"
+              label={language === 'vi' ? 'Mã OTP 6 chữ số' : '6-Digit OTP Code'}
+              placeholder={language === 'vi' ? 'Nhập mã 6 chữ số' : 'Enter 6-digit code'}
               value={otp}
               onChangeText={(val) => {
                 setOtp(val.replace(/\D/g, '').slice(0, 6));
@@ -207,7 +219,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               }}
             >
               <Text style={[styles.secondaryLinkText, { color: mutedColor }]}>
-                Change phone number
+                {language === 'vi' ? 'Đổi số điện thoại' : 'Change phone number'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -218,7 +230,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             <Input
               testID="fp-new-password-input"
               label={t('auth.newPassword')}
-              placeholder="Min 8 chars, 1 uppercase, 1 special"
+              placeholder={language === 'vi' ? 'Tối thiểu 8 ký tự, 1 chữ hoa, 1 ký tự đặc biệt' : 'Min 8 chars, 1 uppercase, 1 special'}
               value={newPassword}
               onChangeText={(val) => {
                 setNewPassword(val);
@@ -228,8 +240,8 @@ export default function ForgotPasswordScreen({ navigation }) {
             />
             <Input
               testID="fp-confirm-password-input"
-              label="Confirm New Password"
-              placeholder="Re-enter your new password"
+              label={language === 'vi' ? 'Xác nhận mật khẩu mới' : 'Confirm New Password'}
+              placeholder={language === 'vi' ? 'Nhập lại mật khẩu mới' : 'Re-enter your new password'}
               value={confirmPassword}
               onChangeText={(val) => {
                 setConfirmPassword(val);
@@ -248,14 +260,14 @@ export default function ForgotPasswordScreen({ navigation }) {
         )}
 
         {storeError && !localError ? (
-          <Text style={styles.errorText}>{storeError}</Text>
+          <Text style={styles.errorText}>{translateServerErrorMessage(storeError, language)}</Text>
         ) : null}
         {successMsg ? <Text style={styles.successText}>{successMsg}</Text> : null}
 
         <TouchableOpacity
           testID="fp-back-login-btn"
           accessibilityRole="button"
-          accessibilityLabel="Back to Sign In"
+          accessibilityLabel={t('auth.backToSignIn')}
           style={styles.backBtn}
           onPress={() => navigation.navigate('Login')}
         >

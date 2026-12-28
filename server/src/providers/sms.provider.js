@@ -27,10 +27,13 @@ class SmsProvider {
     return { mode: 'SANDBOX', provider: 'SANDBOX_FALLBACK' };
   }
 
-  async sendOtpSms({ to, code, expiresInSeconds = 300 }) {
+  async sendOtpSms({ to, code, expiresInSeconds = 300, language = 'en' }) {
     const cleanTo = String(to || '').trim();
     const minutes = Math.max(1, Math.round(Number(expiresInSeconds || 300) / 60));
-    const messageBody = `Nomadix verification code: ${code}. Valid for ${minutes} minutes. Do not share this code.`;
+    const isVi = String(language || 'en').toLowerCase() === 'vi';
+    const messageBody = isVi
+      ? `Mã xác thực Nomadix của bạn là: ${code}. Có hiệu lực trong ${minutes} phút. Không chia sẻ mã này.`
+      : `Nomadix verification code: ${code}. Valid for ${minutes} minutes. Do not share this code.`;
 
     if (this.isTwilioConfigured()) {
       const sid = process.env.TWILIO_ACCOUNT_SID;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Shield, Link2, Trash2, CheckCircle2 } from 'lucide-react';
 import { TripItinerary, useItineraryStore } from '../../stores/itinerary.store';
 import { TripMemory } from '../../stores/memory.store';
+import { useT } from '../../stores/language.store';
 
 interface Props {
   visible: boolean;
@@ -13,22 +14,30 @@ interface Props {
 const LEVELS = [
   {
     id: 'PRIVATE' as const,
-    label: 'Private by Default',
-    desc: 'Visible only to you & invited squad members.',
+    labelEn: 'Private by Default',
+    labelVi: 'Riêng tư mặc định',
+    descEn: 'Visible only to you & invited squad members.',
+    descVi: 'Chỉ bạn và các thành viên được mời trong nhóm mới xem được.',
   },
   {
     id: 'PUBLIC_BLUEPRINT_NO_PHOTOS' as const,
-    label: 'Public Route Only',
-    desc: 'Share itinerary structure on Explore; all personal photos stay hidden.',
+    labelEn: 'Public Route Only',
+    labelVi: 'Chỉ công khai tuyến đường',
+    descEn: 'Share itinerary structure on Explore; all personal photos stay hidden.',
+    descVi: 'Chia sẻ khung lịch trình lên Khám phá; toàn bộ ảnh cá nhân được ẩn.',
   },
   {
     id: 'PUBLIC_BLUEPRINT_SELECTED_PHOTOS' as const,
-    label: 'Public Route + Selected Photos',
-    desc: 'Share itinerary & only the photos you explicitly tick below.',
+    labelEn: 'Public Route + Selected Photos',
+    labelVi: 'Tuyến đường công khai + Ảnh đã chọn',
+    descEn: 'Share itinerary & only the photos you explicitly tick below.',
+    descVi: 'Chia sẻ lịch trình và chỉ các bức ảnh bạn chủ động đánh dấu bên dưới.',
   },
 ];
 
 export default function TripPrivacyConsentModal({ visible, trip, memories, onClose }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const { updatePrivacy, generateRecapLink, revokeRecapLink } = useItineraryStore();
 
   const [level, setLevel] = useState<
@@ -100,13 +109,20 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
           <div className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-[#0B7A75]" />
             <div>
-              <h2 className="text-lg font-extrabold">Privacy &amp; Sharing Consent</h2>
-              <p className="text-xs text-slate-500">Zero-PII · Revoke anytime in 1 click.</p>
+              <h2 className="text-lg font-extrabold">
+                {isVi ? 'Quyền riêng tư & Chia sẻ' : 'Privacy & Sharing Consent'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {isVi
+                  ? 'Không lộ dữ liệu định danh · Thu hồi bất cứ lúc nào chỉ với 1 chạm.'
+                  : 'Zero-PII · Revoke anytime in 1 click.'}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={isVi ? 'Đóng' : 'Close'}
             className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
@@ -131,9 +147,13 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
                   checked={level === opt.id}
                   onChange={() => setLevel(opt.id)}
                 />
-                <span className="text-xs font-extrabold">{opt.label}</span>
+                <span className="text-xs font-extrabold">
+                  {isVi ? opt.labelVi : opt.labelEn}
+                </span>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1 pl-6">{opt.desc}</p>
+              <p className="text-[11px] text-slate-500 mt-1 pl-6">
+                {isVi ? opt.descVi : opt.descEn}
+              </p>
             </label>
           ))}
         </div>
@@ -142,7 +162,11 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
         {level === 'PUBLIC_BLUEPRINT_SELECTED_PHOTOS' && memories.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span>Approved Public Photos ({selectedPhotoIds.length}/{memories.length})</span>
+              <span>
+                {isVi
+                  ? `Ảnh công khai được duyệt (${selectedPhotoIds.length}/${memories.length})`
+                  : `Approved Public Photos (${selectedPhotoIds.length}/${memories.length})`}
+              </span>
               <button
                 type="button"
                 onClick={() =>
@@ -152,7 +176,13 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
                 }
                 className="text-[#0B7A75] font-extrabold"
               >
-                {selectedPhotoIds.length === memories.length ? 'Clear All' : 'Select All'}
+                {selectedPhotoIds.length === memories.length
+                  ? isVi
+                    ? 'Bỏ chọn hết'
+                    : 'Clear All'
+                  : isVi
+                  ? 'Chọn tất cả'
+                  : 'Select All'}
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -182,9 +212,13 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
         <div className="space-y-2.5 pt-2 border-t border-[#E3E6E0] dark:border-[#2A2D35]">
           <label className="flex items-start justify-between gap-3 text-xs cursor-pointer">
             <div>
-              <div className="font-extrabold">Allow Anonymous POI Grounding</div>
+              <div className="font-extrabold">
+                {isVi ? 'Cho phép xác thực địa điểm ẩn danh' : 'Allow Anonymous POI Grounding'}
+              </div>
               <div className="text-[11px] text-slate-500">
-                Help verify real landmarks for future travelers (zero user ID or EXIF).
+                {isVi
+                  ? 'Giúp xác nhận địa điểm thực tế cho các du khách sau (không kèm ID người dùng hay EXIF).'
+                  : 'Help verify real landmarks for future travelers (zero user ID or EXIF).'}
               </div>
             </div>
             <input
@@ -198,9 +232,13 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
 
           <label className="flex items-start justify-between gap-3 text-xs cursor-pointer">
             <div>
-              <div className="font-extrabold">Share Anonymized Spend Range</div>
+              <div className="font-extrabold">
+                {isVi ? 'Chia sẻ khoảng chi tiêu ẩn danh' : 'Share Anonymized Spend Range'}
+              </div>
               <div className="text-[11px] text-slate-500">
-                Show aggregated budget range without receipts or member names.
+                {isVi
+                  ? 'Hiển thị mức ngân sách tổng hợp mà không kèm hóa đơn hay tên thành viên.'
+                  : 'Show aggregated budget range without receipts or member names.'}
               </div>
             </div>
             <input
@@ -216,7 +254,8 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
         <div className="rounded-2xl bg-[#F5F6F2] dark:bg-[#121316] p-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold flex items-center gap-1.5">
-              <Link2 className="w-4 h-4 text-[#0B7A75]" /> Interactive Web Recap Link
+              <Link2 className="w-4 h-4 text-[#0B7A75]" />{' '}
+              {isVi ? 'Liên kết Tóm tắt Web tương tác' : 'Interactive Web Recap Link'}
             </span>
             {recapUrl ? (
               <button
@@ -224,7 +263,7 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
                 onClick={handleRevokeRecap}
                 className="text-[11px] font-extrabold text-red-600 inline-flex items-center gap-1"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Revoke
+                <Trash2 className="w-3.5 h-3.5" /> {isVi ? 'Thu hồi' : 'Revoke'}
               </button>
             ) : (
               <button
@@ -233,7 +272,7 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
                 onClick={handleGenerateRecap}
                 className="px-3 py-1 rounded-lg bg-[#0E1B2C] text-white text-[11px] font-extrabold"
               >
-                Generate Link
+                {isVi ? 'Tạo liên kết' : 'Generate Link'}
               </button>
             )}
           </div>
@@ -250,7 +289,7 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
             onClick={onClose}
             className="px-4 h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
           >
-            Cancel
+            {isVi ? 'Hủy' : 'Cancel'}
           </button>
           <button
             type="button"
@@ -258,7 +297,13 @@ export default function TripPrivacyConsentModal({ visible, trip, memories, onClo
             onClick={handleSave}
             className="px-5 h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold"
           >
-            {saving ? 'Saving...' : 'Save Privacy'}
+            {saving
+              ? isVi
+                ? 'Đang lưu...'
+                : 'Saving...'
+              : isVi
+              ? 'Lưu quyền riêng tư'
+              : 'Save Privacy'}
           </button>
         </div>
       </div>

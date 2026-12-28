@@ -4,13 +4,14 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth.store';
 import ServerStatusBanner from '../../components/common/ServerStatusBanner';
 import { launchGoogleOAuth } from '../../utils/googleOAuth';
-import { useT } from '../../stores/language.store';
+import { translateServerErrorMessage, useT } from '../../stores/language.store';
 
 const HERO_BG_URL =
   'https://images.unsplash.com/photo-1528127269322-539801943592?q=80&w=1400&auto=format&fit=crop';
 
 export default function LoginPage() {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const { login, continueAsGuest, isLoading, error, clearError } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,14 +24,18 @@ export default function LoginPage() {
     setLocalError('');
     clearError();
     if (!email.trim() || !password.trim()) {
-      setLocalError('Please enter both your email and password.');
+      setLocalError(
+        isVi
+          ? 'Vui lòng nhập đầy đủ email và mật khẩu.'
+          : 'Please enter both your email and password.'
+      );
       return;
     }
     try {
       await login(email, password);
       navigate('/explore');
     } catch (err: unknown) {
-      setLocalError((err as Error)?.message || 'Login failed');
+      setLocalError((err as Error)?.message || (isVi ? 'Đăng nhập thất bại' : 'Login failed'));
     }
   };
 
@@ -41,12 +46,14 @@ export default function LoginPage() {
     } catch (err: unknown) {
       setLocalError(
         (err as Error)?.message ||
-          'Google Sign-In is temporarily unavailable. Please try again later.'
+          (isVi
+            ? 'Đăng nhập Google tạm thời không khả dụng. Vui lòng thử lại sau.'
+            : 'Google Sign-In is temporarily unavailable. Please try again later.')
       );
     }
   };
 
-  const displayError = localError || error;
+  const displayError = translateServerErrorMessage(localError || error, language);
 
   return (
     <div className="min-h-screen relative flex flex-col bg-[#0F172A] overflow-hidden">
@@ -54,7 +61,7 @@ export default function LoginPage() {
       <img
         data-testid="web-login-hero-bg"
         src={HERO_BG_URL}
-        alt="Nomadix Scenic Landscape"
+        alt={isVi ? 'Phong cảnh Nomadix' : 'Nomadix Scenic Landscape'}
         className="absolute inset-0 w-full h-full object-cover"
       />
       <div className="absolute inset-0 bg-[#0F172A]/85" />
@@ -125,7 +132,7 @@ export default function LoginPage() {
                       type="button"
                       onClick={() => setShowPass((v) => !v)}
                       className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      aria-label="Toggle password visibility"
+                      aria-label={isVi ? 'Ẩn hoặc hiện mật khẩu' : 'Toggle password visibility'}
                     >
                       {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>

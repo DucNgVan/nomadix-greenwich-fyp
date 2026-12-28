@@ -25,7 +25,8 @@ type SplitMode = 'EQUAL' | 'EXACT' | 'ITEMIZED';
 
 export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }: Props) {
   void isOwner;
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
   const authUser = useAuthStore((s) => s.user);
@@ -46,7 +47,7 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
   const [splitMode, setSplitMode] = useState<SplitMode>('EQUAL');
   const [exactShares, setExactShares] = useState<Record<string, string>>({});
   const [lineItems, setLineItems] = useState<{ label: string; amount: string; userId: string }[]>([
-    { label: 'Main Dish', amount: '', userId: authUser?.id || '' },
+    { label: isVi ? 'Món chính' : 'Main Dish', amount: '', userId: authUser?.id || '' },
   ]);
   const [receiptData, setReceiptData] = useState<string | null>(null);
   const [expenseError, setExpenseError] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
       : [
           {
             userId: authUser?.id || 'me',
-            fullName: authUser?.fullName || 'You',
+            fullName: authUser?.fullName || (isVi ? 'Bạn' : 'You'),
             role: 'OWNER' as const,
             status: 'ACCEPTED' as const,
           },
@@ -94,7 +95,9 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
         ? lineItems.reduce((sum, li) => sum + Number(li.amount || 0), 0)
         : Number(amount || 0);
     if (!title.trim() || numAmount <= 0) {
-      setExpenseError('Please enter a description and valid amount.');
+      setExpenseError(
+        isVi ? 'Vui lòng nhập mô tả và số tiền hợp lệ.' : 'Please enter a description and valid amount.'
+      );
       return;
     }
 
@@ -128,7 +131,7 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
       payload.items = lineItems
         .filter((li) => Number(li.amount || 0) > 0)
         .map((li) => ({
-          name: li.label || 'Item',
+          name: li.label || (isVi ? 'Mục' : 'Item'),
           amount: Number(li.amount || 0),
           assignedUserIds: [li.userId || participantPool[0].userId],
         }));
@@ -149,6 +152,8 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
       const errMsg =
         typeof result === 'object' && result?.error
           ? result.error
+          : isVi
+          ? 'Không thể lưu chi phí. Vui lòng kiểm tra tổng số tiền đã chia.'
           : 'Could not save expense. Please verify split amounts match the total.';
       setExpenseError(errMsg);
     }
@@ -261,23 +266,46 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
             </p>
           ) : (
             <div className="space-y-2.5">
-              {expenses.map((exp) => (
-                <div
-                  key={exp.id}
-                  className="p-3.5 rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-extrabold truncate">{exp.title}</div>
-                    <div className="text-[11px] text-slate-500">
-                      Paid by <strong>{exp.paidByName || 'Member'}</strong> ·{' '}
-                      {exp.category || 'GENERAL'} · {exp.splitType || 'EQUAL'}
+              {expenses.map((exp) => {
+                const expCatLabel = isVi
+                  ? exp.category === 'FOOD'
+                    ? 'Ăn uống'
+                    : exp.category === 'TRANSPORT'
+                    ? 'Di chuyển'
+                    : exp.category === 'STAY'
+                    ? 'Lưu trú'
+                    : exp.category === 'ACTIVITY'
+                    ? 'Vé & Hoạt động'
+                    : exp.category === 'OTHER'
+                    ? 'Khác'
+                    : 'Chung'
+                  : exp.category || 'GENERAL';
+                const expSplitLabel = isVi
+                  ? exp.splitType === 'EXACT'
+                    ? 'THEO SỐ TIỀN'
+                    : exp.splitType === 'ITEMIZED'
+                    ? 'THEO MÓN'
+                    : 'CHIA ĐỀU'
+                  : exp.splitType || 'EQUAL';
+                return (
+                  <div
+                    key={exp.id}
+                    className="p-3.5 rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold truncate">{exp.title}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {isVi ? 'Người trả:' : 'Paid by'}{' '}
+                        <strong>{exp.paidByName || (isVi ? 'Thành viên' : 'Member')}</strong> ·{' '}
+                        {expCatLabel} · {expSplitLabel}
+                      </div>
+                    </div>
+                    <div className="font-mono text-sm font-extrabold text-[#0E1B2C] dark:text-white shrink-0">
+                      {formatDisplayMoney(exp.amount, 'VND')}
                     </div>
                   </div>
-                  <div className="font-mono text-sm font-extrabold text-[#0E1B2C] dark:text-white shrink-0">
-                    {formatDisplayMoney(exp.amount, 'VND')}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -357,7 +385,7 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Seafood Dinner"
+                  placeholder={isVi ? 'VD: Bữa tối hải sản' : 'e.g. Seafood Dinner'}
                   className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold"
                 />
               </div>
@@ -368,11 +396,11 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold"
                 >
-                  <option value="FOOD">Food &amp; Dining</option>
-                  <option value="TRANSPORT">Transport</option>
-                  <option value="STAY">Accommodation</option>
-                  <option value="ACTIVITY">Tickets &amp; Activities</option>
-                  <option value="OTHER">Other</option>
+                  <option value="FOOD">{isVi ? 'Ăn uống & Nhà hàng' : 'Food & Dining'}</option>
+                  <option value="TRANSPORT">{isVi ? 'Di chuyển' : 'Transport'}</option>
+                  <option value="STAY">{isVi ? 'Lưu trú' : 'Accommodation'}</option>
+                  <option value="ACTIVITY">{isVi ? 'Vé & Hoạt động' : 'Tickets & Activities'}</option>
+                  <option value="OTHER">{isVi ? 'Khác' : 'Other'}</option>
                 </select>
               </div>
             </div>
@@ -386,7 +414,7 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
               >
                 {participantPool.map((m) => (
                   <option key={m.userId} value={m.userId}>
-                    {m.fullName || 'Squad Member'}
+                    {m.fullName || (isVi ? 'Thành viên nhóm' : 'Squad Member')}
                   </option>
                 ))}
               </select>
@@ -412,14 +440,16 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
               <div className="space-y-2">
                 {participantPool.map((m) => (
                   <div key={m.userId} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold">{m.fullName || 'Member'}</span>
+                    <span className="font-bold">
+                      {m.fullName || (isVi ? 'Thành viên' : 'Member')}
+                    </span>
                     <input
                       type="number"
                       value={exactShares[m.userId] || ''}
                       onChange={(e) =>
                         setExactShares((prev) => ({ ...prev, [m.userId]: e.target.value }))
                       }
-                      placeholder="Amount VND"
+                      placeholder={isVi ? 'Số tiền (VND)' : 'Amount VND'}
                       className="w-36 h-9 px-2.5 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] font-mono"
                     />
                   </div>
@@ -439,7 +469,7 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
                           prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x))
                         )
                       }
-                      placeholder="Dish / Drink"
+                      placeholder={isVi ? 'Món ăn / Thức uống' : 'Dish / Drink'}
                       className="h-9 px-2.5 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
                     />
                     <input
@@ -464,7 +494,7 @@ export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }:
                     >
                       {participantPool.map((m) => (
                         <option key={m.userId} value={m.userId}>
-                          {m.fullName || 'Member'}
+                          {m.fullName || (isVi ? 'Thành viên' : 'Member')}
                         </option>
                       ))}
                     </select>

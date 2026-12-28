@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import LucideIcon from './LucideIcon';
+import { useT } from '../../stores/language.store';
 
-function getBadgeVisuals(bdg, isDark) {
+function getBadgeVisuals(bdg, isDark, language = 'en') {
   const type = String(bdg?.type || '').toUpperCase();
   const isCity = type === 'CITY';
   const isLevel = type === 'LEVEL' || Number(bdg?.minLevel) > 0;
@@ -10,8 +11,10 @@ function getBadgeVisuals(bdg, isDark) {
 
   if (isCity) {
     return {
-      categoryLabel: 'CITY STAMP',
-      subtitle: bdg?.city ? `Verified journey · ${bdg.city}` : 'Verified trip & photo stamp',
+      categoryLabel: language === 'vi' ? 'TEM THÀNH PHỐ' : 'CITY STAMP',
+      subtitle: bdg?.city
+        ? (language === 'vi' ? `Hành trình đã xác minh · ${bdg.city}` : `Verified journey · ${bdg.city}`)
+        : (language === 'vi' ? 'Tem chuyến đi & ảnh đã xác minh' : 'Verified trip & photo stamp'),
       iconName: 'map-pin',
       iconColor: isDark ? '#38BDF8' : '#0284C7',
       medallionBg: isDark ? 'rgba(56, 189, 248, 0.16)' : '#E0F2FE',
@@ -25,8 +28,10 @@ function getBadgeVisuals(bdg, isDark) {
 
   if (isLevel) {
     return {
-      categoryLabel: 'LEVEL MILESTONE',
-      subtitle: bdg?.minLevel ? `Reached Explorer Level ${bdg.minLevel}` : 'Explorer rank milestone',
+      categoryLabel: language === 'vi' ? 'CỘT MỐC CẤP ĐỘ' : 'LEVEL MILESTONE',
+      subtitle: bdg?.minLevel
+        ? (language === 'vi' ? `Đạt cấp độ Thám hiểm ${bdg.minLevel}` : `Reached Explorer Level ${bdg.minLevel}`)
+        : (language === 'vi' ? 'Cột mốc thăng hạng thám hiểm' : 'Explorer rank milestone'),
       iconName: isCrown ? 'crown' : 'trophy',
       iconColor: isDark ? '#FBBF24' : '#D97706',
       medallionBg: isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7',
@@ -39,8 +44,10 @@ function getBadgeVisuals(bdg, isDark) {
   }
 
   return {
-    categoryLabel: 'CULTURAL BADGE',
-    subtitle: bdg?.city ? `Checked in · ${bdg.city}` : 'Verified traveler achievement',
+    categoryLabel: language === 'vi' ? 'HUY HIỆU VĂN HÓA' : 'CULTURAL BADGE',
+    subtitle: bdg?.city
+      ? (language === 'vi' ? `Đã check-in · ${bdg.city}` : `Checked in · ${bdg.city}`)
+      : (language === 'vi' ? 'Thành tựu du khách đã xác minh' : 'Verified traveler achievement'),
     iconName: 'compass',
     iconColor: isDark ? '#34D399' : '#059669',
     medallionBg: isDark ? 'rgba(16, 185, 129, 0.16)' : '#D1FAE5',
@@ -61,9 +68,15 @@ export default function AchievementBadgesGrid({
   isDark = false,
   frameColor = '#10B981',
   testID = 'profile-badges-showcase',
-  emptyText = 'Finish journeys with photos or share plans (+150 XP) to unlock verified achievements.',
+  emptyText,
   style,
 }) {
+  const { t, language } = useT();
+  const resolvedEmptyText =
+    emptyText ||
+    (language === 'vi'
+      ? 'Hoàn thành chuyến đi kèm ảnh hoặc chia sẻ lịch trình (+150 XP) để mở khóa thành tựu.'
+      : 'Finish journeys with photos or share plans (+150 XP) to unlock verified achievements.');
   const list = Array.isArray(badges) ? badges : [];
   const cardBg = isDark ? '#1C1D21' : '#FFFFFF';
   const borderColor = isDark ? '#2A2D35' : '#E2E8F0';
@@ -97,10 +110,10 @@ export default function AchievementBadgesGrid({
           </View>
           <View>
             <Text style={[styles.headerTitle, { color: textColor }]}>
-              Achievements
+              {t('common.achievements')}
             </Text>
             <Text style={[styles.headerSub, { color: textMuted }]}>
-              Verified explorer milestones
+              {t('common.achievementsSub')}
             </Text>
           </View>
         </View>
@@ -114,7 +127,7 @@ export default function AchievementBadgesGrid({
           ]}
         >
           <Text style={[styles.countPillText, { color: textColor }]}>
-            {list.length} earned
+            {list.length} {language === 'vi' ? 'đã đạt' : 'earned'}
           </Text>
         </View>
       </View>
@@ -137,14 +150,14 @@ export default function AchievementBadgesGrid({
           >
             <LucideIcon name="trophy" size={22} color={textMuted} />
           </View>
-          <Text style={[styles.emptyTitle, { color: textColor }]}>No achievements unlocked yet</Text>
-          <Text style={[styles.emptyText, { color: textMuted }]}>{emptyText}</Text>
+          <Text style={[styles.emptyTitle, { color: textColor }]}>{t('common.noAchievements')}</Text>
+          <Text style={[styles.emptyText, { color: textMuted }]}>{resolvedEmptyText}</Text>
         </View>
       ) : (
         <View style={styles.grid}>
           {list.map((bdg, idx) => {
             const key = bdg.id || `${bdg.name || 'badge'}-${idx}`;
-            const vis = getBadgeVisuals(bdg, isDark);
+            const vis = getBadgeVisuals(bdg, isDark, language);
             return (
               <View
                 key={key}

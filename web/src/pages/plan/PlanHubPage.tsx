@@ -25,7 +25,8 @@ import { useBookingStore } from '../../stores/booking.store';
 import { useT } from '../../stores/language.store';
 
 export default function PlanHubPage() {
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const navigate = useNavigate();
   const insideAppShell = useContext(InsideAppShellContext);
   const authUser = useAuthStore((s) => s.user);
@@ -97,11 +98,15 @@ export default function PlanHubPage() {
       setJoinCode('');
       setJoinMsg(
         res.pendingApproval
-          ? `Join request sent for "${res.itinerary.title}"! Waiting for owner approval.`
+          ? isVi
+            ? `Đã gửi yêu cầu tham gia "${res.itinerary.title}"! Đang chờ trưởng nhóm phê duyệt.`
+            : `Join request sent for "${res.itinerary.title}"! Waiting for owner approval.`
+          : isVi
+          ? `Đã tham gia "${res.itinerary.title}"!`
           : `Joined "${res.itinerary.title}"!`
       );
     } else {
-      setJoinMsg('Invalid or expired invite code.');
+      setJoinMsg(isVi ? 'Mã mời không hợp lệ hoặc đã hết hạn.' : 'Invalid or expired invite code.');
     }
   };
 
@@ -133,7 +138,9 @@ export default function PlanHubPage() {
         >
           <WifiOff className="w-4 h-4 shrink-0" />
           <span>
-            Offline Read-Only Mode — Showing your cached itineraries while connection is unavailable.
+            {isVi
+              ? 'Chế độ ngoại tuyến chỉ đọc — Đang hiển thị lịch trình đã lưu đệm khi mất kết nối.'
+              : 'Offline Read-Only Mode — Showing your cached itineraries while connection is unavailable.'}
           </span>
         </div>
       )}
@@ -143,13 +150,17 @@ export default function PlanHubPage() {
           data-testid="web-guest-login-notice"
           className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-amber-900 dark:text-amber-200"
         >
-          <span>Please sign in with an account to generate and save Multi-Agent AI itineraries.</span>
+          <span>
+            {isVi
+              ? 'Vui lòng đăng nhập bằng tài khoản để tạo và lưu lịch trình AI Đa Tác Tử.'
+              : 'Please sign in with an account to generate and save Multi-Agent AI itineraries.'}
+          </span>
           <button
             type="button"
             onClick={() => navigate('/login')}
             className="px-3 py-1 rounded-lg bg-[#0E1B2C] text-white font-extrabold shrink-0"
           >
-            Sign In
+            {isVi ? 'Đăng nhập' : 'Sign In'}
           </button>
         </div>
       )}
@@ -162,7 +173,8 @@ export default function PlanHubPage() {
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-[#0B7A75] shrink-0" />
             <span className="font-bold truncate">
-              AI itinerary ready: <strong>{completedPlanNotice.title}</strong>
+              {isVi ? 'Lịch trình AI đã sẵn sàng:' : 'AI itinerary ready:'}{' '}
+              <strong>{completedPlanNotice.title}</strong>
             </span>
           </div>
           <button
@@ -174,7 +186,7 @@ export default function PlanHubPage() {
             }}
             className="px-3 py-1 rounded-lg bg-[#0B7A75] text-white font-extrabold shrink-0"
           >
-            View Plan
+            {isVi ? 'Xem lịch trình' : 'View Plan'}
           </button>
         </div>
       )}
@@ -214,7 +226,7 @@ export default function PlanHubPage() {
                 data-testid="web-join-code-input"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
-                placeholder="Join code (nx...)"
+                placeholder={isVi ? 'Mã tham gia (nx...)' : 'Join code (nx...)'}
                 className="h-9 pl-8 pr-3 w-36 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs font-bold"
               />
             </div>
@@ -222,7 +234,7 @@ export default function PlanHubPage() {
               type="submit"
               className="h-9 px-3.5 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs font-extrabold hover:border-[#0E1B2C]"
             >
-              Join
+              {isVi ? 'Tham gia' : 'Join'}
             </button>
           </form>
 
@@ -241,7 +253,7 @@ export default function PlanHubPage() {
             className="h-9 px-4 rounded-full bg-[#0E1B2C] hover:bg-[#16273E] dark:bg-white dark:text-[#0E1B2C] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />
-            <span>New AI Plan</span>
+            <span>{isVi ? 'Tạo lịch trình AI' : 'New AI Plan'}</span>
           </button>
         </div>
       </div>
@@ -252,7 +264,9 @@ export default function PlanHubPage() {
       {pendingInvites.length > 0 && (
         <section className="nx-card p-4 space-y-3 border-emerald-500/30">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-            Pending Squad Invitations ({pendingInvites.length})
+            {isVi
+              ? `Lời mời tham gia nhóm đang chờ (${pendingInvites.length})`
+              : `Pending Squad Invitations (${pendingInvites.length})`}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {pendingInvites.map((inv) => (
@@ -263,7 +277,15 @@ export default function PlanHubPage() {
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold truncate">{inv.title}</div>
                   <div className="text-[11px] text-slate-500">
-                    {inv.destinationCity} · Invited by {inv.ownerName || 'Owner'} ({inv.role})
+                    {inv.destinationCity} ·{' '}
+                    {isVi ? 'Mời bởi' : 'Invited by'}{' '}
+                    {inv.ownerName || (isVi ? 'Trưởng nhóm' : 'Owner')} (
+                    {isVi
+                      ? String(inv.role || '').toUpperCase() === 'OWNER'
+                        ? 'Trưởng nhóm'
+                        : 'Thành viên'
+                      : inv.role}
+                    )
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -272,7 +294,7 @@ export default function PlanHubPage() {
                     onClick={() => respondToInvite(inv.id, 'ACCEPTED')}
                     className="h-8 px-3 rounded-lg bg-[#0B7A75] text-white text-xs font-extrabold inline-flex items-center gap-1"
                   >
-                    <Check className="w-3.5 h-3.5" /> Accept
+                    <Check className="w-3.5 h-3.5" /> {t('manage.approve')}
                   </button>
                   <button
                     type="button"
@@ -300,7 +322,7 @@ export default function PlanHubPage() {
               : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          Active ({activeTrips.length})
+          {isVi ? `Đang hoạt động (${activeTrips.length})` : `Active (${activeTrips.length})`}
         </button>
         <button
           type="button"
@@ -312,7 +334,7 @@ export default function PlanHubPage() {
               : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          History ({historyTrips.length})
+          {isVi ? `Lịch sử (${historyTrips.length})` : `History (${historyTrips.length})`}
         </button>
       </div>
 
@@ -327,10 +349,18 @@ export default function PlanHubPage() {
         <div className="nx-card p-10 text-center space-y-2">
           <MapPin className="w-10 h-10 text-slate-300 mx-auto" />
           <h3 className="text-base font-extrabold">
-            {tab === 'ACTIVE' ? 'No active plans yet' : 'No completed trips in History'}
+            {tab === 'ACTIVE'
+              ? isVi
+                ? 'Chưa có lịch trình đang hoạt động'
+                : 'No active plans yet'
+              : isVi
+              ? 'Chưa có chuyến đi đã hoàn thành trong Lịch sử'
+              : 'No completed trips in History'}
           </h3>
           <p className="text-xs text-slate-500">
-            Launch our 5-Agent AI Wizard or copy a curated route from Explore.
+            {isVi
+              ? 'Khởi chạy Trình hướng dẫn AI 5 Tác tử hoặc dùng mẫu tuyến đường từ mục Khám phá.'
+              : 'Launch our 5-Agent AI Wizard or copy a curated route from Explore.'}
           </p>
         </div>
       ) : (
@@ -357,7 +387,13 @@ export default function PlanHubPage() {
               myRole === 'OWNER' ||
               Boolean(authUser?.id && trip.ownerId && String(trip.ownerId) === String(authUser.id));
             const canEdit = isOwner;
-            const accessLabel = isOwner ? 'Owner' : 'User';
+            const accessLabel = isOwner
+              ? isVi
+                ? 'Trưởng nhóm'
+                : 'Owner'
+              : isVi
+              ? 'Thành viên'
+              : 'User';
             const isCompleted = String(trip.status || '').toUpperCase() === 'COMPLETED';
             const rawCode = trip.inviteCode?.trim() || `nx${String(trip.id).slice(-4)}`;
 
@@ -381,11 +417,17 @@ export default function PlanHubPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-1">
                       <span className="text-[10px] font-extrabold tracking-[0.08em] uppercase text-slate-400">
-                        {isCompleted ? 'COMPLETED JOURNEY' : 'NOMADIX SQUAD BOARDING PASS'}
+                        {isCompleted
+                          ? isVi
+                            ? 'HÀNH TRÌNH ĐÃ HOÀN THÀNH'
+                            : 'COMPLETED JOURNEY'
+                          : isVi
+                          ? 'THẺ LỊCH TRÌNH NHÓM NOMADIX'
+                          : 'NOMADIX SQUAD BOARDING PASS'}
                       </span>
                       {isCompleted && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-extrabold">
-                          COMPLETED
+                          {isVi ? 'HOÀN THÀNH' : 'COMPLETED'}
                         </span>
                       )}
                     </div>
@@ -401,11 +443,17 @@ export default function PlanHubPage() {
                         }`}
                       >
                         {isSquad ? <Users className="w-3 h-3" /> : <User className="w-3 h-3" />}
-                        {isSquad ? `Squad · ${memberCount} People` : 'Solo · 1'}
+                        {isSquad
+                          ? isVi
+                            ? `Nhóm · ${memberCount} người`
+                            : `Squad · ${memberCount} People`
+                          : isVi
+                          ? 'Đi một mình · 1'
+                          : 'Solo · 1'}
                       </span>
                       {pendingCount > 0 && (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                          +{pendingCount} pending
+                          +{pendingCount} {isVi ? 'đang chờ' : 'pending'}
                         </span>
                       )}
                     </div>
@@ -416,7 +464,7 @@ export default function PlanHubPage() {
                     {canEdit && (
                       <button
                         type="button"
-                        aria-label="Rename trip"
+                        aria-label={isVi ? 'Đổi tên chuyến đi' : 'Rename trip'}
                         onClick={(e) => {
                           e.stopPropagation();
                           setRenamingTrip(trip);
@@ -431,7 +479,7 @@ export default function PlanHubPage() {
                       <button
                         type="button"
                         data-testid={`web-delete-trip-btn-${trip.id}`}
-                        aria-label="Delete trip"
+                        aria-label={isVi ? 'Xóa chuyến đi' : 'Delete trip'}
                         onClick={(e) => {
                           e.stopPropagation();
                           setDeletingTrip(trip);
@@ -444,15 +492,15 @@ export default function PlanHubPage() {
                       <button
                         type="button"
                         data-testid={`web-leave-trip-btn-${trip.id}`}
-                        aria-label="Leave trip"
-                        title="Leave shared trip"
+                        aria-label={isVi ? 'Rời khỏi chuyến đi' : 'Leave trip'}
+                        title={isVi ? 'Rời khỏi chuyến đi chung' : 'Leave shared trip'}
                         onClick={(e) => {
                           e.stopPropagation();
                           setLeavingTrip(trip);
                         }}
                         className="px-2 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[10px] font-extrabold"
                       >
-                        Leave
+                        {isVi ? 'Rời nhóm' : 'Leave'}
                       </button>
                     ) : null}
                     <div
@@ -476,35 +524,39 @@ export default function PlanHubPage() {
                   <div className="grid grid-cols-4 gap-2 text-left">
                     <div>
                       <div className="text-[9.5px] font-extrabold tracking-wider text-slate-400">
-                        DURATION
+                        {isVi ? 'THỜI LƯỢNG' : 'DURATION'}
                       </div>
                       <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white mt-0.5">
-                        {daysCount} Days
+                        {daysCount} {isVi ? 'ngày' : 'Days'}
                       </div>
                     </div>
                     <div>
                       <div className="text-[9.5px] font-extrabold tracking-wider text-slate-400">
-                        SPOTS
+                        {isVi ? 'ĐIỂM ĐẾN' : 'SPOTS'}
                       </div>
                       <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white mt-0.5">
-                        {totalStops} Pinned
+                        {totalStops} {isVi ? 'điểm ghim' : 'Pinned'}
                       </div>
                     </div>
                     <div>
                       <div className="text-[9.5px] font-extrabold tracking-wider text-slate-400">
-                        SQUAD
+                        {isVi ? 'NHÓM' : 'SQUAD'}
                       </div>
                       <div
                         className={`text-xs font-extrabold mt-0.5 ${
                           isSquad ? 'text-sky-600 dark:text-sky-400' : 'text-[#0E1B2C] dark:text-white'
                         }`}
                       >
-                        {memberCount === 1 ? '1 Person' : `${memberCount} People`}
+                        {isVi
+                          ? `${memberCount} người`
+                          : memberCount === 1
+                          ? '1 Person'
+                          : `${memberCount} People`}
                       </div>
                     </div>
                     <div>
                       <div className="text-[9.5px] font-extrabold tracking-wider text-slate-400">
-                        ACCESS
+                        {isVi ? 'QUYỀN HẠN' : 'ACCESS'}
                       </div>
                       <div
                         className={`text-xs font-extrabold mt-0.5 ${
@@ -527,13 +579,23 @@ export default function PlanHubPage() {
                         onClick={(e) => handleCopyInvite(e, trip.id, rawCode)}
                         className="px-3 py-1 rounded-lg bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[11px] font-extrabold shrink-0"
                       >
-                        {copiedId === trip.id ? 'Copied' : 'Copy'}
+                        {copiedId === trip.id
+                          ? isVi
+                            ? 'Đã sao chép'
+                            : 'Copied'
+                          : isVi
+                          ? 'Sao chép'
+                          : 'Copy'}
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D35] px-3 py-2 text-[11px] font-semibold text-slate-500">
                       <Lock className="w-3.5 h-3.5 shrink-0" />
-                      <span>View-only pass · Ask trip owner for edit access</span>
+                      <span>
+                        {isVi
+                          ? 'Thẻ thành viên · Có thể thêm ảnh, chi phí & đánh dấu đồ được giao'
+                          : 'View-only pass · Ask trip owner for edit access'}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -554,7 +616,9 @@ export default function PlanHubPage() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm nx-card p-5 space-y-4"
           >
-            <h3 className="text-base font-extrabold">Rename Itinerary</h3>
+            <h3 className="text-base font-extrabold">
+              {isVi ? 'Đổi tên lịch trình' : 'Rename Itinerary'}
+            </h3>
             <input
               type="text"
               value={renameText}
@@ -567,13 +631,13 @@ export default function PlanHubPage() {
                 onClick={() => setRenamingTrip(null)}
                 className="px-3.5 h-9 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
               >
-                Cancel
+                {isVi ? 'Hủy' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 className="px-4 h-9 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
               >
-                Save
+                {isVi ? 'Lưu' : 'Save'}
               </button>
             </div>
           </form>
@@ -592,10 +656,12 @@ export default function PlanHubPage() {
             className="w-full max-w-sm nx-card p-5 space-y-4"
           >
             <h3 className="text-base font-extrabold text-[#0E1B2C] dark:text-white">
-              Delete &ldquo;{deletingTrip.title}&rdquo;?
+              {isVi ? `Xóa “${deletingTrip.title}”?` : `Delete “${deletingTrip.title}”?`}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              This will permanently remove the itinerary and cannot be undone.
+              {isVi
+                ? 'Hành động này sẽ xóa vĩnh viễn lịch trình và không thể hoàn tác.'
+                : 'This will permanently remove the itinerary and cannot be undone.'}
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -604,7 +670,7 @@ export default function PlanHubPage() {
                 onClick={() => setDeletingTrip(null)}
                 className="px-3.5 h-9 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
               >
-                Cancel
+                {isVi ? 'Hủy' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -616,7 +682,7 @@ export default function PlanHubPage() {
                 }}
                 className="px-4 h-9 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-extrabold"
               >
-                Delete Plan
+                {isVi ? 'Xóa lịch trình' : 'Delete Plan'}
               </button>
             </div>
           </div>
@@ -635,10 +701,12 @@ export default function PlanHubPage() {
             className="w-full max-w-sm nx-card p-5 space-y-4"
           >
             <h3 className="text-base font-extrabold text-[#0E1B2C] dark:text-white">
-              Leave &ldquo;{leavingTrip.title}&rdquo;?
+              {isVi ? `Rời khỏi “${leavingTrip.title}”?` : `Leave “${leavingTrip.title}”?`}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              You will be removed from this shared squad trip. The owner can re-invite you anytime.
+              {isVi
+                ? 'Bạn sẽ được gỡ khỏi chuyến đi nhóm này. Trưởng nhóm có thể mời lại bạn bất cứ lúc nào.'
+                : 'You will be removed from this shared squad trip. The owner can re-invite you anytime.'}
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -646,7 +714,7 @@ export default function PlanHubPage() {
                 onClick={() => setLeavingTrip(null)}
                 className="px-3.5 h-9 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
               >
-                Cancel
+                {isVi ? 'Hủy' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -659,7 +727,7 @@ export default function PlanHubPage() {
                 }}
                 className="px-4 h-9 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-extrabold"
               >
-                Leave Trip
+                {isVi ? 'Rời chuyến đi' : 'Leave Trip'}
               </button>
             </div>
           </div>

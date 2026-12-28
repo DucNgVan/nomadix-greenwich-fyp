@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { usePaymentStore, isValidLuhnCard } from '../../stores/payment.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 import { REDESIGN_THEME } from '../../theme/designTokens';
 import {
   ChevronLeftIcon,
@@ -22,6 +23,7 @@ import {
 } from '../../components/common/NomadixIcons';
 
 const PaymentCardsModal = ({ visible, onClose }) => {
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -69,19 +71,31 @@ const PaymentCardsModal = ({ visible, onClose }) => {
   const handleSaveCard = async () => {
     const cleanNum = newCardNumber.replace(/\D/g, '');
     if (cleanNum.length < 13 || !isValidLuhnCard(cleanNum)) {
-      Alert.alert('Invalid Card', 'Please enter a valid card number (Luhn check failed).');
+      Alert.alert(
+        language === 'vi' ? 'Số thẻ không hợp lệ' : 'Invalid Card',
+        language === 'vi' ? 'Vui lòng nhập số thẻ hợp lệ.' : 'Please enter a valid card number (Luhn check failed).'
+      );
       return;
     }
     if (!newCardHolder.trim()) {
-      Alert.alert('Invalid Name', 'Please enter cardholder name.');
+      Alert.alert(
+        language === 'vi' ? 'Tên chủ thẻ trống' : 'Invalid Name',
+        language === 'vi' ? 'Vui lòng nhập tên chủ thẻ.' : 'Please enter cardholder name.'
+      );
       return;
     }
     if (newExpiry.length < 5) {
-      Alert.alert('Invalid Expiry', 'Please enter expiry in MM/YY format.');
+      Alert.alert(
+        language === 'vi' ? 'Ngày hết hạn không hợp lệ' : 'Invalid Expiry',
+        language === 'vi' ? 'Vui lòng nhập ngày hết hạn theo định dạng MM/YY.' : 'Please enter expiry in MM/YY format.'
+      );
       return;
     }
     if (newCvv.length < 3) {
-      Alert.alert('Invalid CVV', 'Please enter 3 or 4 digit CVV code.');
+      Alert.alert(
+        language === 'vi' ? 'Mã CVV không hợp lệ' : 'Invalid CVV',
+        language === 'vi' ? 'Vui lòng nhập mã CVV gồm 3 hoặc 4 chữ số.' : 'Please enter 3 or 4 digit CVV code.'
+      );
       return;
     }
 
@@ -111,7 +125,10 @@ const PaymentCardsModal = ({ visible, onClose }) => {
       setNewCvv('');
       setIsAddingCard(false);
     } catch (err) {
-      Alert.alert('Card Error', err?.message || 'Unable to save this payment card.');
+      Alert.alert(
+        language === 'vi' ? 'Lỗi thẻ' : 'Card Error',
+        err?.message || (language === 'vi' ? 'Không thể lưu thẻ thanh toán này.' : 'Unable to save this payment card.')
+      );
     } finally {
       setIsSavingCard(false);
     }
@@ -120,7 +137,10 @@ const PaymentCardsModal = ({ visible, onClose }) => {
   const handleRemoveActiveCard = async () => {
     if (!activeCard) return;
     if (cards.length <= 1) {
-      Alert.alert('Cannot Remove', 'You must have at least one card on file.');
+      Alert.alert(
+        language === 'vi' ? 'Không thể xóa' : 'Cannot Remove',
+        language === 'vi' ? 'Bạn cần giữ ít nhất một thẻ thanh toán trong hồ sơ.' : 'You must have at least one card on file.'
+      );
       return;
     }
     try {
@@ -130,7 +150,10 @@ const PaymentCardsModal = ({ visible, onClose }) => {
         removeCard(activeCard.id);
       }
     } catch (err) {
-      Alert.alert('Remove Failed', err?.message || 'Unable to remove this card.');
+      Alert.alert(
+        language === 'vi' ? 'Xóa thất bại' : 'Remove Failed',
+        err?.message || (language === 'vi' ? 'Không thể xóa thẻ này.' : 'Unable to remove this card.')
+      );
     }
   };
 
@@ -160,7 +183,9 @@ const PaymentCardsModal = ({ visible, onClose }) => {
           <ChevronLeftIcon size={20} color={textColor} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: textColor }]}>
-          {isAddingCard ? 'Add New Card' : 'Payment Cards'}
+          {isAddingCard
+            ? (language === 'vi' ? 'Thêm thẻ mới' : 'Add New Card')
+            : (language === 'vi' ? 'Thẻ thanh toán' : 'Payment Cards')}
         </Text>
         <View style={{ width: 44 }} />
       </View>
@@ -172,9 +197,11 @@ const PaymentCardsModal = ({ visible, onClose }) => {
               <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? '#1C1D21' : '#F1F5F9' }]}>
                 <CardIcon size={34} color={isDark ? '#64748B' : '#94A3B8'} />
               </View>
-              <Text style={[styles.emptyTitle, { color: textColor }]}>No Saved Cards</Text>
+              <Text style={[styles.emptyTitle, { color: textColor }]}>{t('account.noSavedCards')}</Text>
               <Text style={[styles.emptySub, { color: textMuted }]}>
-                You haven't saved any payment cards yet. Add a credit or debit card for faster flight and hotel bookings.
+                {language === 'vi'
+                  ? 'Bạn chưa lưu thẻ thanh toán nào. Thêm thẻ tín dụng hoặc thẻ ghi nợ để đặt vé và khách sạn nhanh hơn.'
+                  : "You haven't saved any payment cards yet. Add a credit or debit card for faster flight and hotel bookings."}
               </Text>
               <TouchableOpacity
                 testID="btn-empty-add-card"
@@ -184,7 +211,7 @@ const PaymentCardsModal = ({ visible, onClose }) => {
               >
                 <PlusIcon size={18} color={REDESIGN_THEME.tealDark || '#0B6B67'} />
                 <Text style={[styles.addCardBtnText, { color: REDESIGN_THEME.tealDark || '#0B6B67' }]}>
-                  Add new card
+                  {t('account.addNewCard')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -206,13 +233,13 @@ const PaymentCardsModal = ({ visible, onClose }) => {
 
                 <View style={styles.cardBottomRow}>
                   <View>
-                    <Text style={styles.cardFieldLabel}>CARD HOLDER</Text>
+                    <Text style={styles.cardFieldLabel}>{t('account.cardHolderUpper')}</Text>
                     <Text style={styles.cardFieldValue}>
-                      {activeCard?.cardHolder || 'GUEST TRAVELER'}
+                      {activeCard?.cardHolder || (language === 'vi' ? 'KHÁCH HÀNG NOMADIX' : 'GUEST TRAVELER')}
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.cardFieldLabel}>EXPIRES</Text>
+                    <Text style={styles.cardFieldLabel}>{t('account.expiresUpper')}</Text>
                     <Text style={styles.cardFieldValue}>
                       {activeCard?.expiryDate || '08/28'}
                     </Text>
@@ -224,7 +251,7 @@ const PaymentCardsModal = ({ visible, onClose }) => {
             {/* Card Details Box */}
             <View style={[styles.detailsBox, { backgroundColor: cardBg, borderColor }]}>
               <View style={styles.detailRow}>
-                <Text style={[styles.detailTitle, { color: textColor }]}>Default payment method</Text>
+                <Text style={[styles.detailTitle, { color: textColor }]}>{t('account.defaultPayment')}</Text>
                 <TouchableOpacity
                   testID="toggle-default-card"
                   style={[
@@ -250,14 +277,18 @@ const PaymentCardsModal = ({ visible, onClose }) => {
               </View>
 
               <View style={[styles.detailRow, { borderTopWidth: 1, borderColor }]}>
-                <Text style={[styles.detailSubLabel, { color: textMuted }]}>Card type</Text>
-                <Text style={[styles.detailSubValue, { color: textColor }]}>{activeCard?.cardType || 'Visa · Credit'}</Text>
+                <Text style={[styles.detailSubLabel, { color: textMuted }]}>{t('account.cardType')}</Text>
+                <Text style={[styles.detailSubValue, { color: textColor }]}>
+                  {activeCard?.cardType || (language === 'vi' ? 'Visa · Thẻ tín dụng' : 'Visa · Credit')}
+                </Text>
               </View>
 
               <View style={[styles.detailRow, { borderTopWidth: 1, borderColor }]}>
-                <Text style={[styles.detailSubLabel, { color: textMuted }]}>Used for</Text>
+                <Text style={[styles.detailSubLabel, { color: textMuted }]}>
+                  {language === 'vi' ? 'Dùng cho' : 'Used for'}
+                </Text>
                 <Text style={[styles.detailSubValue, { color: textColor }]}>
-                  {activeCard?.usedFor || 'Flights & hotel bookings'}
+                  {activeCard?.usedFor || (language === 'vi' ? 'Đặt vé máy bay & khách sạn' : 'Flights & hotel bookings')}
                 </Text>
               </View>
             </View>
@@ -270,7 +301,7 @@ const PaymentCardsModal = ({ visible, onClose }) => {
               activeOpacity={0.7}
             >
               <PlusIcon size={20} color={REDESIGN_THEME.tealDark || '#0B6B67'} />
-              <Text style={[styles.addCardBtnText, { color: REDESIGN_THEME.tealDark || '#0B6B67' }]}>Add new card</Text>
+              <Text style={[styles.addCardBtnText, { color: REDESIGN_THEME.tealDark || '#0B6B67' }]}>{t('account.addNewCard')}</Text>
             </TouchableOpacity>
 
             {/* Remove Card Button */}
@@ -281,7 +312,9 @@ const PaymentCardsModal = ({ visible, onClose }) => {
                 onPress={handleRemoveActiveCard}
                 activeOpacity={0.7}
               >
-                <Text style={styles.removeCardBtnText}>Remove this card</Text>
+                <Text style={styles.removeCardBtnText}>
+                  {language === 'vi' ? 'Xóa thẻ này' : 'Remove this card'}
+                </Text>
               </TouchableOpacity>
             )}
             </>
@@ -300,13 +333,13 @@ const PaymentCardsModal = ({ visible, onClose }) => {
               </Text>
               <View style={styles.cardBottomRow}>
                 <View>
-                  <Text style={styles.cardFieldLabel}>CARD HOLDER</Text>
+                  <Text style={styles.cardFieldLabel}>{t('account.cardHolderUpper')}</Text>
                   <Text style={styles.cardFieldValue}>
-                    {newCardHolder.toUpperCase() || 'YOUR NAME'}
+                    {newCardHolder.toUpperCase() || (language === 'vi' ? 'TÊN CỦA BẠN' : 'YOUR NAME')}
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.cardFieldLabel}>EXPIRES</Text>
+                  <Text style={styles.cardFieldLabel}>{t('account.expiresUpper')}</Text>
                   <Text style={styles.cardFieldValue}>{newExpiry || 'MM/YY'}</Text>
                 </View>
               </View>
@@ -314,7 +347,9 @@ const PaymentCardsModal = ({ visible, onClose }) => {
 
             {/* Form Inputs */}
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: textMuted }]}>Card Number</Text>
+              <Text style={[styles.inputLabel, { color: textMuted }]}>
+                {language === 'vi' ? 'Số thẻ' : 'Card Number'}
+              </Text>
               <TextInput
                 testID="input-card-number"
                 style={[styles.textInput, { backgroundColor: inputBg, color: textColor, borderColor }]}
@@ -328,11 +363,13 @@ const PaymentCardsModal = ({ visible, onClose }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: textMuted }]}>Cardholder Name</Text>
+              <Text style={[styles.inputLabel, { color: textMuted }]}>
+                {language === 'vi' ? 'Tên chủ thẻ' : 'Cardholder Name'}
+              </Text>
               <TextInput
                 testID="input-card-holder"
                 style={[styles.textInput, { backgroundColor: inputBg, color: textColor, borderColor }]}
-                placeholder="FULL NAME"
+                placeholder={language === 'vi' ? 'HỌ TÊN IN HOA' : 'FULL NAME'}
                 placeholderTextColor={textMuted}
                 value={newCardHolder}
                 onChangeText={setNewCardHolder}
@@ -342,7 +379,9 @@ const PaymentCardsModal = ({ visible, onClose }) => {
 
             <View style={styles.rowTwoInputs}>
               <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                <Text style={[styles.inputLabel, { color: textMuted }]}>Expiry (MM/YY)</Text>
+                <Text style={[styles.inputLabel, { color: textMuted }]}>
+                  {language === 'vi' ? 'Hết hạn (MM/YY)' : 'Expiry (MM/YY)'}
+                </Text>
                 <TextInput
                   testID="input-card-expiry"
                   style={[styles.textInput, { backgroundColor: inputBg, color: textColor, borderColor }]}
@@ -386,7 +425,9 @@ const PaymentCardsModal = ({ visible, onClose }) => {
               >
                 {makeDefault && <CheckIcon size={14} color="#FFFFFF" />}
               </View>
-              <Text style={[styles.checkboxLabel, { color: textColor }]}>Set as default payment method</Text>
+              <Text style={[styles.checkboxLabel, { color: textColor }]}>
+                {language === 'vi' ? 'Đặt làm phương thức thanh toán mặc định' : 'Set as default payment method'}
+              </Text>
             </TouchableOpacity>
 
             {/* Save Card Button */}
@@ -396,7 +437,7 @@ const PaymentCardsModal = ({ visible, onClose }) => {
               onPress={handleSaveCard}
               activeOpacity={0.8}
             >
-              <Text style={styles.saveCardBtnText}>Save Card</Text>
+              <Text style={styles.saveCardBtnText}>{language === 'vi' ? 'Lưu thẻ' : 'Save Card'}</Text>
             </TouchableOpacity>
           </View>
         )}

@@ -1,4 +1,5 @@
 import apiClient from '../api/client';
+import { useLanguageStore } from '../stores/language.store';
 
 export const GOOGLE_OAUTH_STATE_KEY = 'nomadix_google_oauth_state';
 
@@ -60,8 +61,11 @@ export function generateOAuthState(): string {
 export function buildGoogleAuthUrl(options?: { clientId?: string; origin?: string }): string {
   const clientId = String(options?.clientId ?? getGoogleClientId()).trim();
   if (!clientId) {
+    const isVi = useLanguageStore.getState().language === 'vi';
     throw new Error(
-      'Google Sign-In is temporarily unavailable. Please sign in with email or try again later.'
+      isVi
+        ? 'Đăng nhập Google tạm thời không khả dụng. Vui lòng đăng nhập bằng email hoặc thử lại sau.'
+        : 'Google Sign-In is temporarily unavailable. Please sign in with email or try again later.'
     );
   }
 

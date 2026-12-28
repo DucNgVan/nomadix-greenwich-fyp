@@ -8,6 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { useT, translateCategoryBadge } from '../../stores/language.store';
 
 const LIGHT_DAY_PALETTE = ['#0E1B2C', '#0B7A75', '#D97706', '#7C3AED', '#E11D48'];
 const DARK_DAY_PALETTE = ['#38BDF8', '#34D399', '#FBBF24', '#A78BFA', '#FB7185'];
@@ -104,8 +105,9 @@ function computeInitialCamera(stops) {
  * 3. 2-Layer Glow/Casing + Core Line + `requestAnimationFrame` animated flow + bearing-rotated vehicle icon
  * 4. Custom HTML numbered markers with `nx-pulse` halo & parabolic `map.flyTo()`
  */
-export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = false, userLocation = null }) {
+export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = false, userLocation = null, language = 'en', tFn = null }) {
   const palette = isDark ? DARK_DAY_PALETTE : LIGHT_DAY_PALETTE;
+  const isVi = language === 'vi';
   const safeStops = (stops || [])
     .filter((s) => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng)))
     .map((s, idx) => {
@@ -117,11 +119,12 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
         ['BREAKFAST', 'LUNCH', 'DINNER'].includes(String(s.timeSlot || '').toUpperCase());
       const baseColor = isMealPin ? '#D97706' : palette[(dayNum - 1) % palette.length];
       const color = isCompleted ? '#94A3B8' : baseColor;
+      const rawCat = String(s.categoryName || s.category || 'Stop');
       return {
         id: String(s.id || `stop-${idx}`),
         index: idx + 1,
-        name: String(s.name || s.title || `Stop ${idx + 1}`),
-        category: String(s.categoryName || s.category || 'Stop'),
+        name: String(s.name || s.title || `${isVi ? 'Điểm' : 'Stop'} ${idx + 1}`),
+        category: isVi && typeof tFn === 'function' ? translateCategoryBadge(rawCat, tFn) : rawCat,
         arrivalTime: String(s.arrivalTime || ''),
         transitMode: String(s.transitToNext?.mode || '').toUpperCase(),
         dayNum,
@@ -282,6 +285,9 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
       const INITIAL_ZOOM = ${initialCamera.zoom};
       const MAX_SPAN = ${initialCamera.maxSpan};
       const IS_DARK = ${isDark ? 'true' : 'false'};
+      const DAY_LABEL = ${JSON.stringify(isVi ? 'Ngày' : 'Day')};
+      const STOP_LABEL = ${JSON.stringify(isVi ? 'Điểm' : 'Stop')};
+      const USER_GPS_LABEL = ${JSON.stringify(isVi ? 'GPS của bạn' : 'Your GPS')};
       mapboxgl.accessToken = TOKEN;
 
       const map = new mapboxgl.Map({
@@ -396,7 +402,7 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
 
       function buildStopPopupHtml(stop) {
         return (
-          '<div class="nx-popup-day">Day ' + stop.dayNum + ' · Stop ' + stop.index + '</div>' +
+          '<div class="nx-popup-day">' + DAY_LABEL + ' ' + stop.dayNum + ' · ' + STOP_LABEL + ' ' + stop.index + '</div>' +
           '<div class="nx-popup-title">' + stop.name.replace(/</g, '&lt;') + '</div>' +
           '<div class="nx-popup-meta">' + stop.category.replace(/</g, '&lt;') + (stop.arrivalTime ? ' · ' + stop.arrivalTime : '') + '</div>'
         );
@@ -886,7 +892,7 @@ export function buildInteractiveMapboxHtml({ stops = [], mapboxToken, isDark = f
             data: {
               type: 'Feature',
               geometry: { type: 'Point', coordinates: [USER_LOCATION.lng, USER_LOCATION.lat] },
-              properties: { label: 'Your GPS' }
+              properties: { label: USER_GPS_LABEL }
             }
           });
           map.addLayer({
@@ -944,12 +950,13 @@ export default function InteractiveMapboxRouteMap({
   onLocateGps,
   fullScreen = false,
 }) {
+  const { t, language } = useT();
   const webViewRef = useRef(null);
   const [isExpanded, setIsExpanded] = useState(false);
 
   const mapHtml = useMemo(
-    () => buildInteractiveMapboxHtml({ stops, mapboxToken, isDark, userLocation }),
-    [stops, mapboxToken, isDark, userLocation]
+    () => buildInteractiveMapboxHtml({ stops, mapboxToken, isDark, userLocation, language, tFn: t }),
+    [stops, mapboxToken, isDark, userLocation, language, t]
   );
 
   useEffect(() => {
@@ -1005,7 +1012,7 @@ export default function InteractiveMapboxRouteMap({
       {/* Full Interactive Mapbox GL JS v3 Vector Map with TREK Visual Engine */}
       {Platform.OS === 'web' ? (
         <iframe
-          title="Nomadix Interactive Mapbox Route"
+          title={language === 'vi' ? 'Bản đồ lộ trình Nomadix' : 'Nomadix Interactive Mapbox Route'}
           srcDoc={mapHtml}
           style={{ width: '100%', height: '100%', border: 0 }}
         />
@@ -1035,7 +1042,7 @@ export default function InteractiveMapboxRouteMap({
       <TouchableOpacity
         testID="map-locate-gps-btn"
         accessibilityRole="button"
-        accessibilityLabel="Locate my GPS position"
+        accessibilityLabel={language === 'vi' ? 'Định vị GPS của tôi' : 'Locate my GPS position'}
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         style={[
           styles.gpsLocateBtn,
@@ -1068,7 +1075,13 @@ export default function InteractiveMapboxRouteMap({
             color: userLocation ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0E1B2C',
           }}
         >
-          {gpsStatus === 'locating' ? '...' : userLocation ? 'GPS ON' : 'GPS'}
+          {gpsStatus === 'locating'
+            ? '...'
+            : userLocation
+            ? language === 'vi'
+              ? 'GPS BẬT'
+              : 'GPS ON'
+            : 'GPS'}
         </Text>
       </TouchableOpacity>
 

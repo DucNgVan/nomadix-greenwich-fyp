@@ -378,6 +378,513 @@ export const TRANSLATIONS = {
     'manage.memberAccessTitle': 'Squad Member (USER)',
     'manage.memberAccessDesc': 'As a USER member, you can view the trip, upload stop photos, add group expenses, and check off packing items assigned to your name.',
     'manage.assignedOnlyHint': 'Only owner or assigned member can tick',
+    'flights.exploreVietnam': 'Explore Vietnam',
+    'flights.subtitle': 'Smart flight search & best deal comparison',
+    'flights.oneWayLower': 'One-way',
+    'flights.roundTripLower': 'Round-trip',
+    'flights.fromShort': 'FROM',
+    'flights.toShort': 'TO',
+    'flights.flightCol': 'FLIGHT',
+    'flights.classCol': 'CLASS',
+    'flights.seatsCol': 'SEATS',
+    'flights.fareCol': 'FARE',
+    'flights.perPerson': 'per person',
+    'flights.travellerOne': '{count} traveller',
+    'flights.travellerMany': '{count} travellers',
+    'flights.travellersLabel': 'Travellers',
+    'flights.edit': 'Edit',
+    'flights.collapse': 'Collapse',
+    'flights.helperRouteBanner': 'Enter your route to search for best flight deals, or tap a trending route below:',
+    'flights.liveNdc': 'LIVE NDC',
+    'flights.trendingDealsUpper': 'TRENDING FLIGHT DEALS',
+    'flights.savePct': 'SAVE {pct}%',
+    'flights.direct': 'Direct',
+    'flights.stopsCount': '{count} stop',
+    'flights.popularDirectUpper': 'POPULAR DIRECT ROUTES',
+    'flights.nonStopUpper': 'NON-STOP',
+    'flights.originField': 'Origin (IATA or City)',
+    'flights.destField': 'Destination (IATA or City)',
+    'flights.originPlaceholderMob': 'e.g. SGN or Ho Chi Minh (Origin)',
+    'flights.destPlaceholderMob': 'e.g. HAN or Hanoi (Destination)',
+    'flights.departDateField': 'Departure Date',
+    'flights.returnDateField': 'Return Date',
+    'flights.departPlaceholderMob': 'e.g. Departure Date (YYYY-MM-DD)',
+    'flights.returnPlaceholderMob': 'e.g. Return Date (YYYY-MM-DD)',
+    'flights.directPref': 'Direct Preferred',
+    'flights.transitPref': 'With Transit',
+    'flights.baggagePref': 'Check-in Baggage',
+    'flights.cabinEconomy': 'Economy',
+    'flights.cabinPremium': 'Premium Economy',
+    'flights.cabinBusiness': 'Business',
+    'flights.cabinFirst': 'First Class',
+    'flights.filtersTitle': 'Flight Filters',
+    'flights.reset': 'Reset',
+    'flights.sortByUpper': 'SORT BY',
+    'flights.earlyFlight': 'Early Flight',
+    'flights.lateFlight': 'Late Flight',
+    'flights.applyFilters': 'Apply Filters',
+    'flights.baggageServices': 'Baggage & Included Services',
+    'flights.sandboxFare': 'Sandbox Fare',
+    'flights.bookSandboxTicket': 'Book Sandbox Ticket',
+    'flights.selectSeat': 'Cabin Seat Map',
+    'flights.seatAvailable': 'Available',
+    'flights.seatSelected': 'Selected',
+    'flights.seatOccupied': 'Occupied',
+    'flights.seatAisle': 'AISLE',
+    'flights.selectedSeatLabel': 'Selected Seat:',
+    'flights.electronicBoardingPass': 'ELECTRONIC BOARDING PASS',
+    'flights.passengerUpper': 'PASSENGER',
+    'flights.seatUpper': 'SEAT',
+    'flights.cabinClassUpper': 'CABIN CLASS',
+    'flights.pnrUpper': 'BOOKING CODE (PNR)',
+    'flights.gateUpper': 'GATE',
+    'flights.paidUpper': 'PAID',
+    'flights.downloadTicket': 'Download Ticket',
+    'flights.shareTicket': 'Share Ticket',
+    'flights.boardingPassBtn': 'Boarding pass',
+    'flights.checkoutTitle': 'Duffel API Sandbox Payment',
+    'flights.chooseFare': 'Choose your fare',
+    'flights.cabinBag': 'Cabin bag',
+    'flights.checkedBag': 'Checked bag',
+    'flights.seatChoice': 'Seat choice',
+    'flights.skipStep': 'Skip',
+    'flights.enterGuestName': 'Enter guest full name',
+    'flights.enterEmailAddress': 'Enter email address',
+    'flights.enterPhoneNumber': 'Enter phone number',
+    'flights.cardNumberPlaceholderHint': 'Card Number (13-19 digits)',
+    'flights.mmYyPlaceholder': 'MM/YY',
+    'flights.ticketSupportTitle': 'Ticket Support & Refunds',
+    'flights.cancelAndRefund': 'Cancel & Refund',
+    'flights.changeFlight': 'Change Flight',
+    'flights.changeFlightDate': 'Change Flight Date',
+    'flights.scheduleChangePending': 'Airline Schedule Change Pending',
+    'flights.acceptNewTime': 'Accept New Time',
+    'flights.acceptNewSchedule': 'Accept New Schedule',
+    'flights.feeFreeRefund': 'Fee-Free Refund',
+    'flights.requestFeeFreeRefund': 'Request Fee-Free Refund',
+    'flights.refundRule': 'Refund Rule:',
+    'flights.changeRule': 'Change Rule:',
+    'flights.ruleAllowedBeforeDep': 'Allowed before departure',
+    'flights.ruleNotPermitted': 'Not permitted under airline fare rules',
+    'flights.ruleSubjectConfirm': 'Subject to airline fare rules / Confirm with Support',
+    'flights.bookFlightFor': 'Booking flight for your',
+    'hotels.whereToStay': 'Where to stay',
+    'hotels.editStaySearch': 'Edit Stay Search',
+    'hotels.destinationCity': 'Destination City',
+    'hotels.destinationPlaceholder': 'e.g. Da Nang, Tokyo (Destination city)',
+    'hotels.webSearchPlaceholder': 'London, Tokyo, Mérida, Vientiane...',
+    'hotels.checkInDate': 'Check-in Date',
+    'hotels.checkOutDate': 'Check-out Date',
+    'hotels.exploreByVibe': 'Explore By Vibe',
+    'hotels.featuredCuratedStays': 'Featured Curated Stays',
+    'hotels.nearbyStaysPrefix': 'Nearby Stays Around You',
+    'hotels.findingStayIn': 'Finding stay in',
+    'hotels.squadStayPerks': 'Nomadix Squad Stay Perks',
+    'hotels.bookStay': 'Book Stay',
+    'hotels.bookNow': 'Book now',
+    'hotels.bookNowCap': 'Book Now',
+    'hotels.totalSuffix': 'total',
+    'hotels.perNightShort': '/ night',
+    'hotels.vibeBeachfront': 'Beachfront',
+    'hotels.vibeMountain': 'Mountain Escape',
+    'hotels.vibeLuxury': '5-Star Luxury',
+    'hotels.vibeHeritage': 'Heritage Villa',
+    'hotels.vibeGlamping': 'Eco Glamping',
+    'hotels.luxuryResortBadge': 'LUXURY RESORT',
+    'hotels.confirmedTitle': 'Hotel Booking Confirmed!',
+    'hotels.stayVoucherUpper': 'NOMADIX STAY VOUCHER',
+    'hotels.checkInUpper': 'CHECK-IN',
+    'hotels.checkOutUpper': 'CHECK-OUT',
+    'hotels.guestUpper': 'GUEST',
+    'hotels.stayUpper': 'STAY',
+    'hotels.datesUpper': 'DATES',
+    'hotels.hotelVoucher': 'Hotel Voucher',
+    'loading.webHeader': 'Nomadix Multi-Agent AI',
+    'loading.mobHeader': 'AI MULTI-AGENT PLANNER',
+    'loading.pipelineProgress': 'Pipeline Progress',
+    'loading.pipelineProgressUpper': 'PIPELINE PROGRESS',
+    'loading.done': 'Done',
+    'loading.running': 'Running',
+    'loading.browseHint': 'You can browse Flights, Hotels, or Explore while AI finishes.',
+    'loading.generatingPlan': 'Generating plan',
+    'loading.initialStage': 'Launching deep AI research for {city}...',
+    'loading.stage1Label': 'Scout & Discovery Agent',
+    'loading.stage1Desc': 'Scanning up to 36 GPS-verified local landmarks, cafes & cultural spots',
+    'loading.stage2Label': 'Weather & Climate Agent',
+    'loading.stage2Desc': 'Checking forecasts, rain-risk advisories & indoor fallback venues',
+    'loading.stage3Label': 'Budget Architect Agent',
+    'loading.stage3Desc': 'Allocating food, ticket, local transit & contingency reserve ledger',
+    'loading.stage4Label': 'Principal Synthesizer',
+    'loading.stage4Desc': 'Sequencing opening hours, meal cadence & 1-way scenic corridors',
+    'loading.stage5Label': '15-Rule Critic & Enricher',
+    'loading.stage5Desc': 'Auditing hard rules (up to 4 passes) & building travel survival kit',
+    'plan.aiReady': 'AI itinerary ready:',
+    'plan.viewPlan': 'View Plan',
+    'plan.join': 'Join',
+    'plan.newAiPlan': 'New AI Plan',
+    'plan.joinCodePlaceholder': 'Join code (nx...)',
+    'plan.renameTrip': 'Rename trip',
+    'plan.deleteTrip': 'Delete trip',
+    'plan.leaveTripAction': 'Leave trip',
+    'plan.notFound': 'Itinerary not found',
+    'plan.backToPlans': 'Back to Plans',
+    'plan.backToPlanHub': 'Back to Plan Hub',
+    'plan.flightArrival': 'Flight Arrival',
+    'plan.flightDeparture': 'Flight Departure',
+    'plan.hotelMealSuffix': 'Hotel',
+    'plan.bestPrefix': 'Best:',
+    'plan.transitPrefix': 'Transit:',
+    'plan.budgetAllocation': 'Budget Allocation',
+    'plan.toggleStopAria': 'Toggle stop completed',
+    'plan.catAttraction': 'Attraction',
+    'plan.catFlight': 'Flight',
+    'plan.catHotel': 'Hotel',
+    'plan.catDining': 'Dining',
+    'plan.catAnchor': 'Fixed Anchor',
+    'plan.catEssentials': 'Essentials',
+    'plan.catTech': 'Tech',
+    'plan.catClothing': 'Clothing',
+    'plan.catHealth': 'Health',
+    'plan.addStopTitle': 'Add Custom Stop',
+    'plan.stopNameLabel': 'Place / Activity Name',
+    'plan.categoryLabel': 'Category',
+    'plan.startTimeLabel': 'Start Time',
+    'plan.notesOptional': 'Notes (Optional)',
+    'plan.stopNotesPlaceholder': 'Booking ref, entry fee, or insider reminder',
+    'plan.stopNameError': 'Enter at least 2 characters for the stop name.',
+    'plan.catAttractionOpt': 'Attraction & Sights',
+    'plan.catFoodOpt': 'Food & Cafe',
+    'plan.catHotelOpt': 'Hotel / Base Hub',
+    'plan.catCustomOpt': 'Custom Activity',
+    'plan.corridorAlternatives': 'Corridor Alternatives',
+    'plan.findingAlternatives': 'Finding nearby alternatives...',
+    'plan.noAlternatives': 'No corridor alternatives returned.',
+    'plan.replace': 'Replace',
+    'plan.crossDaySwap': 'Cross-Day Swap',
+    'plan.swapBtn': 'Swap',
+    'plan.completedUpper': 'COMPLETED',
+    'plan.durationUpper': 'DURATION',
+    'plan.spotsUpper': 'SPOTS',
+    'plan.squadUpper': 'SQUAD',
+    'plan.accessUpper': 'ACCESS',
+    'plan.liveUpper': 'LIVE',
+    'plan.checkedOffSnap': 'Checked off! Snap a quick memory or skip.',
+    'plan.pickHighlight': 'Pick / Highlight:',
+    'plan.squadPrivate': 'Squad Private',
+    'plan.noCheckinPhotos': 'No check-in photos yet. Tap Add Photo to share one.',
+    'plan.quickNoteSquad': 'Quick note for your squad...',
+    'plan.getDirectionsUpper': 'GET DIRECTIONS',
+    'plan.openAppleMaps': 'Open in Apple Maps',
+    'plan.openGoogleMaps': 'Open in Google Maps',
+    'plan.sendingJoinReq': 'Sending Join Request...',
+    'plan.validatingInvite': 'Validating invite code',
+    'plan.waitingApproval': 'Waiting for Owner Approval',
+    'plan.backToMyPlans': 'Back to My Plans',
+    'plan.privacyTitleUpper': 'TRIP PRIVACY',
+    'plan.privacyPrivateLabel': 'Private by Default',
+    'plan.privacyPrivateDesc': 'Visible only to you & invited squad members.',
+    'plan.privacyRouteOnlyLabel': 'Public Route Only',
+    'plan.privacyRouteOnlyDesc': 'Share itinerary structure on Explore; all personal photos stay hidden.',
+    'plan.privacyRoutePhotosLabel': 'Public Route + Selected Photos',
+    'plan.privacyRoutePhotosDesc': 'Share itinerary & only the photos you explicitly tick below.',
+    'plan.allowPoiGrounding': 'Allow Anonymous POI Grounding',
+    'plan.allowPoiGroundingDesc': 'Help verify real landmarks for future travelers (zero user ID or EXIF).',
+    'plan.shareAnonSpend': 'Share Anonymized Spend Range',
+    'plan.shareAnonSpendDesc': 'Show aggregated budget range without receipts or member names.',
+    'plan.webRecapLink': 'Interactive Web Recap Link',
+    'plan.revoke': 'Revoke',
+    'plan.quickBookBookFlight': 'Book Flight',
+    'plan.quickBookBookHotel': 'Book Hotel',
+    'plan.quickBookTotalEstimate': 'Total Estimate',
+    'plan.searchingPlacesMap': 'Searching...',
+    'plan.calcRouteMap': 'Calculating route...',
+    'plan.add2PlacesMap': 'Add 2+ places to calculate driving route',
+    'plan.createNewTrip': 'Create New Trip',
+    'plan.renamePlan': 'Rename Plan',
+    'plan.createTripBtn': 'Create Trip',
+    'plan.saveMemory': 'Save Memory',
+    'plan.addMemoryPhotos': 'Add photos for this memory',
+    'plan.dayMilestoneUpper': 'DAY MILESTONE ACHIEVED',
+    'plan.routeLabel': 'Route',
+    'plan.photosLabel': 'Photos',
+    'group.title': 'Squad & Shared Ledger',
+    'group.membersUpper': 'SQUAD MEMBERS',
+    'group.budgetExpensesUpper': 'TRIP BUDGET & EXPENSES',
+    'group.totalTripSpend': 'Total Trip Spend',
+    'group.includesFlightsStays': 'Includes flights, hotel stays & squad activities',
+    'group.youOwe': 'You Owe',
+    'group.youAreOwed': 'You Are Owed',
+    'group.addPackingPlaceholder': 'Add item to packing list...',
+    'expenses.transport': 'Transport',
+    'expenses.accommodation': 'Accommodation',
+    'expenses.other': 'Other',
+    'expenses.food': 'Food',
+    'profile.heroSubMob': 'Travel profile, explorer rank & account settings',
+    'profile.descPaymentMob': 'Payment Cards & Methods',
+    'profile.descAccountMob': 'Personal details, security & password',
+    'profile.descPreferencesMob': 'Theme, currency, language & alerts',
+    'profile.descTicketsSupportMob': 'Ticket Support & Refunds',
+    'profile.descLegalMob': 'Terms of service, GDPR & data rights',
+    'profile.editAccountSettings': 'Edit account settings',
+    'profile.updatePhoto': 'Update profile photo',
+    'profile.removeFromSaved': 'Remove from saved',
+    'profile.publicTravelerUpper': 'PUBLIC TRAVELER CARD',
+    'profile.travelerProfile': 'Traveler Profile',
+    'account.settingsTitle': 'Account Settings',
+    'account.profileInfoUpper': 'PROFILE INFORMATION',
+    'account.contactDetailsUpper': 'CONTACT DETAILS',
+    'account.enterFullName': 'Enter your full name',
+    'account.prefsTitle': 'Preferences & Settings',
+    'account.notificationsUpper': 'NOTIFICATIONS & ALERTS',
+    'account.flightHotelUpdates': 'Flight & hotel updates',
+    'account.flightHotelDesc': 'Schedule changes, boarding gates & check-in alerts',
+    'account.priceDropAlerts': 'Price drop alerts',
+    'account.priceDropDesc': 'Instant notifications for your watched flight routes',
+    'account.noSavedCards': 'No Saved Cards',
+    'account.addNewCard': 'Add new card',
+    'account.cardHolderUpper': 'CARD HOLDER',
+    'account.expiresUpper': 'EXPIRES',
+    'account.defaultPayment': 'Default payment method',
+    'account.cardType': 'Card type',
+    'account.myBookingsTitle': 'My Bookings',
+    'account.upcoming': 'Upcoming',
+    'account.past': 'Past',
+    'account.cancelled': 'Cancelled',
+    'account.noHotelBookings': 'No Hotel Bookings',
+    'account.noFavoritePlaces': 'No Favorite Places Yet',
+    'account.useThisPlan': 'Use This Plan',
+    'account.legalPrivacyTitle': 'Legal & Privacy',
+    'account.termsOfService': 'Terms of Service',
+    'account.privacyPolicy': 'Privacy Policy',
+    'account.personalData': 'Personal Data',
+    'account.downloadData': 'Download Data',
+    'account.clearCache': 'Clear Cache',
+    'support.title': 'Help & Support',
+    'support.aiAssistantTitle': 'Nomadix AI Support Assistant',
+    'support.instantBadge': 'INSTANT',
+    'support.allTopics': 'All Topics',
+    'support.noMatchingGuide': 'No matching guide found',
+    'support.tryAnotherKeyword': 'Try another keyword or ask the Nomadix AI Support Assistant above.',
+    'support.openNewLiveTicket': 'Open New Live Ticket',
+    'support.noLinkedBooking': 'No linked booking (General inquiry)',
+    'support.flightBooking': 'Flight Booking',
+    'support.hotelBooking': 'Hotel Booking',
+    'support.paymentRefundReq': 'Payment / Refund Request',
+    'support.aiOfficialDesc': 'Instant 24/7 Official Docs Assistant',
+    'support.checkingGuides': 'Checking official Nomadix guides...',
+    'support.solved': 'Solved',
+    'support.reportPublicPlan': 'Report Public Plan',
+    'support.submitReport': 'Submit Report',
+    'common.retry': 'Retry',
+    'common.notifications': 'Notifications',
+    'common.markAllRead': 'Mark all as read',
+    'common.noNotifications': 'No notifications yet',
+    'common.achievements': 'Achievements',
+    'common.achievementsSub': 'Verified explorer milestones',
+    'common.noAchievements': 'No achievements unlocked yet',
+    'common.culturalBadgesGps': 'Cultural Badges & GPS',
+    'common.travelerStatusUpper': 'TRAVELER STATUS',
+    'common.culturalGpsSub': 'Cultural Landmarks & GPS Check-in',
+    'common.selectCountryCode': 'Select Country Code',
+    'common.close': 'Close',
+    'common.justNow': 'now',
+    'common.payVerifyingVnpay': 'Verifying VNPay Signature...',
+    'common.payCheckingHmac': 'Checking HMAC-SHA512 checksum and confirming your transaction receipt.',
+    'common.payConfirmed': 'Payment Confirmed!',
+    'app.tagline': 'Travel Together. Split Nothing But Joy.',
+    'app.privacyFirstPlanner': 'Privacy-First Travel Planner',
+    'app.signIn': 'Sign In',
+    'app.logOutAction': 'Log out',
+    'app.signInAgain': 'Sign In Again',
+    'explore.previewRoute': 'Preview Day-by-Day Route',
+    'explore.clearSearch': 'Clear search',
+    'social.chatsTitle': 'Chats',
+    'social.friendsOnlySub': 'Friends-only direct & squad messaging',
+    'social.noConversations': 'No conversations yet',
+    'social.typing': 'Typing...',
+    'social.leaveGroup': 'Leave',
+    'auth.day': 'Day',
+    'auth.month': 'Month',
+    'auth.year': 'Year',
+    'auth.autoFill': 'Auto-fill',
+    'auth.smsSandboxDefault': 'Default Code (SMS Sandbox): 123456',
+    'auth.passwordUpdated': 'Password updated!',
+    'auth.redirectingSignIn': 'Redirecting to sign in...',
+    'currency.USD': 'US Dollar',
+    'currency.VND': 'Vietnamese Dong',
+    'currency.EUR': 'Euro',
+    'currency.JPY': 'Japanese Yen',
+    'currency.GBP': 'British Pound',
+    'currency.AUD': 'Australian Dollar',
+    'currency.CAD': 'Canadian Dollar',
+    'currency.CHF': 'Swiss Franc',
+    'currency.SGD': 'Singapore Dollar',
+    'currency.THB': 'Thai Baht',
+    'currency.KRW': 'South Korean Won',
+    'currency.CNY': 'Chinese Yuan',
+    'server.unableConnect': 'Unable to connect right now. Please check your internet connection and try again.',
+    'server.checking': 'Checking connection...',
+    'server.unavailable': 'Connection unavailable',
+    'server.retryAria': 'Retry server connection',
+    'reg.errNameMin': 'Full name must be at least 2 characters',
+    'reg.errEmailValid': 'Please enter a valid email address',
+    'reg.errPhoneValid': 'Please enter a valid phone number',
+    'reg.errPwLen': 'Password must be at least 8 characters',
+    'reg.errPwUpper': 'Password must contain at least 1 uppercase letter',
+    'reg.errPwSpecial': 'Password must contain at least 1 special character',
+    'reg.errPwConfirmReq': 'Please confirm your password',
+    'reg.errPwMismatch': 'Passwords do not match',
+    'reg.demoOtpTitle': '📲 Demo OTP Verification',
+    'reg.demoOtpMsg': 'Your DEMO verification code is: [ {code} ]\n(Tap the banner to auto-fill)',
+    'reg.enterCodeNow': 'Enter code now',
+    'reg.errSendOtp': 'Unable to send verification code',
+    'reg.errVerifyTitle': 'Verification Error',
+    'reg.errInvalidOtp': 'Invalid or expired OTP code',
+    'reg.errEmailNotVerified': 'Email has not been verified yet. Please click the verification link in your inbox first.',
+    'reg.verifLinkSent': 'Verification Link Sent',
+    'reg.verifLinkSentMsg': 'A fresh Firebase verification link has been sent to {email}.',
+    'reg.newOtpTitle': '📲 New OTP Code',
+    'reg.newOtpMsg': 'New code: [ {code} ]',
+    'reg.errResend': 'Failed to resend verification',
+    'reg.googleFailed': 'Google Sign-In failed. Please try again.',
+    'reg.createNewAccount': 'Create a new account',
+    'reg.phonePlaceholder': 'Phone Number (e.g. +84 912 345 678)',
+    'reg.emailPlaceholder': 'Enter your email (e.g. alex@example.com)',
+    'squadChat.you': 'You',
+    'squadChat.memberN': 'Member {num}',
+    'squadChat.uploadingPhoto': 'Uploading photo...',
+    'squadChat.sharedPhoto': 'Shared a photo',
+    'squadChat.gettingGps': 'Getting GPS location...',
+    'squadChat.permDenied': 'Location permission denied. Enable Location access to share GPS pins.',
+    'squadChat.gpsUnavailable': 'Unable to obtain GPS location. Enable Location Services (or Simulator → Features → Location) and try again.',
+    'squadChat.currentGpsPin': 'Current GPS Pin',
+    'squadChat.sharedLocation': 'Shared location: {place}',
+    'squadChat.gpsShareFailed': 'Unable to share GPS location right now. Please try again.',
+    'squadChat.sharedLocationLabel': 'Shared Location',
+    'squadChat.membersChannel': '{count} members · Trip-only channel',
+    'squadChat.memberSingleChannel': '1 member · Trip-only channel',
+    'squadChat.traveler': 'Traveler',
+    'squadChat.emptyTitle': 'Start your trip squad chat',
+    'squadChat.emptyDesc': 'Share messages, real-time photos, and GPS pins privately with your invited companions.',
+    'squadChat.squadMember': 'Squad Member',
+    'squadChat.sharedGpsPin': 'Shared GPS Pin',
+    'squadChat.openInMaps': 'Open in Maps',
+    'squadChat.camera': 'Camera',
+    'squadChat.photoLibrary': 'Photo Library',
+    'squadChat.sendPhotoAria': 'Send photo to squad chat',
+    'squadChat.sendGpsAria': 'Send GPS location to squad chat',
+    'squadChat.sendMsgAria': 'Send squad message',
+    'dm.now': 'now',
+    'dm.minShort': 'm',
+    'dm.hrShort': 'h',
+    'dm.dayShort': 'd',
+    'dm.errMinFriends': 'Select at least 2 friends to create a group chat.',
+    'dm.defaultGroupTitle': 'Trip Squad Group',
+    'dm.explorer': 'Explorer',
+    'dm.sharedMyGps': 'Shared my current GPS location.',
+    'dm.currentGpsLoc': 'Current GPS Location',
+    'dm.countryDefault': 'Vietnam',
+    'dm.backInboxAria': 'Back to conversations',
+    'dm.groupMembers': 'Group · {count} members',
+    'dm.friendActive': 'Friend · Active now',
+    'dm.reportBlockAria': 'Report or block conversation',
+    'dm.closeMsgsAria': 'Close messages',
+    'dm.startChatWith': 'Start chatting with {title}',
+    'dm.emptyChatHint': 'Send a message or share a live GPS pin below.',
+    'dm.location': 'Location',
+    'dm.gpsPin': 'GPS Pin',
+    'dm.failed': '! Failed',
+    'dm.sending': 'Sending...',
+    'dm.readReceipt': '✓✓ Read',
+    'dm.sentReceipt': '✓ Sent',
+    'dm.isTypingSuffix': 'is typing...',
+    'dm.tapDismiss': '(Tap to dismiss)',
+    'dm.writeMsgPlaceholder': 'Write a message...',
+    'dm.friendsTab': 'Friends',
+    'dm.newGroupTab': '+ New Group',
+    'dm.searchConvsPlaceholder': 'Search conversations...',
+    'dm.searchTravelersPlaceholder': 'Search travelers or friends...',
+    'dm.noConvsHint': 'Connect with travelers in the Friends tab first. Once accepted, tap Chat to start messaging.',
+    'dm.startConv': 'Start a conversation',
+    'dm.sentPinPreview': 'Sent a location pin.',
+    'dm.sentAttachmentPreview': 'Sent an attachment.',
+    'dm.convWithAria': 'Conversation with {title}',
+    'dm.incomingRequestsUpper': 'INCOMING FRIEND REQUESTS',
+    'dm.accept': 'Accept',
+    'dm.decline': 'Decline',
+    'dm.friendsUpper': 'FRIENDS',
+    'dm.noFriendsHint': 'No friends yet. Send a friend request below — once accepted, you can chat anytime.',
+    'dm.friendConnected': 'Friend · Connected',
+    'dm.chatBtn': 'Chat',
+    'dm.removeBtn': 'Remove',
+    'dm.sentRequestsUpper': 'SENT REQUESTS',
+    'dm.requested': 'Requested',
+    'dm.discoverUpper': 'DISCOVER TRAVELERS',
+    'dm.noNewTravelers': 'No new travelers found.',
+    'dm.tapToConnect': 'Nomadix Traveler · Tap to connect',
+    'dm.addFriendBtn': '+ Add Friend',
+    'dm.reportBtn': 'Report',
+    'dm.groupNameUpper': 'GROUP NAME',
+    'dm.groupPlaceholder': 'e.g. Da Nang Summer Crew',
+    'dm.selectFriendsUpper': 'SELECT FRIENDS (MIN 2 FRIENDS · {count} SELECTED)',
+    'dm.needFriendsForGroup': 'You need at least 2 accepted friends to create a group chat. Add friends in the Friends tab first.',
+    'dm.createGroupBtn': 'Create Group Chat ({count} members)',
+    'home.reportSentTicket': 'Report sent · Support Ticket {ticket} created.',
+    'home.reportSubmittedTeam': 'Report submitted to Trust & Safety team.',
+    'home.reportSubmittedTitle': 'Report Submitted',
+    'home.reportReceivedMsg': 'We received your report regarding "{title}".',
+    'home.publicTrip': 'Public Trip',
+    'home.reportFailed': 'Could not submit report right now. Please try again.',
+    'home.forkedToast': 'Forked into a Private trip & remixed with Multi-Agent AI!',
+    'home.savedPlacesCount': 'saved places',
+    'home.verifiedTraveler': 'Verified Nomadix Traveler',
+    'home.noviceExplorer': 'Novice Explorer',
+    'home.viewProfileAria': 'View {name} profile',
+    'home.sharedTrip': 'Shared Trip',
+    'home.explorer': 'Explorer',
+    'home.unlikeBlueprintAria': 'Unlike blueprint',
+    'home.likeBlueprintAria': 'Like blueprint',
+    'home.unsaveBlueprintAria': 'Remove saved blueprint',
+    'home.saveBlueprintAria': 'Save blueprint',
+    'home.reportItemAria': 'Report {title}',
+    'home.locationFallback': 'Location',
+    'home.verifiedSpend': 'Verified Spend',
+    'home.flexibleBudget': 'Flexible Budget',
+    'home.forksLabel': 'forks',
+    'home.anonRef': 'Anonymized ref',
+    'home.hideRoutePreview': 'Hide Route Preview',
+    'home.routeSkeletonReady': 'Route skeleton ready to remix with Multi-Agent AI.',
+    'home.useThisPlanAria': 'Use this plan {title}',
+    'home.preparingPlan': 'Preparing your plan...',
+    'home.recentUpper': 'RECENT',
+    'home.defaultExpeditionTitle': 'Danang Expedition 2026',
+    'home.destinationsLabel': 'destinations',
+    'home.travelersLabel': 'travelers',
+    'home.featuredUpper': 'FEATURED EXPEDITION',
+    'home.planThisTripBtn': '+ Plan This Trip',
+    'home.featuredTripTitle': 'Da Nang & Hoi An 2026',
+    'home.planned': 'Planned',
+    'home.archived': 'Archived',
+    'home.currencyExchangeUpper': 'CURRENCY EXCHANGE',
+    'home.realTimeFx': 'Real-Time FX Rates',
+    'home.fromUpper': 'FROM',
+    'home.tapHint': '✎ TAP',
+    'home.travelRadarUpper': 'TRAVEL RADAR & WEATHER',
+    'home.gpsHumidityPrefix': 'GPS Location • Humidity',
+    'home.collectionsUpper': 'COLLECTIONS',
+    'home.expeditionArchive': 'Expedition Archive',
+    'home.oneExplored': '1 Explored',
+    'home.exploredItinerary': 'Explored Itinerary',
+    'home.selectSourceCurrency': 'Select Source (FROM) Currency',
+    'home.selectTargetCurrency': 'Select Target (TO) Currency',
+    'home.exchangeFormTitle': 'Currency Exchange Form',
+    'home.exchangeFormSub': 'Enter amount & convert in real-time',
+    'home.toUpper': 'TO',
+    'home.selectSourceLabel': 'Select Source (FROM) Currency:',
+    'home.selectTargetLabel': 'Select Target (TO) Currency:',
+    'home.enterAmountUpper': 'ENTER AMOUNT ({currency})',
+    'home.receiveApproxUpper': 'YOU WILL RECEIVE APPROXIMATELY',
+    'home.applyConvertBtn': 'Apply & Convert',
   },
   vi: {
     'nav.flights': 'Chuyến bay',
@@ -754,6 +1261,513 @@ export const TRANSLATIONS = {
     'manage.memberAccessTitle': 'Thành viên nhóm (USER)',
     'manage.memberAccessDesc': 'Với quyền USER, bạn có thể xem lịch trình, thêm ảnh địa điểm, ghi chi phí nhóm và tick hoàn thành đồ được gán tên mình.',
     'manage.assignedOnlyHint': 'Chỉ chủ kế hoạch hoặc người được gán mới được tick',
+    'flights.exploreVietnam': 'KHÁM PHÁ VIỆT NAM',
+    'flights.subtitle': 'Tìm chuyến bay thông minh & so sánh giá tốt nhất',
+    'flights.oneWayLower': 'Một chiều',
+    'flights.roundTripLower': 'Khứ hồi',
+    'flights.fromShort': 'TỪ',
+    'flights.toShort': 'ĐẾN',
+    'flights.flightCol': 'CHUYẾN BAY',
+    'flights.classCol': 'HẠNG VÉ',
+    'flights.seatsCol': 'GHẾ TRỐNG',
+    'flights.fareCol': 'GIÁ VÉ',
+    'flights.perPerson': 'mỗi người',
+    'flights.travellerOne': '{count} hành khách',
+    'flights.travellerMany': '{count} hành khách',
+    'flights.travellersLabel': 'Hành khách',
+    'flights.edit': 'Sửa',
+    'flights.collapse': 'Thu gọn',
+    'flights.helperRouteBanner': 'Nhập chặng bay để săn giá tốt nhất hoặc chạm tuyến nổi bật bên dưới:',
+    'flights.liveNdc': 'DỮ LIỆU TRỰC TIẾP',
+    'flights.trendingDealsUpper': 'ƯU ĐÃI CHUYẾN BAY NỔI BẬT',
+    'flights.savePct': 'GIẢM {pct}%',
+    'flights.direct': 'Bay thẳng',
+    'flights.stopsCount': '{count} điểm dừng',
+    'flights.popularDirectUpper': 'TUYẾN BAY THẲNG PHỔ BIẾN',
+    'flights.nonStopUpper': 'BAY THẲNG',
+    'flights.originField': 'Điểm đi (Mã IATA hoặc thành phố)',
+    'flights.destField': 'Điểm đến (Mã IATA hoặc thành phố)',
+    'flights.originPlaceholderMob': 'VD: SGN hoặc TP.HCM (Điểm đi)',
+    'flights.destPlaceholderMob': 'VD: HAN hoặc Hà Nội (Điểm đến)',
+    'flights.departDateField': 'Ngày đi',
+    'flights.returnDateField': 'Ngày về',
+    'flights.departPlaceholderMob': 'VD: Ngày đi (YYYY-MM-DD)',
+    'flights.returnPlaceholderMob': 'VD: Ngày về (YYYY-MM-DD)',
+    'flights.directPref': 'Ưu tiên bay thẳng',
+    'flights.transitPref': 'Có quá cảnh',
+    'flights.baggagePref': 'Hành lý ký gửi',
+    'flights.cabinEconomy': 'Phổ thông',
+    'flights.cabinPremium': 'Phổ thông đặc biệt',
+    'flights.cabinBusiness': 'Thương gia',
+    'flights.cabinFirst': 'Hạng nhất',
+    'flights.filtersTitle': 'Bộ lọc chuyến bay',
+    'flights.reset': 'Đặt lại',
+    'flights.sortByUpper': 'SẮP XẾP THEO',
+    'flights.earlyFlight': 'Bay sớm',
+    'flights.lateFlight': 'Bay muộn',
+    'flights.applyFilters': 'Áp dụng bộ lọc',
+    'flights.baggageServices': 'Hành lý & dịch vụ đi kèm',
+    'flights.sandboxFare': 'Giá vé trải nghiệm',
+    'flights.bookSandboxTicket': 'Đặt vé ngay',
+    'flights.selectSeat': 'Sơ đồ ghế khoang bay',
+    'flights.seatAvailable': 'Còn trống',
+    'flights.seatSelected': 'Đang chọn',
+    'flights.seatOccupied': 'Đã đặt',
+    'flights.seatAisle': 'LỐI ĐI',
+    'flights.selectedSeatLabel': 'Ghế đã chọn:',
+    'flights.electronicBoardingPass': 'THẺ LÊN MÁY BAY ĐIỆN TỬ',
+    'flights.passengerUpper': 'HÀNH KHÁCH',
+    'flights.seatUpper': 'GHẾ',
+    'flights.cabinClassUpper': 'HẠNG VÉ',
+    'flights.pnrUpper': 'MÃ ĐẶT CHỖ (PNR)',
+    'flights.gateUpper': 'CỬA RA TÀU BAY',
+    'flights.paidUpper': 'ĐÃ THANH TOÁN',
+    'flights.downloadTicket': 'Tải vé về máy',
+    'flights.shareTicket': 'Chia sẻ vé',
+    'flights.boardingPassBtn': 'Thẻ lên máy bay',
+    'flights.checkoutTitle': 'Thanh toán vé máy bay',
+    'flights.chooseFare': 'Chọn hạng giá vé',
+    'flights.cabinBag': 'Hành lý xách tay',
+    'flights.checkedBag': 'Hành lý ký gửi',
+    'flights.seatChoice': 'Chọn chỗ ngồi',
+    'flights.skipStep': 'Bỏ qua',
+    'flights.enterGuestName': 'Nhập họ tên hành khách',
+    'flights.enterEmailAddress': 'Nhập địa chỉ email',
+    'flights.enterPhoneNumber': 'Nhập số điện thoại',
+    'flights.cardNumberPlaceholderHint': 'Số thẻ (13–19 chữ số)',
+    'flights.mmYyPlaceholder': 'MM/YY',
+    'flights.ticketSupportTitle': 'Hỗ trợ vé & hoàn hủy',
+    'flights.cancelAndRefund': 'Hủy vé & hoàn tiền',
+    'flights.changeFlight': 'Đổi chuyến bay',
+    'flights.changeFlightDate': 'Đổi ngày bay',
+    'flights.scheduleChangePending': 'Hãng hàng không thay đổi giờ bay',
+    'flights.acceptNewTime': 'Chấp nhận giờ mới',
+    'flights.acceptNewSchedule': 'Xác nhận lịch mới',
+    'flights.feeFreeRefund': 'Hoàn tiền miễn phí',
+    'flights.requestFeeFreeRefund': 'Yêu cầu hoàn vé miễn phí',
+    'flights.refundRule': 'Điều kiện hoàn vé:',
+    'flights.changeRule': 'Điều kiện đổi vé:',
+    'flights.ruleAllowedBeforeDep': 'Được phép trước giờ khởi hành',
+    'flights.ruleNotPermitted': 'Không hỗ trợ theo điều kiện hạng vé',
+    'flights.ruleSubjectConfirm': 'Theo quy định hãng bay / Xác nhận với Hỗ trợ',
+    'flights.bookFlightFor': 'Đặt vé máy bay cho chuyến',
+    'hotels.whereToStay': 'Bạn muốn lưu trú ở đâu',
+    'hotels.editStaySearch': 'Sửa tìm kiếm phòng',
+    'hotels.destinationCity': 'Thành phố điểm đến',
+    'hotels.destinationPlaceholder': 'VD: Đà Nẵng, Tokyo, Hà Nội...',
+    'hotels.webSearchPlaceholder': 'Hà Nội, Đà Nẵng, Tokyo, Viêng Chăn...',
+    'hotels.checkInDate': 'Ngày nhận phòng',
+    'hotels.checkOutDate': 'Ngày trả phòng',
+    'hotels.exploreByVibe': 'Khám phá theo phong cách',
+    'hotels.featuredCuratedStays': 'Điểm lưu trú nổi bật',
+    'hotels.nearbyStaysPrefix': 'Khách sạn gần vị trí của bạn',
+    'hotels.findingStayIn': 'Tìm chỗ ở tại',
+    'hotels.squadStayPerks': 'Ưu đãi lưu trú nhóm Nomadix',
+    'hotels.bookStay': 'Đặt phòng',
+    'hotels.bookNow': 'Đặt ngay',
+    'hotels.bookNowCap': 'Đặt ngay',
+    'hotels.totalSuffix': 'tổng cộng',
+    'hotels.perNightShort': '/ đêm',
+    'hotels.vibeBeachfront': 'Ven biển',
+    'hotels.vibeMountain': 'Nghỉ dưỡng núi',
+    'hotels.vibeLuxury': 'Sang trọng 5 sao',
+    'hotels.vibeHeritage': 'Biệt thự di sản',
+    'hotels.vibeGlamping': 'Cắm trại sinh thái',
+    'hotels.luxuryResortBadge': 'KHU NGHỈ DƯỠNG CAO CẤP',
+    'hotels.confirmedTitle': 'Đặt phòng thành công!',
+    'hotels.stayVoucherUpper': 'PHIẾU XÁC NHẬN LƯU TRÚ NOMADIX',
+    'hotels.checkInUpper': 'NHẬN PHÒNG',
+    'hotels.checkOutUpper': 'TRẢ PHÒNG',
+    'hotels.guestUpper': 'KHÁCH HÀNG',
+    'hotels.stayUpper': 'LƯU TRÚ',
+    'hotels.datesUpper': 'NGÀY Ở',
+    'hotels.hotelVoucher': 'Phiếu đặt phòng',
+    'loading.webHeader': 'AI Lập Lịch Trình Đa Tác Nhân',
+    'loading.mobHeader': 'TRỢ LÝ LỊCH TRÌNH ĐA TÁC NHÂN AI',
+    'loading.pipelineProgress': 'Tiến trình xử lý',
+    'loading.pipelineProgressUpper': 'TIẾN TRÌNH XỬ LÝ',
+    'loading.done': 'Xong',
+    'loading.running': 'Đang chạy',
+    'loading.browseHint': 'Bạn vẫn có thể xem Chuyến bay, Khách sạn hoặc Khám phá trong khi AI xử lý.',
+    'loading.generatingPlan': 'Đang tạo lịch trình',
+    'loading.initialStage': 'Đang khởi chạy nghiên cứu AI cho {city}...',
+    'loading.stage1Label': 'Tác nhân Khám phá & Thu thập',
+    'loading.stage1Desc': 'Đang quét tối đa 36 điểm tham quan, quán ăn & văn hóa chuẩn GPS',
+    'loading.stage2Label': 'Tác nhân Thời tiết & Khí hậu',
+    'loading.stage2Desc': 'Đang kiểm tra dự báo thời tiết, rủi ro mưa & điểm dự phòng trong nhà',
+    'loading.stage3Label': 'Tác nhân Phân bổ Ngân sách',
+    'loading.stage3Desc': 'Đang phân bổ chi phí ăn uống, vé tham quan, di chuyển & dự phòng',
+    'loading.stage4Label': 'Kiến trúc sư Tổng hợp Lịch trình',
+    'loading.stage4Desc': 'Đang sắp xếp giờ mở cửa, 3 bữa hợp lý & tuyến đường 1 chiều',
+    'loading.stage5Label': 'Tác nhân Kiểm duyệt 15 Quy tắc & Cẩm nang',
+    'loading.stage5Desc': 'Kiểm tra chéo quy tắc & hoàn thiện cẩm nang sinh tồn địa phương',
+    'plan.aiReady': 'Lịch trình AI đã sẵn sàng:',
+    'plan.viewPlan': 'Xem lịch trình',
+    'plan.join': 'Tham gia',
+    'plan.newAiPlan': 'Tạo lịch trình AI',
+    'plan.joinCodePlaceholder': 'Mã tham gia (nx...)',
+    'plan.renameTrip': 'Đổi tên chuyến đi',
+    'plan.deleteTrip': 'Xóa chuyến đi',
+    'plan.leaveTripAction': 'Rời chuyến đi',
+    'plan.notFound': 'Không tìm thấy lịch trình',
+    'plan.backToPlans': 'Quay lại Lịch trình',
+    'plan.backToPlanHub': 'Về trang Lịch trình',
+    'plan.flightArrival': 'Chuyến bay đến',
+    'plan.flightDeparture': 'Chuyến bay đi',
+    'plan.hotelMealSuffix': 'Khách sạn',
+    'plan.bestPrefix': 'Khung giờ đẹp:',
+    'plan.transitPrefix': 'Di chuyển:',
+    'plan.budgetAllocation': 'Phân bổ ngân sách',
+    'plan.toggleStopAria': 'Đánh dấu hoàn thành điểm dừng',
+    'plan.catAttraction': 'Tham quan',
+    'plan.catFlight': 'Chuyến bay',
+    'plan.catHotel': 'Khách sạn',
+    'plan.catDining': 'Ẩm thực',
+    'plan.catAnchor': 'Điểm hẹn cố định',
+    'plan.catEssentials': 'Thiết yếu',
+    'plan.catTech': 'Công nghệ',
+    'plan.catClothing': 'Trang phục',
+    'plan.catHealth': 'Sức khỏe',
+    'plan.addStopTitle': 'Thêm điểm dừng tùy chỉnh',
+    'plan.stopNameLabel': 'Tên địa điểm / hoạt động',
+    'plan.categoryLabel': 'Phân loại',
+    'plan.startTimeLabel': 'Giờ bắt đầu',
+    'plan.notesOptional': 'Ghi chú (Không bắt buộc)',
+    'plan.stopNotesPlaceholder': 'Mã đặt chỗ, giá vé hoặc lưu ý riêng',
+    'plan.stopNameError': 'Vui lòng nhập ít nhất 2 ký tự cho tên điểm dừng.',
+    'plan.catAttractionOpt': 'Tham quan & Thắng cảnh',
+    'plan.catFoodOpt': 'Ẩm thực & Cà phê',
+    'plan.catHotelOpt': 'Khách sạn / Điểm lưu trú',
+    'plan.catCustomOpt': 'Hoạt động tự do',
+    'plan.corridorAlternatives': 'Điểm thay thế cùng tuyến',
+    'plan.findingAlternatives': 'Đang tìm điểm thay thế gần đó...',
+    'plan.noAlternatives': 'Chưa có gợi ý thay thế phù hợp trên tuyến này.',
+    'plan.replace': 'Thay thế',
+    'plan.crossDaySwap': 'Đổi chéo giữa các ngày',
+    'plan.swapBtn': 'Hoán đổi',
+    'plan.completedUpper': 'HOÀN THÀNH',
+    'plan.durationUpper': 'THỜI LƯỢNG',
+    'plan.spotsUpper': 'ĐIỂM DỪNG',
+    'plan.squadUpper': 'NHÓM',
+    'plan.accessUpper': 'QUYỀN',
+    'plan.liveUpper': 'TRỰC TUYẾN',
+    'plan.checkedOffSnap': 'Đã hoàn thành! Chụp nhanh kỷ niệm hoặc bỏ qua.',
+    'plan.pickHighlight': 'Gợi ý nổi bật:',
+    'plan.squadPrivate': 'Riêng tư trong nhóm',
+    'plan.noCheckinPhotos': 'Chưa có ảnh check-in. Chạm Thêm ảnh để chia sẻ.',
+    'plan.quickNoteSquad': 'Ghi chú nhanh cho cả nhóm...',
+    'plan.getDirectionsUpper': 'CHỈ ĐƯỜNG',
+    'plan.openAppleMaps': 'Mở bằng Apple Maps',
+    'plan.openGoogleMaps': 'Mở bằng Google Maps',
+    'plan.sendingJoinReq': 'Đang gửi yêu cầu tham gia...',
+    'plan.validatingInvite': 'Đang xác thực mã mời',
+    'plan.waitingApproval': 'Đang chờ chủ kế hoạch duyệt',
+    'plan.backToMyPlans': 'Về Lịch trình của tôi',
+    'plan.privacyTitleUpper': 'QUYỀN RIÊNG TƯ CHUYẾN ĐI',
+    'plan.privacyPrivateLabel': 'Mặc định riêng tư',
+    'plan.privacyPrivateDesc': 'Chỉ hiển thị với bạn và thành viên được mời.',
+    'plan.privacyRouteOnlyLabel': 'Chỉ chia sẻ lịch trình',
+    'plan.privacyRouteOnlyDesc': 'Chia sẻ cấu trúc lịch trình lên Khám phá; toàn bộ ảnh cá nhân vẫn ẩn.',
+    'plan.privacyRoutePhotosLabel': 'Lịch trình + Ảnh đã chọn',
+    'plan.privacyRoutePhotosDesc': 'Chia sẻ lịch trình và chỉ những ảnh bạn tích chọn bên dưới.',
+    'plan.allowPoiGrounding': 'Cho phép đóng góp địa điểm ẩn danh',
+    'plan.allowPoiGroundingDesc': 'Giúp xác thực địa điểm thật cho cộng đồng (không kèm thông tin cá nhân hoặc EXIF).',
+    'plan.shareAnonSpend': 'Chia sẻ mức chi phí ẩn danh',
+    'plan.shareAnonSpendDesc': 'Chỉ hiển thị khoảng ngân sách tổng hợp, không lộ hóa đơn hay tên thành viên.',
+    'plan.webRecapLink': 'Liên kết trang tổng kết Web',
+    'plan.revoke': 'Thu hồi',
+    'plan.quickBookBookFlight': 'Đặt vé máy bay',
+    'plan.quickBookBookHotel': 'Đặt khách sạn',
+    'plan.quickBookTotalEstimate': 'Tổng tạm tính',
+    'plan.searchingPlacesMap': 'Đang tìm kiếm...',
+    'plan.calcRouteMap': 'Đang tính tuyến đường...',
+    'plan.add2PlacesMap': 'Thêm từ 2 địa điểm để tính tuyến đường',
+    'plan.createNewTrip': 'Tạo chuyến đi mới',
+    'plan.renamePlan': 'Đổi tên lịch trình',
+    'plan.createTripBtn': 'Tạo chuyến đi',
+    'plan.saveMemory': 'Lưu kỷ niệm',
+    'plan.addMemoryPhotos': 'Thêm ảnh cho kỷ niệm này',
+    'plan.dayMilestoneUpper': 'HOÀN THÀNH CỘT MỐC NGÀY',
+    'plan.routeLabel': 'Tuyến đường',
+    'plan.photosLabel': 'Hình ảnh',
+    'group.title': 'Nhóm & Sổ chi tiêu chung',
+    'group.membersUpper': 'THÀNH VIÊN NHÓM',
+    'group.budgetExpensesUpper': 'NGÂN SÁCH & CHI PHÍ CHUYẾN ĐI',
+    'group.totalTripSpend': 'Tổng chi tiêu chuyến đi',
+    'group.includesFlightsStays': 'Bao gồm vé máy bay, khách sạn & hoạt động nhóm',
+    'group.youOwe': 'Bạn cần trả',
+    'group.youAreOwed': 'Bạn được nhận lại',
+    'group.addPackingPlaceholder': 'Thêm món đồ vào danh sách chuẩn bị...',
+    'expenses.transport': 'Di chuyển',
+    'expenses.accommodation': 'Lưu trú',
+    'expenses.other': 'Khác',
+    'expenses.food': 'Ăn uống',
+    'profile.heroSubMob': 'Hồ sơ du lịch, cấp bậc khám phá & cài đặt tài khoản',
+    'profile.descPaymentMob': 'Thẻ & phương thức thanh toán',
+    'profile.descAccountMob': 'Thông tin cá nhân, bảo mật & mật khẩu',
+    'profile.descPreferencesMob': 'Giao diện, tiền tệ, ngôn ngữ & thông báo',
+    'profile.descTicketsSupportMob': 'Hỗ trợ vé & hoàn hủy',
+    'profile.descLegalMob': 'Điều khoản dịch vụ, GDPR & quyền riêng tư',
+    'profile.editAccountSettings': 'Chỉnh sửa cài đặt tài khoản',
+    'profile.updatePhoto': 'Cập nhật ảnh đại diện',
+    'profile.removeFromSaved': 'Bỏ khỏi mục đã lưu',
+    'profile.publicTravelerUpper': 'THẺ HỒ SƠ CÔNG KHAI',
+    'profile.travelerProfile': 'Hồ sơ du khách',
+    'account.settingsTitle': 'Cài đặt tài khoản',
+    'account.profileInfoUpper': 'THÔNG TIN HỒ SƠ',
+    'account.contactDetailsUpper': 'THÔNG TIN LIÊN HỆ',
+    'account.enterFullName': 'Nhập họ và tên',
+    'account.prefsTitle': 'Tùy chọn & Cài đặt',
+    'account.notificationsUpper': 'THÔNG BÁO & CẢNH BÁO',
+    'account.flightHotelUpdates': 'Cập nhật chuyến bay & khách sạn',
+    'account.flightHotelDesc': 'Đổi giờ bay, cửa ra tàu bay & nhắc nhận phòng',
+    'account.priceDropAlerts': 'Cảnh báo giảm giá vé',
+    'account.priceDropDesc': 'Thông báo ngay khi chặng bay bạn theo dõi giảm giá',
+    'account.noSavedCards': 'Chưa có thẻ đã lưu',
+    'account.addNewCard': 'Thêm thẻ mới',
+    'account.cardHolderUpper': 'CHỦ THẺ',
+    'account.expiresUpper': 'HẾT HẠN',
+    'account.defaultPayment': 'Phương thức mặc định',
+    'account.cardType': 'Loại thẻ',
+    'account.myBookingsTitle': 'Đặt chỗ của tôi',
+    'account.upcoming': 'Sắp tới',
+    'account.past': 'Đã qua',
+    'account.cancelled': 'Đã hủy',
+    'account.noHotelBookings': 'Chưa có đặt phòng khách sạn',
+    'account.noFavoritePlaces': 'Chưa có địa điểm yêu thích',
+    'account.useThisPlan': 'Dùng lịch trình này',
+    'account.legalPrivacyTitle': 'Pháp lý & Quyền riêng tư',
+    'account.termsOfService': 'Điều khoản dịch vụ',
+    'account.privacyPolicy': 'Chính sách bảo mật',
+    'account.personalData': 'Dữ liệu cá nhân',
+    'account.downloadData': 'Tải dữ liệu',
+    'account.clearCache': 'Xóa bộ nhớ đệm',
+    'support.title': 'Trợ giúp & Hỗ trợ',
+    'support.aiAssistantTitle': 'Trợ lý Hỗ trợ AI Nomadix',
+    'support.instantBadge': 'TỨC THÌ',
+    'support.allTopics': 'Tất cả chủ đề',
+    'support.noMatchingGuide': 'Không tìm thấy hướng dẫn phù hợp',
+    'support.tryAnotherKeyword': 'Hãy thử từ khóa khác hoặc hỏi Trợ lý Hỗ trợ AI Nomadix ở trên.',
+    'support.openNewLiveTicket': 'Mở yêu cầu hỗ trợ trực tiếp',
+    'support.noLinkedBooking': 'Không gắn đặt chỗ (Hỏi chung)',
+    'support.flightBooking': 'Đặt vé máy bay',
+    'support.hotelBooking': 'Đặt phòng khách sạn',
+    'support.paymentRefundReq': 'Thanh toán / Yêu cầu hoàn tiền',
+    'support.aiOfficialDesc': 'Trợ lý hướng dẫn chính thức 24/7',
+    'support.checkingGuides': 'Đang tra cứu tài liệu hướng dẫn Nomadix...',
+    'support.solved': 'Đã giải quyết',
+    'support.reportPublicPlan': 'Báo cáo lịch trình công khai',
+    'support.submitReport': 'Gửi báo cáo',
+    'common.retry': 'Thử lại',
+    'common.notifications': 'Thông báo',
+    'common.markAllRead': 'Đánh dấu đã đọc tất cả',
+    'common.noNotifications': 'Chưa có thông báo nào',
+    'common.achievements': 'Thành tựu',
+    'common.achievementsSub': 'Các cột mốc khám phá đã xác thực',
+    'common.noAchievements': 'Chưa mở khóa thành tựu nào',
+    'common.culturalBadgesGps': 'Huy hiệu văn hóa & GPS',
+    'common.travelerStatusUpper': 'TRẠNG THÁI DU KHÁCH',
+    'common.culturalGpsSub': 'Địa danh văn hóa & Check-in GPS',
+    'common.selectCountryCode': 'Chọn mã quốc gia',
+    'common.close': 'Đóng',
+    'common.justNow': 'vừa xong',
+    'common.payVerifyingVnpay': 'Đang xác thực chữ ký VNPay...',
+    'common.payCheckingHmac': 'Đang kiểm tra chữ ký HMAC-SHA512 và xác nhận biên lai giao dịch.',
+    'common.payConfirmed': 'Thanh toán thành công!',
+    'app.tagline': 'Đồng hành mọi chuyến đi. Chia sẻ trọn niềm vui.',
+    'app.privacyFirstPlanner': 'Trợ lý lập kế hoạch ưu tiên riêng tư',
+    'app.signIn': 'Đăng nhập',
+    'app.logOutAction': 'Đăng xuất',
+    'app.signInAgain': 'Đăng nhập lại',
+    'explore.previewRoute': 'Xem trước lịch trình từng ngày',
+    'explore.clearSearch': 'Xóa tìm kiếm',
+    'social.chatsTitle': 'Trò chuyện',
+    'social.friendsOnlySub': 'Nhắn tin trực tiếp & theo nhóm bạn bè',
+    'social.noConversations': 'Chưa có cuộc trò chuyện nào',
+    'social.typing': 'Đang nhập...',
+    'social.leaveGroup': 'Rời nhóm',
+    'auth.day': 'Ngày',
+    'auth.month': 'Tháng',
+    'auth.year': 'Năm',
+    'auth.autoFill': 'Điền nhanh',
+    'auth.smsSandboxDefault': 'Mã mặc định (SMS Sandbox): 123456',
+    'auth.passwordUpdated': 'Cập nhật mật khẩu thành công!',
+    'auth.redirectingSignIn': 'Đang chuyển hướng về trang đăng nhập...',
+    'currency.USD': 'Đô la Mỹ',
+    'currency.VND': 'Việt Nam Đồng',
+    'currency.EUR': 'Euro',
+    'currency.JPY': 'Yên Nhật',
+    'currency.GBP': 'Bảng Anh',
+    'currency.AUD': 'Đô la Úc',
+    'currency.CAD': 'Đô la Canada',
+    'currency.CHF': 'Franc Thụy Sĩ',
+    'currency.SGD': 'Đô la Singapore',
+    'currency.THB': 'Baht Thái',
+    'currency.KRW': 'Won Hàn Quốc',
+    'currency.CNY': 'Nhân dân tệ',
+    'server.unableConnect': 'Hiện không thể kết nối. Vui lòng kiểm tra kết nối mạng và thử lại.',
+    'server.checking': 'Đang kiểm tra kết nối...',
+    'server.unavailable': 'Mất kết nối máy chủ',
+    'server.retryAria': 'Thử kết nối lại máy chủ',
+    'reg.errNameMin': 'Họ và tên phải có ít nhất 2 ký tự',
+    'reg.errEmailValid': 'Vui lòng nhập địa chỉ email hợp lệ',
+    'reg.errPhoneValid': 'Vui lòng nhập số điện thoại hợp lệ',
+    'reg.errPwLen': 'Mật khẩu phải có ít nhất 8 ký tự',
+    'reg.errPwUpper': 'Mật khẩu phải chứa ít nhất 1 chữ cái viết hoa',
+    'reg.errPwSpecial': 'Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt',
+    'reg.errPwConfirmReq': 'Vui lòng xác nhận mật khẩu',
+    'reg.errPwMismatch': 'Mật khẩu xác nhận không khớp',
+    'reg.demoOtpTitle': '📲 Xác thực OTP thử nghiệm',
+    'reg.demoOtpMsg': 'Mã xác thực THỬ NGHIỆM của bạn là: [ {code} ]\n(Chạm vào thông báo để tự điền)',
+    'reg.enterCodeNow': 'Nhập mã ngay',
+    'reg.errSendOtp': 'Không thể gửi mã xác thực',
+    'reg.errVerifyTitle': 'Lỗi xác thực',
+    'reg.errInvalidOtp': 'Mã OTP không đúng hoặc đã hết hạn',
+    'reg.errEmailNotVerified': 'Email chưa được xác thực. Vui lòng bấm vào liên kết xác nhận trong hộp thư trước.',
+    'reg.verifLinkSent': 'Đã gửi liên kết xác thực',
+    'reg.verifLinkSentMsg': 'Liên kết xác thực Firebase mới đã được gửi tới {email}.',
+    'reg.newOtpTitle': '📲 Mã OTP mới',
+    'reg.newOtpMsg': 'Mã mới: [ {code} ]',
+    'reg.errResend': 'Không thể gửi lại mã xác thực',
+    'reg.googleFailed': 'Đăng nhập Google thất bại. Vui lòng thử lại.',
+    'reg.createNewAccount': 'Tạo tài khoản mới',
+    'reg.phonePlaceholder': 'Số điện thoại (VD: +84 912 345 678)',
+    'reg.emailPlaceholder': 'Nhập email của bạn (VD: alex@example.com)',
+    'squadChat.you': 'Bạn',
+    'squadChat.memberN': 'Thành viên {num}',
+    'squadChat.uploadingPhoto': 'Đang tải ảnh lên...',
+    'squadChat.sharedPhoto': 'Đã chia sẻ một ảnh',
+    'squadChat.gettingGps': 'Đang lấy vị trí GPS...',
+    'squadChat.permDenied': 'Quyền vị trí bị từ chối. Hãy bật quyền Vị trí để chia sẻ ghim GPS.',
+    'squadChat.gpsUnavailable': 'Không thể lấy vị trí GPS. Vui lòng bật Dịch vụ vị trí và thử lại.',
+    'squadChat.currentGpsPin': 'Ghim GPS hiện tại',
+    'squadChat.sharedLocation': 'Đã chia sẻ vị trí: {place}',
+    'squadChat.gpsShareFailed': 'Hiện không thể chia sẻ vị trí GPS. Vui lòng thử lại.',
+    'squadChat.sharedLocationLabel': 'Vị trí đã chia sẻ',
+    'squadChat.membersChannel': '{count} thành viên · Kênh riêng chuyến đi',
+    'squadChat.memberSingleChannel': '1 thành viên · Kênh riêng chuyến đi',
+    'squadChat.traveler': 'Du khách',
+    'squadChat.emptyTitle': 'Bắt đầu trò chuyện nhóm',
+    'squadChat.emptyDesc': 'Nhắn tin, chia sẻ ảnh thực tế và ghim GPS riêng tư với bạn đồng hành.',
+    'squadChat.squadMember': 'Thành viên nhóm',
+    'squadChat.sharedGpsPin': 'Ghim GPS đã chia sẻ',
+    'squadChat.openInMaps': 'Mở trên Bản đồ',
+    'squadChat.camera': 'Chụp ảnh',
+    'squadChat.photoLibrary': 'Thư viện ảnh',
+    'squadChat.sendPhotoAria': 'Gửi ảnh vào trò chuyện nhóm',
+    'squadChat.sendGpsAria': 'Gửi vị trí GPS vào trò chuyện nhóm',
+    'squadChat.sendMsgAria': 'Gửi tin nhắn nhóm',
+    'dm.now': 'vừa xong',
+    'dm.minShort': 'ph',
+    'dm.hrShort': 'g',
+    'dm.dayShort': 'ng',
+    'dm.errMinFriends': 'Chọn ít nhất 2 người bạn để tạo nhóm trò chuyện.',
+    'dm.defaultGroupTitle': 'Nhóm Du lịch',
+    'dm.explorer': 'Thành viên',
+    'dm.sharedMyGps': 'Đã chia sẻ vị trí GPS hiện tại của tôi.',
+    'dm.currentGpsLoc': 'Vị trí GPS hiện tại',
+    'dm.countryDefault': 'Việt Nam',
+    'dm.backInboxAria': 'Quay lại hộp thư',
+    'dm.groupMembers': 'Nhóm · {count} thành viên',
+    'dm.friendActive': 'Bạn bè · Đang hoạt động',
+    'dm.reportBlockAria': 'Báo cáo hoặc chặn cuộc trò chuyện',
+    'dm.closeMsgsAria': 'Đóng tin nhắn',
+    'dm.startChatWith': 'Bắt đầu trò chuyện với {title}',
+    'dm.emptyChatHint': 'Gửi tin nhắn hoặc chia sẻ vị trí GPS trực tiếp bên dưới.',
+    'dm.location': 'Địa điểm',
+    'dm.gpsPin': 'Ghim GPS',
+    'dm.failed': '! Gửi lỗi',
+    'dm.sending': 'Đang gửi...',
+    'dm.readReceipt': '✓✓ Đã xem',
+    'dm.sentReceipt': '✓ Đã gửi',
+    'dm.isTypingSuffix': 'đang nhập...',
+    'dm.tapDismiss': '(Chạm để đóng)',
+    'dm.writeMsgPlaceholder': 'Nhập tin nhắn...',
+    'dm.friendsTab': 'Bạn bè',
+    'dm.newGroupTab': '+ Tạo nhóm',
+    'dm.searchConvsPlaceholder': 'Tìm cuộc trò chuyện...',
+    'dm.searchTravelersPlaceholder': 'Tìm du khách hoặc bạn bè...',
+    'dm.noConvsHint': 'Kết bạn với du khách trong tab Bạn bè trước. Khi được chấp nhận, hãy chạm Trò chuyện để nhắn tin.',
+    'dm.startConv': 'Bắt đầu cuộc trò chuyện',
+    'dm.sentPinPreview': 'Đã gửi ghim vị trí.',
+    'dm.sentAttachmentPreview': 'Đã gửi tệp đính kèm.',
+    'dm.convWithAria': 'Cuộc trò chuyện với {title}',
+    'dm.incomingRequestsUpper': 'LỜI MỜI KẾT BẠN',
+    'dm.accept': 'Chấp nhận',
+    'dm.decline': 'Từ chối',
+    'dm.friendsUpper': 'BẠN BÈ',
+    'dm.noFriendsHint': 'Chưa có bạn bè nào. Gửi lời mời kết bạn bên dưới — sau khi đồng ý, hai bạn có thể nhắn tin bất cứ lúc nào.',
+    'dm.friendConnected': 'Bạn bè · Đã kết nối',
+    'dm.chatBtn': 'Nhắn tin',
+    'dm.removeBtn': 'Xóa bạn',
+    'dm.sentRequestsUpper': 'LỜI MỜI ĐÃ GỬI',
+    'dm.requested': 'Đã gửi lời mời',
+    'dm.discoverUpper': 'KHÁM PHÁ BẠN ĐỒNG HÀNH',
+    'dm.noNewTravelers': 'Chưa tìm thấy du khách mới nào.',
+    'dm.tapToConnect': 'Du khách Nomadix · Chạm để kết nối',
+    'dm.addFriendBtn': '+ Kết bạn',
+    'dm.reportBtn': 'Báo cáo',
+    'dm.groupNameUpper': 'TÊN NHÓM',
+    'dm.groupPlaceholder': 'VD: Nhóm vi vu Đà Nẵng',
+    'dm.selectFriendsUpper': 'CHỌN BẠN BÈ (TỐI THIỂU 2 BẠN · ĐÃ CHỌN {count})',
+    'dm.needFriendsForGroup': 'Bạn cần ít nhất 2 người bạn đã kết bạn để tạo nhóm. Hãy thêm bạn trong tab Bạn bè trước.',
+    'dm.createGroupBtn': 'Tạo nhóm trò chuyện ({count} thành viên)',
+    'home.reportSentTicket': 'Đã gửi báo cáo · Đã tạo phiếu hỗ trợ {ticket}.',
+    'home.reportSubmittedTeam': 'Đã gửi báo cáo tới đội ngũ An toàn & Tin cậy.',
+    'home.reportSubmittedTitle': 'Đã gửi báo cáo',
+    'home.reportReceivedMsg': 'Chúng tôi đã tiếp nhận báo cáo của bạn về "{title}".',
+    'home.publicTrip': 'Chuyến đi công khai',
+    'home.reportFailed': 'Không thể gửi báo cáo lúc này. Vui lòng thử lại.',
+    'home.forkedToast': 'Đã sao chép thành chuyến đi Riêng tư & phối lại bằng AI Đa tác tử!',
+    'home.savedPlacesCount': 'địa điểm đã lưu',
+    'home.verifiedTraveler': 'Du khách Nomadix đã xác minh',
+    'home.noviceExplorer': 'Nhà thám hiểm mới',
+    'home.viewProfileAria': 'Xem hồ sơ {name}',
+    'home.sharedTrip': 'Lịch trình chia sẻ',
+    'home.explorer': 'Nhà thám hiểm',
+    'home.unlikeBlueprintAria': 'Bỏ thích lịch trình',
+    'home.likeBlueprintAria': 'Thích lịch trình',
+    'home.unsaveBlueprintAria': 'Bỏ lưu lịch trình',
+    'home.saveBlueprintAria': 'Lưu lịch trình',
+    'home.reportItemAria': 'Báo cáo {title}',
+    'home.locationFallback': 'Địa điểm',
+    'home.verifiedSpend': 'Chi tiêu thực tế',
+    'home.flexibleBudget': 'Ngân sách linh hoạt',
+    'home.forksLabel': 'lượt dùng',
+    'home.anonRef': 'Tham khảo ẩn danh',
+    'home.hideRoutePreview': 'Ẩn xem trước lộ trình',
+    'home.routeSkeletonReady': 'Khung hành trình sẵn sàng phối lại bằng AI Đa tác tử.',
+    'home.useThisPlanAria': 'Dùng lịch trình này {title}',
+    'home.preparingPlan': 'Đang chuẩn bị lịch trình...',
+    'home.recentUpper': 'GẦN ĐÂY',
+    'home.defaultExpeditionTitle': 'Khám phá Đà Nẵng 2026',
+    'home.destinationsLabel': 'điểm đến',
+    'home.travelersLabel': 'thành viên',
+    'home.featuredUpper': 'HÀNH TRÌNH NỔI BẬT',
+    'home.planThisTripBtn': '+ Lên kế hoạch ngay',
+    'home.featuredTripTitle': 'Đà Nẵng & Hội An 2026',
+    'home.planned': 'Dự kiến',
+    'home.archived': 'Lưu trữ',
+    'home.currencyExchangeUpper': 'CHUYỂN ĐỔI TIỀN TỆ',
+    'home.realTimeFx': 'Tỷ giá ngoại tệ trực tiếp',
+    'home.fromUpper': 'TỪ',
+    'home.tapHint': '✎ CHẠM',
+    'home.travelRadarUpper': 'RADAR & THỜI TIẾT DU LỊCH',
+    'home.gpsHumidityPrefix': 'Vị trí GPS · Độ ẩm',
+    'home.collectionsUpper': 'BỘ SƯU TẬP',
+    'home.expeditionArchive': 'Lưu trữ hành trình',
+    'home.oneExplored': '1 Đã khám phá',
+    'home.exploredItinerary': 'Lịch trình đã khám phá',
+    'home.selectSourceCurrency': 'Chọn tiền tệ nguồn (TỪ)',
+    'home.selectTargetCurrency': 'Chọn tiền tệ đích (SANG)',
+    'home.exchangeFormTitle': 'Bảng quy đổi tiền tệ',
+    'home.exchangeFormSub': 'Nhập số tiền & quy đổi theo tỷ giá thực',
+    'home.toUpper': 'SANG',
+    'home.selectSourceLabel': 'Chọn tiền tệ nguồn (TỪ):',
+    'home.selectTargetLabel': 'Chọn tiền tệ đích (SANG):',
+    'home.enterAmountUpper': 'NHẬP SỐ TIỀN ({currency})',
+    'home.receiveApproxUpper': 'BẠN SẼ NHẬN ĐƯỢC KHOẢNG',
+    'home.applyConvertBtn': 'Áp dụng & Quy đổi',
   },
 } as const;
 
@@ -791,9 +1805,26 @@ export const useLanguageStore = create<LanguageState>((set) => ({
   },
 }));
 
-export function translate(key: TranslationKey, lang?: SupportedLanguage): string {
+function interpolateTemplate(
+  text: string,
+  vars?: Record<string, string | number | boolean | null | undefined>
+): string {
+  if (!vars) return text;
+  let out = text;
+  for (const [k, v] of Object.entries(vars)) {
+    out = out.split(`{${k}}`).join(String(v ?? ''));
+  }
+  return out;
+}
+
+export function translate(
+  key: TranslationKey,
+  lang?: SupportedLanguage,
+  vars?: Record<string, string | number | boolean | null | undefined>
+): string {
   const active = lang || useLanguageStore.getState().language;
-  return TRANSLATIONS[active]?.[key] || TRANSLATIONS.en[key] || key;
+  const raw = TRANSLATIONS[active]?.[key] || TRANSLATIONS.en[key] || key;
+  return interpolateTemplate(raw, vars);
 }
 
 const LOCATE_CATEGORY_KEY_MAP: Record<string, TranslationKey> = {
@@ -849,6 +1880,52 @@ const LOCATE_CATEGORY_KEY_MAP: Record<string, TranslationKey> = {
   boutique: 'explore.cat.shopping',
 };
 
+const GENERAL_CATEGORY_MAP = new Map<string, TranslationKey>([
+  ['attraction', 'plan.catAttraction'],
+  ['flight', 'plan.catFlight'],
+  ['hotel', 'plan.catHotel'],
+  ['stay', 'plan.catHotel'],
+  ['dining', 'plan.catDining'],
+  ['breakfast', 'meal.breakfast'],
+  ['lunch', 'meal.lunch'],
+  ['dinner', 'meal.dinner'],
+  ['anchor', 'plan.catAnchor'],
+  ['essentials', 'plan.catEssentials'],
+  ['tech', 'plan.catTech'],
+  ['clothing', 'plan.catClothing'],
+  ['health', 'plan.catHealth'],
+  ['transport', 'expenses.transport'],
+  ['accommodation', 'expenses.accommodation'],
+  ['other', 'expenses.other'],
+]);
+
+const WEATHER_COND_VI_MAP = new Map<string, string>([
+  ['clear sky', 'Trời quang'],
+  ['sunny', 'Nắng đẹp'],
+  ['few clouds', 'Ít mây'],
+  ['scattered clouds', 'Mây rải rác'],
+  ['broken clouds', 'Nhiều mây'],
+  ['overcast clouds', 'Trời âm u'],
+  ['partly cloudy', 'Có mây nhẹ'],
+  ['light rain', 'Mưa nhẹ'],
+  ['moderate rain', 'Mưa vừa'],
+  ['heavy intensity rain', 'Mưa lớn'],
+  ['rain', 'Có mưa'],
+  ['shower rain', 'Mưa rào'],
+  ['thunderstorm', 'Dông bão'],
+  ['mist', 'Sương mù nhẹ'],
+  ['fog', 'Sương mù'],
+]);
+
+const CABIN_KEY_MAP = new Map<string, TranslationKey>([
+  ['economy', 'flights.cabinEconomy'],
+  ['premium economy', 'flights.cabinPremium'],
+  ['premium_economy', 'flights.cabinPremium'],
+  ['business', 'flights.cabinBusiness'],
+  ['first', 'flights.cabinFirst'],
+  ['first class', 'flights.cabinFirst'],
+]);
+
 /** Resolve any raw Locate category to a localized label without leaking untranslated text. */
 export function translateLocateCategory(
   rawCategory?: string | null,
@@ -861,9 +1938,272 @@ export function translateLocateCategory(
   return String(translateFn(key));
 }
 
+/** Resolve any itinerary stop / packing / expense category without leaking raw English labels. */
+export function translateCategoryBadge(
+  rawCategory?: string | null,
+  translateFn: (key: TranslationKey) => string = (k) => translate(k)
+): string {
+  const raw = String(rawCategory || '').trim().toLowerCase();
+  const generalKey = GENERAL_CATEGORY_MAP.get(raw);
+  if (generalKey) return String(translateFn(generalKey));
+  if (Object.prototype.hasOwnProperty.call(LOCATE_CATEGORY_KEY_MAP, raw)) {
+    return String(translateFn(LOCATE_CATEGORY_KEY_MAP[raw]));
+  }
+  return String(translateFn('plan.catAttraction'));
+}
+
+/** Translate cabin class strings cleanly into active language. */
+export function translateCabinClass(
+  rawCabin?: string | null,
+  translateFn: (key: TranslationKey) => string = (k) => translate(k)
+): string {
+  const key = CABIN_KEY_MAP.get(String(rawCabin || '').trim().toLowerCase()) || 'flights.cabinEconomy';
+  return String(translateFn(key));
+}
+
+/** Parse YYYY-MM-DD as a local calendar date so negative-UTC timezones never shift back a day. */
+function parseCalendarSafeDate(dateInput?: string | Date | null): Date | null {
+  if (!dateInput) return null;
+  if (typeof dateInput === 'string') {
+    const trimmed = dateInput.trim();
+    const isoDateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (isoDateOnly) {
+      return new Date(Number(isoDateOnly[1]), Number(isoDateOnly[2]) - 1, Number(isoDateOnly[3]));
+    }
+  }
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Format ISO YYYY-MM-DD / date string cleanly without leaking English weekday/month names in VI mode. */
+export function formatLocalizedShortDate(
+  dateInput?: string | Date | null,
+  lang: SupportedLanguage = useLanguageStore.getState().language
+): string {
+  if (!dateInput) return lang === 'vi' ? 'Chọn ngày' : 'Pick date';
+  const d = parseCalendarSafeDate(dateInput);
+  if (!d) return String(dateInput);
+  if (lang === 'vi') {
+    const days = ['CN', 'Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7'];
+    return `${days[d.getDay()]}, ${d.getDate()} thg ${d.getMonth() + 1}`;
+  }
+  const enDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${enDays[d.getDay()]}, ${d.getDate()} ${enMonths[d.getMonth()]}`;
+}
+
+/** Translate flight duration minutes (`1h 20m` vs `1g 20p`). */
+export function formatDurationLocalized(
+  minutes?: number | null,
+  lang: SupportedLanguage = useLanguageStore.getState().language
+): string {
+  const mins = Number(minutes ?? 0);
+  const h = Math.floor(mins / 60);
+  const m = Math.max(0, Math.round(mins % 60));
+  return lang === 'vi' ? `${h}g ${m}p` : `${h}h ${m}m`;
+}
+
+/** Translate common weather descriptors into natural Vietnamese when lang === 'vi'. */
+export function translateWeatherCondition(
+  rawCondition?: string | null,
+  lang: SupportedLanguage = useLanguageStore.getState().language
+): string {
+  const clean = String(rawCondition || '').trim();
+  if (!clean) return lang === 'vi' ? 'Có mây nhẹ' : 'Partly Cloudy';
+  if (lang !== 'vi') return clean;
+  const hit = WEATHER_COND_VI_MAP.get(clean.toLowerCase());
+  if (hit) return hit;
+  if (/rain|shower|storm/i.test(clean)) return 'Có mưa';
+  if (/cloud|overcast/i.test(clean)) return 'Nhiều mây';
+  if (/sun|clear/i.test(clean)) return 'Nắng đẹp';
+  return clean;
+}
+
+/** Translate bestTimeToVisit slot keys cleanly in VI mode. */
+export function translateBestTimeSlot(
+  rawSlot?: string | null,
+  lang: SupportedLanguage = useLanguageStore.getState().language
+): string {
+  const clean = String(rawSlot || '').trim();
+  if (!clean) return '';
+  if (lang !== 'vi') return clean;
+  const map: Record<string, string> = {
+    BREAKFAST: 'Bữa sáng',
+    MORNING: 'Buổi sáng',
+    LUNCH: 'Bữa trưa',
+    MIDDAY: 'Giữa trưa',
+    AFTERNOON: 'Buổi chiều',
+    SUNSET: 'Hoàng hôn',
+    SUNRISE: 'Bình minh',
+    DINNER: 'Bữa tối',
+    EVENING: 'Buổi tối',
+    NIGHT: 'Buổi tối muộn',
+    ANYTIME: 'Cả ngày',
+  };
+  return map[clean.toUpperCase()] || clean;
+}
+
+/** Translate known backend English API / auth error messages into Vietnamese when lang === 'vi'. */
+export function translateServerErrorMessage(
+  rawMessage?: string | null,
+  lang: SupportedLanguage = useLanguageStore.getState().language
+): string {
+  const msg = String(rawMessage || '').trim();
+  if (!msg || lang !== 'vi') return msg;
+
+  const waitMatch = /please wait\s+(\d+)\s*s?\b/i.exec(msg);
+  if (waitMatch) {
+    return `Vui lòng đợi ${waitMatch[1]} giây trước khi thử lại.`;
+  }
+
+  const lower = msg.toLowerCase();
+  if (lower.includes('invalid email or password')) {
+    return 'Email hoặc mật khẩu không đúng.';
+  }
+  if (lower.includes('email is already registered') || lower.includes('already exists')) {
+    return 'Email này đã được đăng ký.';
+  }
+  if (lower.includes('invalid email format')) {
+    return 'Định dạng email không hợp lệ.';
+  }
+  if (lower.includes('password must be at least 8')) {
+    return 'Mật khẩu phải có ít nhất 8 ký tự.';
+  }
+  if (lower.includes('email has not been verified')) {
+    return 'Email chưa được xác thực. Vui lòng nhấn vào liên kết xác nhận trong hộp thư.';
+  }
+  if (
+    lower.includes('invalid otp') ||
+    lower.includes('invalid or expired otp') ||
+    lower.includes('otp has expired')
+  ) {
+    return 'Mã OTP không đúng hoặc đã hết hạn.';
+  }
+  if (lower.includes('too many') && lower.includes('attempt')) {
+    return 'Thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.';
+  }
+  if (lower.includes('account') && (lower.includes('suspended') || lower.includes('banned'))) {
+    return 'Tài khoản hiện đang bị tạm khóa.';
+  }
+  if (lower.includes('too many ai support requests')) {
+    return 'Bạn đã gửi quá nhiều yêu cầu tới Trợ lý AI. Vui lòng đợi 1 phút rồi thử lại.';
+  }
+  if (lower === 'login failed' || lower.includes('authentication failed')) {
+    return 'Đăng nhập thất bại. Vui lòng thử lại.';
+  }
+  if (lower === 'registration failed') {
+    return 'Đăng ký thất bại. Vui lòng thử lại.';
+  }
+  if (lower === 'google login failed') {
+    return 'Đăng nhập Google thất bại. Vui lòng thử lại.';
+  }
+  if (lower.includes('no account found with this phone')) {
+    return 'Không tìm thấy tài khoản nào với số điện thoại này.';
+  }
+  if (lower.includes('valid phone number')) {
+    return 'Vui lòng nhập số điện thoại hợp lệ.';
+  }
+  if (lower.includes('verification failed')) {
+    return 'Xác thực thất bại. Vui lòng kiểm tra lại thông tin.';
+  }
+  return msg;
+}
+
+/** Localize backend-emitted notifications when displaying in Vietnamese UI. */
+export function localizeNotificationContent(
+  title?: string | null,
+  message?: string | null,
+  lang: SupportedLanguage = useLanguageStore.getState().language,
+  _metadata?: Record<string, unknown> | null
+): { title: string; message: string } {
+  const rawTitle = String(title || '').trim();
+  const rawMsg = String(message || '').trim();
+  if (lang !== 'vi') return { title: rawTitle, message: rawMsg };
+
+  const statusMap: Record<string, string> = {
+    OPEN: 'ĐANG MỞ',
+    IN_PROGRESS: 'ĐANG XỬ LÝ',
+    RESOLVED: 'ĐÃ GIẢI QUYẾT',
+    CLOSED: 'ĐÃ ĐÓNG',
+    APPROVED: 'ĐÃ DUYỆT',
+  };
+
+  let outTitle = rawTitle;
+  const refundTitleM = /^Refund Approved\s*·\s*(.+)$/i.exec(rawTitle);
+  const refundDispatchedTitleM = /^Refund Dispatched\s*·\s*(.+)$/i.exec(rawTitle);
+  const rescheduledTitleM = /^Flight Rescheduled\s*·\s*(.+)$/i.exec(rawTitle);
+  const airlineChangeTitleM = /^Airline Schedule Change\s*·\s*(.+)$/i.exec(rawTitle);
+  const voucherIssuedTitleM = /^Airline Voucher Issued\s*·\s*(.+)$/i.exec(rawTitle);
+  const flightCancelledPendingTitleM = /^Flight Cancelled\s*·\s*Refund Pending\s*\((.+?)\)$/i.exec(rawTitle);
+  if (refundTitleM) {
+    outTitle = `Đã duyệt hoàn tiền · ${refundTitleM[1]}`;
+  } else if (refundDispatchedTitleM) {
+    outTitle = `Đã chuyển khoản hoàn tiền · ${refundDispatchedTitleM[1]}`;
+  } else if (rescheduledTitleM) {
+    outTitle = `Đổi lịch chuyến bay · ${rescheduledTitleM[1]}`;
+  } else if (airlineChangeTitleM) {
+    outTitle = `Hãng bay điều chỉnh lịch · ${airlineChangeTitleM[1]}`;
+  } else if (voucherIssuedTitleM) {
+    outTitle = `Đã cấp tín dụng hoàn vé · ${voucherIssuedTitleM[1]}`;
+  } else if (flightCancelledPendingTitleM) {
+    outTitle = `Đã hủy chuyến · Đang chờ hoàn tiền (${flightCancelledPendingTitleM[1]})`;
+  } else {
+    const ticketTitleM = /^Ticket\s+([A-Z_]+)\s*·\s*(.+)$/i.exec(rawTitle);
+    if (ticketTitleM) {
+      const st = statusMap[ticketTitleM[1].toUpperCase()] || ticketTitleM[1];
+      outTitle = `Phiếu hỗ trợ (${st}) · ${ticketTitleM[2]}`;
+    } else if (/^Flight Booking Confirmed$/i.test(rawTitle)) {
+      outTitle = 'Đặt vé máy bay thành công';
+    } else if (/^Hotel Booking Confirmed$/i.test(rawTitle)) {
+      outTitle = 'Đặt phòng khách sạn thành công';
+    } else if (/^Booking Confirmed$/i.test(rawTitle)) {
+      outTitle = 'Xác nhận đặt chỗ thành công';
+    }
+  }
+
+  let outMsg = rawMsg;
+  const refundMsgM = /^Refund of (.+?)(?: for booking ([^\s]+))? has been approved and dispatched\.?$/i.exec(rawMsg);
+  const refundDispatchedMsgM = /^Your refund of (.+?) has been reconciled and sent to your payment method\.?$/i.exec(rawMsg);
+  const rescheduledMsgM = /^Your flight ([^\s]+) has been updated \(Revision #(\d+)\)\./i.exec(rawMsg);
+  const airlineChangeMsgM = /^The airline updated your flight ([^\s]+)\./i.exec(rawMsg);
+  const voucherIssuedMsgM = /^Your flight ([^\s]+) was cancelled and airline credit was issued\.?$/i.exec(rawMsg);
+  const cancelRefundMsgM = /^Cancellation confirmed\.\s*Refund of (.+?) is queued for disbursement\.?$/i.exec(rawMsg);
+  if (refundMsgM) {
+    const amt = /full eligible amount/i.test(refundMsgM[1])
+      ? 'toàn bộ số tiền đủ điều kiện'
+      : refundMsgM[1];
+    const refPart = refundMsgM[2] ? ` cho mã đặt chỗ ${refundMsgM[2]}` : '';
+    outMsg = `Khoản hoàn tiền ${amt}${refPart} đã được phê duyệt và chuyển xử lý.`;
+  } else if (refundDispatchedMsgM) {
+    outMsg = `Khoản hoàn tiền ${refundDispatchedMsgM[1]} đã được đối soát và gửi về phương thức thanh toán của bạn.`;
+  } else if (rescheduledMsgM) {
+    outMsg = `Chuyến bay ${rescheduledMsgM[1]} của bạn đã được cập nhật (Lần chỉnh sửa #${rescheduledMsgM[2]}). Vui lòng kiểm tra lại hành lý ký gửi và vị trí ghế.`;
+  } else if (airlineChangeMsgM) {
+    outMsg = `Hãng bay đã thay đổi lịch chuyến bay ${airlineChangeMsgM[1]}. Mở Vé của tôi để xác nhận giờ mới hoặc yêu cầu hoàn tiền miễn phí.`;
+  } else if (voucherIssuedMsgM) {
+    outMsg = `Chuyến bay ${voucherIssuedMsgM[1]} đã hủy và tín dụng hãng bay đã được cấp.`;
+  } else if (cancelRefundMsgM) {
+    outMsg = `Xác nhận hủy vé thành công. Khoản hoàn tiền ${cancelRefundMsgM[1]} đang chờ giải ngân.`;
+  } else {
+    const ticketMsgM = /^Your support ticket "(.+?)" is now ([A-Z_]+)\.?$/i.exec(rawMsg);
+    if (ticketMsgM) {
+      const st = statusMap[ticketMsgM[2].toUpperCase()] || ticketMsgM[2];
+      outMsg = `Yêu cầu hỗ trợ "${ticketMsgM[1]}" của bạn hiện ở trạng thái ${st}.`;
+    }
+  }
+
+  return { title: outTitle, message: outMsg };
+}
+
 export function useT() {
   const language = useLanguageStore((s) => s.language);
   const setLanguage = useLanguageStore((s) => s.setLanguage);
-  const t = (key: TranslationKey) => TRANSLATIONS[language]?.[key] || TRANSLATIONS.en[key] || key;
+  const t = (
+    key: TranslationKey,
+    vars?: Record<string, string | number | boolean | null | undefined>
+  ) => {
+    const raw = TRANSLATIONS[language]?.[key] || TRANSLATIONS.en[key] || key;
+    return interpolateTemplate(raw, vars);
+  };
   return { t, language, setLanguage };
 }

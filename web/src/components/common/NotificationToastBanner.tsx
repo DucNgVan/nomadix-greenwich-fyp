@@ -12,30 +12,76 @@ import {
   X,
 } from 'lucide-react';
 import { useNotificationStore, NotificationItem } from '../../stores/notification.store';
+import { localizeNotificationContent, useT } from '../../stores/language.store';
 import { getInitials, colorForUser } from '../../utils/format';
 
 const POPUP_DURATION_MS = 10000;
 
-function getMeta(type: string) {
+function getMeta(type: string, isVi: boolean) {
   switch (String(type || 'INFO').toUpperCase()) {
     case 'CHAT':
-      return { label: 'MESSAGES', Icon: MessageCircle, color: 'text-sky-600', bg: 'bg-sky-500/15' };
+      return {
+        label: isVi ? 'TIN NHẮN' : 'MESSAGES',
+        Icon: MessageCircle,
+        color: 'text-sky-600',
+        bg: 'bg-sky-500/15',
+      };
     case 'FLIGHT':
-      return { label: 'FLIGHT ALERT', Icon: Plane, color: 'text-blue-600', bg: 'bg-blue-500/15' };
+      return {
+        label: isVi ? 'CHUYẾN BAY' : 'FLIGHT ALERT',
+        Icon: Plane,
+        color: 'text-blue-600',
+        bg: 'bg-blue-500/15',
+      };
     case 'HOTEL':
-      return { label: 'HOTEL STAY', Icon: Hotel, color: 'text-violet-600', bg: 'bg-violet-500/15' };
+      return {
+        label: isVi ? 'KHÁCH SẠN' : 'HOTEL STAY',
+        Icon: Hotel,
+        color: 'text-violet-600',
+        bg: 'bg-violet-500/15',
+      };
     case 'TRIP':
-      return { label: 'SQUAD PLAN', Icon: Users, color: 'text-emerald-600', bg: 'bg-emerald-500/15' };
+      return {
+        label: isVi ? 'LỊCH TRÌNH NHÓM' : 'SQUAD PLAN',
+        Icon: Users,
+        color: 'text-emerald-600',
+        bg: 'bg-emerald-500/15',
+      };
     case 'SUPPORT':
-      return { label: 'SUPPORT REPLY', Icon: MessageSquare, color: 'text-amber-600', bg: 'bg-amber-500/15' };
+      return {
+        label: isVi ? 'HỖ TRỢ' : 'SUPPORT REPLY',
+        Icon: MessageSquare,
+        color: 'text-amber-600',
+        bg: 'bg-amber-500/15',
+      };
     case 'REPORT':
-      return { label: 'TRUST & SAFETY', Icon: ShieldCheck, color: 'text-red-600', bg: 'bg-red-500/15' };
+      return {
+        label: isVi ? 'AN TOÀN & TIN CẬY' : 'TRUST & SAFETY',
+        Icon: ShieldCheck,
+        color: 'text-red-600',
+        bg: 'bg-red-500/15',
+      };
     case 'EXPENSE':
-      return { label: 'EXPENSES', Icon: Wallet, color: 'text-teal-600', bg: 'bg-teal-500/15' };
+      return {
+        label: isVi ? 'CHI PHÍ' : 'EXPENSES',
+        Icon: Wallet,
+        color: 'text-teal-600',
+        bg: 'bg-teal-500/15',
+      };
     case 'SETTLEMENT':
-      return { label: 'SETTLEMENT', Icon: Check, color: 'text-green-600', bg: 'bg-green-500/15' };
+      return {
+        label: isVi ? 'TẤT TOÁN' : 'SETTLEMENT',
+        Icon: Check,
+        color: 'text-green-600',
+        bg: 'bg-green-500/15',
+      };
     default:
-      return { label: 'NOMADIX', Icon: Bell, color: 'text-slate-700 dark:text-slate-200', bg: 'bg-slate-500/15' };
+      return {
+        label: 'NOMADIX',
+        Icon: Bell,
+        color: 'text-slate-700 dark:text-slate-200',
+        bg: 'bg-slate-500/15',
+      };
   }
 }
 
@@ -48,6 +94,8 @@ export default function NotificationToastBanner({
   onSelectNotification,
   onOpenNotifications,
 }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const activeBanner = useNotificationStore((s) => s.activeBanner);
   const dismissBanner = useNotificationStore((s) => s.dismissBanner);
   const markAsRead = useNotificationStore((s) => s.markAsRead);
@@ -62,7 +110,7 @@ export default function NotificationToastBanner({
 
   if (!activeBanner) return null;
 
-  const meta = getMeta(activeBanner.type);
+  const meta = getMeta(activeBanner.type, isVi);
   const IconComp = meta.Icon;
   const isChat = String(activeBanner.type || '').toUpperCase() === 'CHAT';
   const senderAvatarUrl =
@@ -130,20 +178,34 @@ export default function NotificationToastBanner({
             <span className={`text-[10px] font-extrabold tracking-wider ${meta.color}`}>
               {meta.label}
             </span>
-            <span className="text-[10px] font-semibold text-slate-400">now</span>
+            <span className="text-[10px] font-semibold text-slate-400">
+              {isVi ? 'vừa xong' : 'now'}
+            </span>
           </div>
-          <p className="text-[13.5px] font-extrabold text-[#0E1B2C] dark:text-white truncate">
-            {activeBanner.title}
-          </p>
-          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-            {activeBanner.message}
-          </p>
+          {(() => {
+            const localized = localizeNotificationContent(
+              activeBanner.title,
+              activeBanner.message,
+              language,
+              activeBanner.metadata
+            );
+            return (
+              <>
+                <p className="text-[13.5px] font-extrabold text-[#0E1B2C] dark:text-white truncate">
+                  {localized.title}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                  {localized.message}
+                </p>
+              </>
+            );
+          })()}
         </div>
 
         <button
           type="button"
           data-testid="web-notification-banner-close"
-          aria-label="Dismiss notification"
+          aria-label={isVi ? 'Đóng thông báo' : 'Dismiss notification'}
           onClick={(e) => {
             e.stopPropagation();
             dismissBanner();

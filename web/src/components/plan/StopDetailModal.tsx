@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, Camera, Clock, MapPin, CheckCircle2 } from 'lucide-react';
 import { StopItem } from '../../stores/itinerary.store';
 import { TripMemory, useMemoryStore } from '../../stores/memory.store';
-import { useT } from '../../stores/language.store';
+import { translateCategoryBadge, useT } from '../../stores/language.store';
 
 interface Props {
   visible: boolean;
@@ -31,7 +31,8 @@ export default function StopDetailModal({
 }: Props) {
   const allowPhotoUpload = canAddPhoto ?? true;
   const allowCompleteToggle = canCompleteStop ?? !isViewerReadOnly;
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const { uploadAndAddMemory, isUploading } = useMemoryStore();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [caption, setCaption] = useState('');
@@ -54,7 +55,7 @@ export default function StopDetailModal({
         stopId: stop.id,
         dayNumber,
         locationName: stop.name,
-        caption: caption.trim() || `Checked in at ${stop.name}`,
+        caption: caption.trim() || (isVi ? `Check-in tại ${stop.name}` : `Checked in at ${stop.name}`),
       });
       setCaption('');
     };
@@ -75,7 +76,7 @@ export default function StopDetailModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-              {t('plan.dayLabel')} {dayNumber} · {stop.category || 'Stop'}
+              {t('plan.dayLabel')} {dayNumber} · {translateCategoryBadge(stop.category || 'ATTRACTION', t)}
             </p>
             <h2 className="text-xl font-extrabold">{stop.name}</h2>
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
@@ -103,7 +104,7 @@ export default function StopDetailModal({
 
         {stop.bestTimeReason && (
           <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200">
-            Best Time Tip: {stop.bestTimeReason}
+            {isVi ? 'Gợi ý khung giờ đẹp:' : 'Best Time Tip:'} {stop.bestTimeReason}
           </div>
         )}
 

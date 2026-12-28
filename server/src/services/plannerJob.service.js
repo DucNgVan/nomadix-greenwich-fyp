@@ -40,12 +40,15 @@ function startPlannerJob(rawInput = {}, plannerOptions = {}) {
   }
 
   const jobId = `pjob-${crypto.randomUUID()}`;
+  const isVi = String(parsed.data.language || 'en').toLowerCase() === 'vi';
   const nowIso = new Date().toISOString();
   const initialJob = {
     jobId,
     status: 'PENDING',
     currentStage: 'QUEUED',
-    stageLabel: `Initializing Nomadix AI Planner for ${parsed.data.city}...`,
+    stageLabel: isVi
+      ? `Đang khởi tạo AI Lập kế hoạch Nomadix cho ${parsed.data.city}...`
+      : `Initializing Nomadix AI Planner for ${parsed.data.city}...`,
     progressPct: 5,
     iteration: 0,
     city: parsed.data.city,
@@ -63,7 +66,9 @@ function startPlannerJob(rawInput = {}, plannerOptions = {}) {
       ...initialJob,
       status: 'RUNNING',
       currentStage: 'SCOUT_RESEARCH',
-      stageLabel: `Dispatching specialist research agents for ${parsed.data.city}...`,
+      stageLabel: isVi
+        ? `Đang điều phối các tác nhân nghiên cứu cho ${parsed.data.city}...`
+        : `Dispatching specialist research agents for ${parsed.data.city}...`,
       progressPct: 12,
       updatedAt: new Date().toISOString(),
     };
@@ -93,24 +98,29 @@ function startPlannerJob(rawInput = {}, plannerOptions = {}) {
         ...latest,
         status: 'COMPLETED',
         currentStage: 'COMPLETED',
-        stageLabel: 'Complete perfectionist travel plan ready!',
+        stageLabel: isVi
+          ? 'Lịch trình hoàn chỉnh đã sẵn sàng!'
+          : 'Complete perfectionist travel plan ready!',
         progressPct: 100,
         updatedAt: new Date().toISOString(),
         result,
         error: null,
       });
     } catch (err) {
+      const failMsg =
+        err?.message ||
+        (isVi ? 'Không thể hoàn tất tạo lịch trình AI' : 'Planner job failed');
       await persistJob({
         ...latest,
         status: 'FAILED',
         currentStage: 'FAILED',
-        stageLabel: err?.message || 'Planner job failed',
+        stageLabel: failMsg,
         progressPct: 100,
         updatedAt: new Date().toISOString(),
         result: null,
         error: {
           code: err?.code || 'PLANNER_JOB_FAILED',
-          message: err?.message || 'Planner job failed',
+          message: failMsg,
         },
       });
     }

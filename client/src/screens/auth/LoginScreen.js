@@ -9,10 +9,10 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useGoogleOAuth } from '../../utils/googleAuth.util';
-import { useT } from '../../stores/language.store';
+import { translateServerErrorMessage, useT } from '../../stores/language.store';
 
 export default function LoginScreen({ navigation }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { colors: themeColors } = useThemeStore();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
   const [email, setEmail] = useState('');
@@ -31,14 +31,14 @@ export default function LoginScreen({ navigation }) {
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email || !emailRegex.test(email.trim())) {
-      setEmailError('Invalid email. Please enter a valid email');
+      setEmailError(language === 'vi' ? 'Email không hợp lệ. Vui lòng nhập email đúng định dạng' : 'Invalid email. Please enter a valid email');
       isValid = false;
     } else {
       setEmailError('');
     }
 
     if (!password) {
-      setPasswordError('Please enter your password');
+      setPasswordError(language === 'vi' ? 'Vui lòng nhập mật khẩu' : 'Please enter your password');
       isValid = false;
     } else {
       setPasswordError('');
@@ -90,7 +90,8 @@ export default function LoginScreen({ navigation }) {
         });
       }
     } catch (err) {
-      setGoogleError(err?.message || 'Google Sign-In failed. Please try again.');
+      const msg = translateServerErrorMessage(err?.message, language);
+      setGoogleError(msg || (language === 'vi' ? 'Đăng nhập Google thất bại. Vui lòng thử lại.' : 'Google Sign-In failed. Please try again.'));
     }
   };
 
@@ -161,8 +162,8 @@ export default function LoginScreen({ navigation }) {
               </Text>
             </TouchableOpacity>
 
-            {authError ? <Text style={styles.authError}>{authError}</Text> : null}
-            {googleError ? <Text style={styles.authError}>{googleError}</Text> : null}
+            {authError ? <Text style={styles.authError}>{translateServerErrorMessage(authError, language)}</Text> : null}
+            {googleError ? <Text style={styles.authError}>{translateServerErrorMessage(googleError, language)}</Text> : null}
 
             <Button
               testID="login-submit-button"

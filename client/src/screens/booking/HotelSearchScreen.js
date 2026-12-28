@@ -29,18 +29,25 @@ import { typography } from '../../theme/typography';
 
 const QUICK_CITIES = ['Da Nang', 'Hoi An', 'Hanoi', 'Da Lat', 'Ho Chi Minh', 'London', 'Tokyo', 'Paris', 'Seoul', 'Bangkok', 'Singapore', 'Vientiane'];
 
+const toLocalYyyyMmDd = (d = new Date()) => {
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const da = String(d.getDate()).padStart(2, '0');
+  return `${yr}-${mo}-${da}`;
+};
+
 const getDefaultFutureHotelDates = () => {
-  const inDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-  const outDate = new Date(Date.now() + 17 * 86400000).toISOString().slice(0, 10);
+  const inDate = toLocalYyyyMmDd(new Date(Date.now() + 14 * 86400000));
+  const outDate = toLocalYyyyMmDd(new Date(Date.now() + 17 * 86400000));
   return { inDate, outDate };
 };
 
 const STAY_VIBES = [
-  { id: 'vibe-1', label: 'Beachfront', destination: 'Da Nang' },
-  { id: 'vibe-2', label: 'Mountain Escape', destination: 'Sapa' },
-  { id: 'vibe-3', label: '5-Star Luxury', destination: 'Tokyo' },
-  { id: 'vibe-4', label: 'Heritage Villa', destination: 'Hoi An' },
-  { id: 'vibe-5', label: 'Eco Glamping', destination: 'Da Lat' },
+  { id: 'vibe-1', labelKey: 'hotels.vibeBeachfront', destination: 'Da Nang' },
+  { id: 'vibe-2', labelKey: 'hotels.vibeMountain', destination: 'Sapa' },
+  { id: 'vibe-3', labelKey: 'hotels.vibeLuxury', destination: 'Tokyo' },
+  { id: 'vibe-4', labelKey: 'hotels.vibeHeritage', destination: 'Hoi An' },
+  { id: 'vibe-5', labelKey: 'hotels.vibeGlamping', destination: 'Da Lat' },
 ];
 
 const FEATURED_STAYS = [
@@ -109,7 +116,7 @@ export default function HotelSearchScreen({ navigation }) {
   const { mode, colors: themeColors } = useThemeStore();
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
-  const { t } = useT();
+  const { t, language } = useT();
   const [destination, setDestination] = useState('');
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
@@ -259,7 +266,11 @@ export default function HotelSearchScreen({ navigation }) {
     const cleanCheckOut = normalizeDateInput(checkOut);
 
     if (!cleanDest || !cleanCheckIn || !cleanCheckOut) {
-      setValidationError('Please enter all required fields');
+      setValidationError(
+        language === 'vi'
+          ? 'Vui lòng nhập đầy đủ thông tin bắt buộc'
+          : 'Please enter all required fields'
+      );
       return;
     }
 
@@ -267,12 +278,20 @@ export default function HotelSearchScreen({ navigation }) {
     const checkOutDate = new Date(cleanCheckOut);
 
     if (isNaN(checkInDate.getTime()) || isNaN(checkOutDate.getTime())) {
-      setValidationError('Invalid date format (YYYY-MM-DD)');
+      setValidationError(
+        language === 'vi'
+          ? 'Định dạng ngày không hợp lệ (YYYY-MM-DD)'
+          : 'Invalid date format (YYYY-MM-DD)'
+      );
       return;
     }
 
     if (checkOutDate <= checkInDate) {
-      setValidationError('Check-out must be after check-in');
+      setValidationError(
+        language === 'vi'
+          ? 'Ngày trả phòng phải sau ngày nhận phòng'
+          : 'Check-out must be after check-in'
+      );
       return;
     }
 
@@ -321,14 +340,18 @@ export default function HotelSearchScreen({ navigation }) {
       <View style={styles.enrichedEmptyContainer}>
         <Text style={[styles.emptyPromptText, { color: themeColors.textMuted }]}>
           {destination
-            ? `No accommodations found for "${destination}" via Duffel Stays API.`
+            ? language === 'vi'
+              ? `Không tìm thấy chỗ ở cho "${destination}".`
+              : `No accommodations found for "${destination}" via Duffel Stays API.`
+            : language === 'vi'
+            ? 'Nhập điểm đến ở trên để khám phá khách sạn & resort, hoặc chọn theo phong cách:'
             : 'Enter a destination above to explore ideal stays & resorts, or browse by vibe:'}
         </Text>
 
         {/* Explore by Vibe */}
         <View style={styles.vibeSection}>
           <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
-            Explore By Vibe
+            {t('hotels.exploreByVibe')}
           </Text>
           <ScrollView
             horizontal
@@ -357,7 +380,7 @@ export default function HotelSearchScreen({ navigation }) {
                     },
                   ]}
                 >
-                  {vibe.label}
+                  {t(vibe.labelKey)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -368,10 +391,10 @@ export default function HotelSearchScreen({ navigation }) {
         <View style={styles.featuredSection}>
           <View style={styles.featuredHeaderRow}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
-              Featured Curated Stays
+              {t('hotels.featuredCuratedStays')}
             </Text>
             <Text style={[styles.exploreLink, { color: themeColors.primary }]}>
-              All 240+ ›
+              {language === 'vi' ? 'Xem 240+ ›' : 'All 240+ ›'}
             </Text>
           </View>
 
@@ -423,7 +446,9 @@ export default function HotelSearchScreen({ navigation }) {
                       stay.pricePerNight ?? Number(String(stay.price || '0').replace(/[^\d.]/g, '')),
                       stay.currency || 'VND'
                     )}{' '}
-                    <Text style={[styles.perNight, { color: themeColors.textMuted }]}>/ night</Text>
+                    <Text style={[styles.perNight, { color: themeColors.textMuted }]}>
+                      {t('hotels.perNightShort')}
+                    </Text>
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -437,7 +462,7 @@ export default function HotelSearchScreen({ navigation }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 16 }}>📍</Text>
               <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
-                Nearby Stays Around You (Da Nang)
+                {t('hotels.nearbyStaysPrefix')} ({language === 'vi' ? 'Đà Nẵng' : 'Da Nang'})
               </Text>
             </View>
           </View>
@@ -474,7 +499,7 @@ export default function HotelSearchScreen({ navigation }) {
                     </View>
                   </View>
                   <Text style={[styles.nearbyDistance, { color: mode === 'dark' ? '#4ADE80' : '#0B7A75' }]}>
-                    {stay.distance}
+                    {language === 'vi' ? 'Cách vị trí GPS hiện tại 0.8 km' : stay.distance}
                   </Text>
                   <View style={styles.nearbyBottomRow}>
                     <Text style={[styles.nearbyPrice, { color: themeColors.primary }]}>
@@ -482,10 +507,12 @@ export default function HotelSearchScreen({ navigation }) {
                         stay.pricePerNight ?? Number(String(stay.price || '0').replace(/[^\d.]/g, '')),
                         stay.currency || 'VND'
                       )}{' '}
-                      <Text style={[styles.perNight, { color: themeColors.textMuted }]}>/ night</Text>
+                      <Text style={[styles.perNight, { color: themeColors.textMuted }]}>
+                        {t('hotels.perNightShort')}
+                      </Text>
                     </Text>
                     <View style={[styles.bookMiniBtn, { backgroundColor: themeColors.primary }]}>
-                      <Text style={styles.bookMiniBtnText}>Book Now</Text>
+                      <Text style={styles.bookMiniBtnText}>{t('hotels.bookNowCap')}</Text>
                     </View>
                   </View>
                 </View>
@@ -509,10 +536,12 @@ export default function HotelSearchScreen({ navigation }) {
           </View>
           <View style={styles.squadTextGroup}>
             <Text style={[styles.squadTitle, { color: mode === 'light' ? '#166534' : '#4ADE80' }]}>
-              Nomadix Squad Stay Perks
+              {t('hotels.squadStayPerks')}
             </Text>
             <Text style={[styles.squadSub, { color: mode === 'light' ? '#2E7D5B' : '#86EFAC' }]}>
-              Book for 3+ squad travelers and unlock free late checkout & automated bill splitting.
+              {language === 'vi'
+                ? 'Đặt cho nhóm 3+ người để nhận trả phòng muộn miễn phí & chia bill tự động.'
+                : 'Book for 3+ squad travelers and unlock free late checkout & automated bill splitting.'}
             </Text>
           </View>
         </View>
@@ -542,8 +571,10 @@ export default function HotelSearchScreen({ navigation }) {
           >
             <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: themeColors.text }}>
               {planBookingFlow.completedKind === 'HOTEL'
-                ? `Stay reserved in ${planBookingFlow.destinationCity}!`
-                : `Finding stay in ${planBookingFlow.destinationCity}`}
+                ? language === 'vi'
+                  ? `Đã đặt phòng tại ${planBookingFlow.destinationCity}!`
+                  : `Stay reserved in ${planBookingFlow.destinationCity}!`
+                : `${t('hotels.findingStayIn')} ${planBookingFlow.destinationCity}`}
             </Text>
             <TouchableOpacity
               testID="hotel-return-plan-btn"
@@ -556,16 +587,28 @@ export default function HotelSearchScreen({ navigation }) {
               }}
             >
               <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
-                {planBookingFlow.completedKind === 'HOTEL' ? 'Attach to Plan' : '← Plan'}
+                {planBookingFlow.completedKind === 'HOTEL'
+                  ? t('flights.attachReturnPlan')
+                  : `← ${t('nav.plan')}`}
               </Text>
             </TouchableOpacity>
           </View>
         )}
         {/* Header Eyebrow & Title matching HTML reference */}
         <View style={styles.header}>
-          <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>Where to stay</Text>
-          <Text style={[styles.title, { color: themeColors.text }]}>Hotels in {destination || 'Da Nang'}</Text>
-          <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Compare luxury stays, boutique hotels & resorts worldwide</Text>
+          <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>
+            {t('hotels.whereToStay')}
+          </Text>
+          <Text style={[styles.title, { color: themeColors.text }]}>
+            {language === 'vi'
+              ? `Khách sạn tại ${destination || 'Đà Nẵng'}`
+              : `Hotels in ${destination || 'Da Nang'}`}
+          </Text>
+          <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
+            {language === 'vi'
+              ? 'So sánh khách sạn cao cấp, boutique & resort trên toàn thế giới'
+              : 'Compare luxury stays, boutique hotels & resorts worldwide'}
+          </Text>
         </View>
 
         {/* Quick City Chips */}
@@ -634,11 +677,21 @@ export default function HotelSearchScreen({ navigation }) {
               <View style={styles.summaryItem}>
                 <LucideIcon name="calendar" size={16} color={themeColors.textMuted} strokeWidth={2.2} />
                 <Text style={[styles.summaryText, { color: themeColors.text }]}>
-                  {calculateNights() ? `${calculateNights()} night${calculateNights() > 1 ? 's' : ''}` : '3 nights'}
+                  {calculateNights()
+                    ? language === 'vi'
+                      ? `${calculateNights()} đêm`
+                      : `${calculateNights()} night${calculateNights() > 1 ? 's' : ''}`
+                    : language === 'vi'
+                    ? '3 đêm'
+                    : '3 nights'}
                 </Text>
               </View>
               <Text style={[styles.summaryText, { color: themeColors.textMuted }]}>
-                {checkIn ? `Check-in ${checkIn}` : 'Check-in 14 Nov'}
+                {checkIn
+                  ? `${language === 'vi' ? 'Nhận phòng' : 'Check-in'} ${checkIn}`
+                  : language === 'vi'
+                  ? 'Nhận phòng 14 thg 11'
+                  : 'Check-in 14 Nov'}
               </Text>
             </TouchableOpacity>
             <View style={[styles.summaryDivider, { borderColor: themeColors.border }]} />
@@ -646,7 +699,9 @@ export default function HotelSearchScreen({ navigation }) {
               <View style={styles.summaryItem}>
                 <LucideIcon name="users" size={16} color={themeColors.textMuted} strokeWidth={2.2} />
                 <Text style={[styles.summaryText, { color: themeColors.text }]}>
-                  {adults} adults · {rooms} room{rooms > 1 ? 's' : ''}
+                  {language === 'vi'
+                    ? `${adults} người lớn · ${rooms} phòng`
+                    : `${adults} adults · ${rooms} room${rooms > 1 ? 's' : ''}`}
                 </Text>
               </View>
               <TouchableOpacity
@@ -656,31 +711,33 @@ export default function HotelSearchScreen({ navigation }) {
                 ]}
                 onPress={() => setIsCollapsed(false)}
               >
-                <Text style={[styles.editText, { color: themeColors.primary }]}>Edit</Text>
+                <Text style={[styles.editText, { color: themeColors.primary }]}>
+                  {t('flights.edit')}
+                </Text>
               </TouchableOpacity>
             </View>
 
             {/* Hidden fallback for test runner & headless triggers */}
             <View style={{ position: 'absolute', opacity: 0, height: 0, width: 0, overflow: 'hidden' }}>
               <Input
-                label="Destination City"
-                placeholder="e.g. Da Nang, Tokyo (Destination city)"
+                label={t('hotels.destinationCity')}
+                placeholder={t('hotels.destinationPlaceholder')}
                 value={destination}
                 onChangeText={(text) => setDestination(text)}
               />
               <Input
-                label="Check-in Date"
-                placeholder="e.g. 2026-11-14 (Check-in date)"
+                label={t('hotels.checkInDate')}
+                placeholder={language === 'vi' ? 'Ngày nhận phòng (YYYY-MM-DD)' : 'Check-in Date (YYYY-MM-DD)'}
                 value={checkIn}
                 onChangeText={(text) => setCheckIn(text)}
               />
               <Input
-                label="Check-out Date"
-                placeholder="e.g. 2026-11-17 (Check-out date)"
+                label={t('hotels.checkOutDate')}
+                placeholder={language === 'vi' ? 'Ngày trả phòng (YYYY-MM-DD)' : 'Check-out Date (YYYY-MM-DD)'}
                 value={checkOut}
                 onChangeText={(text) => setCheckOut(text)}
               />
-              <Button title="Search Hotels" onPress={handleSearch} />
+              <Button title={t('hotels.searchCta')} onPress={handleSearch} />
             </View>
           </View>
         ) : (
@@ -695,8 +752,8 @@ export default function HotelSearchScreen({ navigation }) {
           >
             <Input
               testID="hotel-city-search-input"
-              label="Destination City"
-              placeholder="e.g. Da Nang, London, Mérida (Destination city)"
+              label={t('hotels.destinationCity')}
+              placeholder={t('hotels.destinationPlaceholder')}
               value={destination}
               onChangeText={handleCityTextChange}
             />
@@ -747,8 +804,8 @@ export default function HotelSearchScreen({ navigation }) {
                 >
                   <View pointerEvents="none">
                     <Input
-                      label="Check-in Date"
-                      placeholder="e.g. 2026-11-14 (Check-in date)"
+                      label={t('hotels.checkInDate')}
+                      placeholder={language === 'vi' ? 'Ngày nhận phòng' : 'YYYY-MM-DD'}
                       value={checkIn}
                       onChangeText={(text) => {
                         setCheckIn(text);
@@ -766,8 +823,8 @@ export default function HotelSearchScreen({ navigation }) {
                 >
                   <View pointerEvents="none">
                     <Input
-                      label="Check-out Date"
-                      placeholder="e.g. 2026-11-17 (Check-out date)"
+                      label={t('hotels.checkOutDate')}
+                      placeholder={language === 'vi' ? 'Ngày trả phòng' : 'YYYY-MM-DD'}
                       value={checkOut}
                       onChangeText={(text) => {
                         setCheckOut(text);
@@ -782,7 +839,12 @@ export default function HotelSearchScreen({ navigation }) {
             {calculateNights() ? (
               <View style={styles.nightsBadgeRow}>
                 <Text style={[styles.nightsBadgeText, { color: themeColors.primary, backgroundColor: mode === 'dark' ? 'rgba(0,102,255,0.15)' : 'rgba(0,102,255,0.08)' }]}>
-                  {calculateNights()} {calculateNights() > 1 ? 'Nights Stay' : 'Night Stay'}
+                  {calculateNights()}{' '}
+                  {language === 'vi'
+                    ? 'đêm lưu trú'
+                    : calculateNights() > 1
+                    ? 'Nights Stay'
+                    : 'Night Stay'}
                 </Text>
               </View>
             ) : null}
@@ -800,12 +862,18 @@ export default function HotelSearchScreen({ navigation }) {
               onPress={() => setGuestModalVisible(true)}
             >
               <View>
-                <Text style={[styles.guestsSelectorLabel, { color: themeColors.textMuted }]}>Guests & Rooms</Text>
+                <Text style={[styles.guestsSelectorLabel, { color: themeColors.textMuted }]}>
+                  {language === 'vi' ? 'Khách & Phòng' : 'Guests & Rooms'}
+                </Text>
                 <Text style={[styles.guestsSelectorValue, { color: themeColors.text }]}>
-                  {adults} Adult{adults > 1 ? 's' : ''} • {childrenCount} Child{childrenCount !== 1 ? 'ren' : ''} • {rooms} Room{rooms > 1 ? 's' : ''}
+                  {language === 'vi'
+                    ? `${adults} Người lớn • ${childrenCount} Trẻ em • ${rooms} Phòng`
+                    : `${adults} Adult${adults > 1 ? 's' : ''} • ${childrenCount} Child${childrenCount !== 1 ? 'ren' : ''} • ${rooms} Room${rooms > 1 ? 's' : ''}`}
                 </Text>
               </View>
-              <Text style={[styles.editLinkText, { color: themeColors.primary }]}>Change</Text>
+              <Text style={[styles.editLinkText, { color: themeColors.primary }]}>
+                {language === 'vi' ? 'Thay đổi' : 'Change'}
+              </Text>
             </TouchableOpacity>
 
             {/* Advance Filters Bar */}
@@ -816,12 +884,14 @@ export default function HotelSearchScreen({ navigation }) {
                 style={styles.advanceFilterBtn}
               >
                 <Text style={[styles.advanceFilterText, { color: themeColors.primary }]}>
-                  ⚙ Advance Search & Filters
+                  {language === 'vi' ? '⚙ Tìm kiếm nâng cao & Bộ lọc' : '⚙ Advance Search & Filters'}
                 </Text>
               </TouchableOpacity>
               <Text style={[styles.activeFilterCount, { color: themeColors.textMuted }]}>
                 {(priceTier !== 'all' ? 1 : 0) + (starRating !== 'all' ? 1 : 0) + selectedAmenities.length > 0
-                  ? `${(priceTier !== 'all' ? 1 : 0) + (starRating !== 'all' ? 1 : 0) + selectedAmenities.length} active`
+                  ? `${(priceTier !== 'all' ? 1 : 0) + (starRating !== 'all' ? 1 : 0) + selectedAmenities.length} ${language === 'vi' ? 'đang bật' : 'active'}`
+                  : language === 'vi'
+                  ? 'Tất cả bộ lọc'
                   : 'All filters'}
               </Text>
             </View>
@@ -840,7 +910,7 @@ export default function HotelSearchScreen({ navigation }) {
             ) : null}
 
             <Button
-              title="Search Hotels"
+              title={t('hotels.searchCta')}
               onPress={handleSearch}
               loading={isLoadingHotels}
               style={styles.searchButton}
@@ -865,7 +935,11 @@ export default function HotelSearchScreen({ navigation }) {
         {isLoadingHotels ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Searching for the best hotel deals...</Text>
+            <Text style={styles.loadingText}>
+              {language === 'vi'
+                ? 'Đang tìm ưu đãi khách sạn tốt nhất...'
+                : 'Searching for the best hotel deals...'}
+            </Text>
           </View>
         ) : (
           <FlatList
@@ -896,18 +970,23 @@ export default function HotelSearchScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
             <View style={[styles.modalHeader, { borderBottomColor: themeColors.border }]}>
-              <Text style={[styles.modalTitle, { color: themeColors.text }]}>Guests & Rooms</Text>
+              <Text style={[styles.modalTitle, { color: themeColors.text }]}>
+                {language === 'vi' ? 'Khách & Phòng' : 'Guests & Rooms'}
+              </Text>
               <TouchableOpacity onPress={() => setGuestModalVisible(false)} style={styles.modalCloseBtn}>
                 <Text style={[styles.modalCloseText, { color: themeColors.textMuted }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.stepperContainer}>
-              {/* Adults Stepper */}
               <View style={[styles.stepperRow, { borderColor: themeColors.border }]}>
                 <View>
-                  <Text style={[styles.stepperLabel, { color: themeColors.text }]}>Adults</Text>
-                  <Text style={[styles.stepperSub, { color: themeColors.textMuted }]}>Age 18+</Text>
+                  <Text style={[styles.stepperLabel, { color: themeColors.text }]}>
+                    {language === 'vi' ? 'Người lớn' : 'Adults'}
+                  </Text>
+                  <Text style={[styles.stepperSub, { color: themeColors.textMuted }]}>
+                    {language === 'vi' ? 'Từ 18 tuổi' : 'Age 18+'}
+                  </Text>
                 </View>
                 <View style={styles.stepperActions}>
                   <TouchableOpacity
@@ -926,11 +1005,14 @@ export default function HotelSearchScreen({ navigation }) {
                 </View>
               </View>
 
-              {/* Children Stepper */}
               <View style={[styles.stepperRow, { borderColor: themeColors.border }]}>
                 <View>
-                  <Text style={[styles.stepperLabel, { color: themeColors.text }]}>Children</Text>
-                  <Text style={[styles.stepperSub, { color: themeColors.textMuted }]}>Ages 0 - 17</Text>
+                  <Text style={[styles.stepperLabel, { color: themeColors.text }]}>
+                    {language === 'vi' ? 'Trẻ em' : 'Children'}
+                  </Text>
+                  <Text style={[styles.stepperSub, { color: themeColors.textMuted }]}>
+                    {language === 'vi' ? '0 – 17 tuổi' : 'Ages 0 - 17'}
+                  </Text>
                 </View>
                 <View style={styles.stepperActions}>
                   <TouchableOpacity
@@ -949,11 +1031,14 @@ export default function HotelSearchScreen({ navigation }) {
                 </View>
               </View>
 
-              {/* Rooms Stepper */}
               <View style={[styles.stepperRow, { borderColor: themeColors.border }]}>
                 <View>
-                  <Text style={[styles.stepperLabel, { color: themeColors.text }]}>Rooms</Text>
-                  <Text style={[styles.stepperSub, { color: themeColors.textMuted }]}>Number of rooms</Text>
+                  <Text style={[styles.stepperLabel, { color: themeColors.text }]}>
+                    {language === 'vi' ? 'Phòng' : 'Rooms'}
+                  </Text>
+                  <Text style={[styles.stepperSub, { color: themeColors.textMuted }]}>
+                    {language === 'vi' ? 'Số lượng phòng' : 'Number of rooms'}
+                  </Text>
                 </View>
                 <View style={styles.stepperActions}>
                   <TouchableOpacity
@@ -974,7 +1059,7 @@ export default function HotelSearchScreen({ navigation }) {
             </View>
 
             <Button
-              title="Apply Selection"
+              title={language === 'vi' ? 'Áp dụng' : 'Apply Selection'}
               onPress={() => setGuestModalVisible(false)}
               style={styles.modalApplyBtn}
             />
@@ -992,19 +1077,22 @@ export default function HotelSearchScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
             <View style={[styles.modalHeader, { borderBottomColor: themeColors.border }]}>
-              <Text style={[styles.modalTitle, { color: themeColors.text }]}>Advance Hotel Filters</Text>
+              <Text style={[styles.modalTitle, { color: themeColors.text }]}>
+                {language === 'vi' ? 'Bộ lọc khách sạn nâng cao' : 'Advance Hotel Filters'}
+              </Text>
               <TouchableOpacity onPress={() => setAdvanceModalVisible(false)} style={styles.modalCloseBtn}>
                 <Text style={[styles.modalCloseText, { color: themeColors.textMuted }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} style={styles.advanceModalScroll}>
-              {/* Price Tier */}
               <View style={styles.filterSection}>
-                <Text style={[styles.filterSectionTitle, { color: themeColors.text }]}>Price Budget</Text>
+                <Text style={[styles.filterSectionTitle, { color: themeColors.text }]}>
+                  {language === 'vi' ? 'Mức ngân sách' : 'Price Budget'}
+                </Text>
                 <View style={styles.filterChipRow}>
                   {[
-                    { id: 'all', label: 'All Budgets' },
+                    { id: 'all', label: language === 'vi' ? 'Tất cả mức giá' : 'All Budgets' },
                     { id: 'under1m', label: '< 1.5M ₫' },
                     { id: 'mid', label: '1.5M - 3.5M ₫' },
                     { id: 'luxury', label: '> 3.5M ₫' },
@@ -1027,15 +1115,16 @@ export default function HotelSearchScreen({ navigation }) {
                 </View>
               </View>
 
-              {/* Star Rating */}
               <View style={styles.filterSection}>
-                <Text style={[styles.filterSectionTitle, { color: themeColors.text }]}>Star Rating</Text>
+                <Text style={[styles.filterSectionTitle, { color: themeColors.text }]}>
+                  {language === 'vi' ? 'Hạng sao' : 'Star Rating'}
+                </Text>
                 <View style={styles.filterChipRow}>
                   {[
-                    { id: 'all', label: 'All Stars' },
+                    { id: 'all', label: language === 'vi' ? 'Tất cả hạng sao' : 'All Stars' },
                     { id: '3', label: '3★' },
                     { id: '4', label: '4★' },
-                    { id: '5', label: '5★ Luxury' },
+                    { id: '5', label: language === 'vi' ? '5★ Cao cấp' : '5★ Luxury' },
                   ].map((s) => (
                     <TouchableOpacity
                       key={s.id}
@@ -1055,15 +1144,16 @@ export default function HotelSearchScreen({ navigation }) {
                 </View>
               </View>
 
-              {/* Top Amenities */}
               <View style={styles.filterSection}>
-                <Text style={[styles.filterSectionTitle, { color: themeColors.text }]}>Top Amenities</Text>
+                <Text style={[styles.filterSectionTitle, { color: themeColors.text }]}>
+                  {language === 'vi' ? 'Tiện ích hàng đầu' : 'Top Amenities'}
+                </Text>
                 <View style={styles.filterChipRow}>
                   {[
-                    { id: 'pool', label: '🏊 Infinity Pool' },
-                    { id: 'breakfast', label: '🍳 Free Breakfast' },
-                    { id: 'beach', label: '🏖 Private Beach' },
-                    { id: 'cancel', label: '✓ Free Cancellation' },
+                    { id: 'pool', label: language === 'vi' ? '🏊 Hồ bơi vô cực' : '🏊 Infinity Pool' },
+                    { id: 'breakfast', label: language === 'vi' ? '🍳 Miễn phí bữa sáng' : '🍳 Free Breakfast' },
+                    { id: 'beach', label: language === 'vi' ? '🏖 Bãi biển riêng' : '🏖 Private Beach' },
+                    { id: 'cancel', label: language === 'vi' ? '✓ Hủy phòng miễn phí' : '✓ Free Cancellation' },
                   ].map((a) => {
                     const isSelected = selectedAmenities.includes(a.id);
                     return (
@@ -1088,7 +1178,7 @@ export default function HotelSearchScreen({ navigation }) {
             </ScrollView>
 
             <Button
-              title="Apply Filters"
+              title={t('flights.applyFilters')}
               onPress={() => setAdvanceModalVisible(false)}
               style={styles.modalApplyBtn}
             />
@@ -1118,8 +1208,8 @@ export default function HotelSearchScreen({ navigation }) {
           setValidationError('');
         }}
         onClose={() => setIsCheckInPickerVisible(false)}
-        title="Select Check-in Date"
-        minDate={new Date().toISOString().split('T')[0]}
+        title={language === 'vi' ? 'Chọn ngày nhận phòng' : 'Select Check-in Date'}
+        minDate={toLocalYyyyMmDd(new Date())}
         testID="cal-modal-checkin"
       />
 
@@ -1131,8 +1221,8 @@ export default function HotelSearchScreen({ navigation }) {
           setValidationError('');
         }}
         onClose={() => setIsCheckOutPickerVisible(false)}
-        title="Select Check-out Date"
-        minDate={checkIn || new Date().toISOString().split('T')[0]}
+        title={language === 'vi' ? 'Chọn ngày trả phòng' : 'Select Check-out Date'}
+        minDate={checkIn || toLocalYyyyMmDd(new Date())}
         testID="cal-modal-checkout"
       />
     </View>

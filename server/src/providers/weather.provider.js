@@ -39,20 +39,21 @@ class WeatherProvider {
     this.baseUrl = baseUrl;
   }
 
-  async getForecast({ lat = 16.0544, lng = 108.2022, city = 'Da Nang' } = {}) {
+  async getForecast({ lat = 16.0544, lng = 108.2022, city = 'Da Nang', language = 'en' } = {}) {
+    const isVi = String(language || 'en').toLowerCase() === 'vi';
     const fallback = {
       city,
-      locationLabel: 'GPS Location',
+      locationLabel: isVi ? 'Vị trí GPS' : 'GPS Location',
       temp: '28°C',
-      condition: 'Sunny',
+      condition: isVi ? 'Nắng đẹp' : 'Sunny',
       icon: '☀️',
-      highLow: 'High 29° • Low 23°',
+      highLow: isVi ? 'Cao 29° • Thấp 23°' : 'High 29° • Low 23°',
       humidity: '65%',
       forecast: [
-        { day: 'Today', date: 'Fri', temp: '28°', highLow: '29° / 23°', icon: '☀️', condition: 'Sunny' },
-        { day: 'Tomorrow', date: 'Sat', temp: '29°', highLow: '30° / 24°', icon: '⛅', condition: 'Partly Cloudy' },
-        { day: 'Sun', date: 'Sun', temp: '26°', highLow: '27° / 22°', icon: '🌧️', condition: 'Showers' },
-        { day: 'Mon', date: 'Mon', temp: '28°', highLow: '29° / 23°', icon: '🌤️', condition: 'Pleasant' },
+        { day: isVi ? 'Hôm nay' : 'Today', date: 'Fri', temp: '28°', highLow: '29° / 23°', icon: '☀️', condition: isVi ? 'Nắng đẹp' : 'Sunny' },
+        { day: isVi ? 'Ngày mai' : 'Tomorrow', date: 'Sat', temp: '29°', highLow: '30° / 24°', icon: '⛅', condition: isVi ? 'Có mây nhẹ' : 'Partly Cloudy' },
+        { day: isVi ? 'CN' : 'Sun', date: 'Sun', temp: '26°', highLow: '27° / 22°', icon: '🌧️', condition: isVi ? 'Mưa rào' : 'Showers' },
+        { day: isVi ? 'T2' : 'Mon', date: 'Mon', temp: '28°', highLow: '29° / 23°', icon: '🌤️', condition: isVi ? 'Dễ chịu' : 'Pleasant' },
       ],
     };
 
@@ -109,11 +110,11 @@ class WeatherProvider {
 
       return {
         city,
-        locationLabel: 'GPS Location',
+        locationLabel: isVi ? 'Vị trí GPS' : 'GPS Location',
         temp: `${currentTemp}°C`,
         condition: currentWeather.condition,
         icon: currentWeather.icon,
-        highLow: `High ${todayMax}° • Low ${todayMin}°`,
+        highLow: isVi ? `Cao ${todayMax}° • Thấp ${todayMin}°` : `High ${todayMax}° • Low ${todayMin}°`,
         humidity: `${humidity}%`,
         forecast: forecastList.length >= 4 ? forecastList : fallback.forecast,
       };

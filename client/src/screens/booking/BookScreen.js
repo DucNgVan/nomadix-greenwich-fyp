@@ -4,8 +4,10 @@ import FlightSearchScreen from './FlightSearchScreen';
 import HotelSearchScreen from './HotelSearchScreen';
 import { FlightIcon, HotelIcon } from '../../components/common/NomadixIcons';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 export default function BookScreen({ initialSegment = 'flights' }) {
+  const { t } = useT();
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
   const [segment, setSegment] = useState(initialSegment === 'hotels' ? 'hotels' : 'flights');
@@ -30,7 +32,7 @@ export default function BookScreen({ initialSegment = 'flights' }) {
           <TouchableOpacity
             testID="book-segment-flights"
             accessibilityRole="tab"
-            accessibilityLabel="Flights"
+            accessibilityLabel={t('nav.flights')}
             accessibilityState={{ selected: segment === 'flights' }}
             style={[
               styles.segmentBtn,
@@ -49,14 +51,14 @@ export default function BookScreen({ initialSegment = 'flights' }) {
                 { color: segment === 'flights' ? activeText : inactiveText },
               ]}
             >
-              Flights
+              {t('nav.flights')}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             testID="book-segment-hotels"
             accessibilityRole="tab"
-            accessibilityLabel="Hotels"
+            accessibilityLabel={t('nav.hotels')}
             accessibilityState={{ selected: segment === 'hotels' }}
             style={[
               styles.segmentBtn,
@@ -75,7 +77,7 @@ export default function BookScreen({ initialSegment = 'flights' }) {
                 { color: segment === 'hotels' ? activeText : inactiveText },
               ]}
             >
-              Hotels
+              {t('nav.hotels')}
             </Text>
           </TouchableOpacity>
         </View>

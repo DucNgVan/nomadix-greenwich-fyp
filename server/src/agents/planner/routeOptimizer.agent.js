@@ -364,8 +364,9 @@ function resolveBaseHub(stayInfo, city = 'Destination', days = [], cityCenter = 
     !(stayLat === 0 && stayLng === 0);
 
   if (stayInfo && (stayInfo.name || hasStayCoords)) {
+    const isVi = String(stayInfo.language || 'en').toLowerCase() === 'vi';
     return {
-      name: String(stayInfo.name || `${cleanCity} Hotel`).trim(),
+      name: String(stayInfo.name || (isVi ? `Khách sạn ${cleanCity}` : `${cleanCity} Hotel`)).trim(),
       address: stayInfo.address || cleanCity,
       lat: hasStayCoords ? stayLat : (knownCenter || centroid).lat,
       lng: hasStayCoords ? stayLng : (knownCenter || centroid).lng,
@@ -373,10 +374,11 @@ function resolveBaseHub(stayInfo, city = 'Destination', days = [], cityCenter = 
     };
   }
 
+  const isVi = String(stayInfo?.language || 'en').toLowerCase() === 'vi';
   const centerCoords = knownCenter || centroid;
   return {
-    name: `${cleanCity} City Center`,
-    address: `Central ${cleanCity}`,
+    name: isVi ? `Trung tâm ${cleanCity}` : `${cleanCity} City Center`,
+    address: isVi ? `Trung tâm ${cleanCity}` : `Central ${cleanCity}`,
     lat: centerCoords.lat,
     lng: centerCoords.lng,
     isHotel: false,
@@ -478,7 +480,7 @@ function refineBandWithTwoOpt(items, startAnchor = null, endAnchor = null) {
   return best;
 }
 
-function buildTransitLeg(fromPoint, toPoint, departMinutes) {
+function buildTransitLeg(fromPoint, toPoint, departMinutes, isVi = false) {
   if (!hasValidCoords(fromPoint) || !hasValidCoords(toPoint)) {
     return null;
   }
@@ -497,9 +499,15 @@ function buildTransitLeg(fromPoint, toPoint, departMinutes) {
     : Math.max(15000, Math.round((12000 + legKm * 13500) * (isRushHour ? 1.2 : 1) / 1000) * 1000);
   const transportTip =
     mode === 'WALKING'
-      ? `Scenic ~${durationMinutes}m walk along nearby streets`
+      ? isVi
+        ? `Đi bộ thư thái ~${durationMinutes} phút qua các tuyến phố lân cận`
+        : `Scenic ~${durationMinutes}m walk along nearby streets`
       : isRushHour
-      ? `Peak-hour Grab/Taxi (~${Math.round(rawFare / 1000)}k VND); allow extra 10m buffer`
+      ? isVi
+        ? `Giờ cao điểm: đi Grab/Taxi (~${Math.round(rawFare / 1000)}k VND), nên dự phòng thêm 10 phút`
+        : `Peak-hour Grab/Taxi (~${Math.round(rawFare / 1000)}k VND); allow extra 10m buffer`
+      : isVi
+      ? `Đi nhanh Grab/Taxi (~${Math.round(rawFare / 1000)}k VND)`
       : `Quick Grab/Taxi (~${Math.round(rawFare / 1000)}k VND)`;
   return {
     mode,
@@ -584,6 +592,7 @@ function rebalanceDaysIfSkewed(days = [], tripPace = 'BALANCED', constrainedDayI
 }
 
 function optimizeDaysRouteAndSchedule(days = [], options = {}) {
+  const isVi = String(options.language || 'en').toLowerCase() === 'vi';
   const pace = getPaceConfig(options.tripPace || 'BALANCED');
   const linkedBookings = options.linkedBookings || null;
   const constrainedDayIndices = new Set();
@@ -612,7 +621,12 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           isBookedHotel: true,
         }
       : options.stayInfo;
-  const baseHub = resolveBaseHub(effectiveStayInfo, options.city, balancedInputDays, options.cityCenter);
+  const baseHub = resolveBaseHub(
+    { ...(effectiveStayInfo || {}), language: options.language || 'en' },
+    options.city,
+    balancedInputDays,
+    options.cityCenter
+  );
   const allAnchors = Array.isArray(options.anchorPoints) ? options.anchorPoints : [];
 
   return balancedInputDays.map((day, dIdx) => {
@@ -678,12 +692,13 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           rawItems.splice(i, 1);
         }
       }
-      const hasHotelBreakfast = rawItems.some((it) => it.isHotelMeal || (it.timeSlot === 'BREAKFAST' && it.estimatedCost === 0 && /breakfast at/i.test(String(it.name || ''))));
+      const hasHotelBreakfast = rawItems.some((it) => it.isHotelMeal || (it.timeSlot === 'BREAKFAST' && it.estimatedCost === 0 && /breakfast at|bữa sáng tại/i.test(String(it.name || ''))));
       if (!hasHotelBreakfast) {
+        const mealTitle = isVi ? `Bữa sáng tại ${baseHub.name}` : `Breakfast at ${baseHub.name}`;
         rawItems.unshift({
           id: `hotel-breakfast-d${dayNum}`,
-          title: `Breakfast at ${baseHub.name}`,
-          name: `Breakfast at ${baseHub.name}`,
+          title: mealTitle,
+          name: mealTitle,
           category: 'Dining',
           lat: baseHub.lat,
           lng: baseHub.lng,
@@ -695,7 +710,9 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           isIndoor: true,
           isMeal: true,
           isHotelMeal: true,
-          notes: 'Complimentary breakfast included with stay before morning tour.',
+          notes: isVi
+            ? 'Bữa sáng miễn phí kèm phòng nghỉ trước giờ tham quan buổi sáng.'
+            : 'Complimentary breakfast included with stay before morning tour.',
         });
       }
     }
@@ -723,7 +740,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           durationMinutes: Number(anc.durationMinutes) || 60,
           fixedStartMinutes: anchorMins,
           isAnchor: true,
-          notes: `Fixed anchor point at ${anc.time}`,
+          notes: isVi ? `Điểm hẹn cố định lúc ${anc.time}` : `Fixed anchor point at ${anc.time}`,
         });
       }
     }
@@ -827,7 +844,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       const nextItem = finalItems[idx + 1];
 
       if (nextItem) {
-        const leg = buildTransitLeg(item, nextItem, endMins);
+        const leg = buildTransitLeg(item, nextItem, endMins, isVi);
         if (leg) {
           cursorMins = endMins + leg.durationMinutes + bufferMinutes;
         } else {
@@ -875,10 +892,18 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
     scheduledItems = scheduledItems.filter((st) => {
       if (st.isAnchor) {
         if (arrivalFloorMins !== null && st._startMins < arrivalFloorMins && st.activityType !== 'FLIGHT_ARRIVAL') {
-          anchorConflicts.push(`Anchor "${st.title || st.name}" at ${st.startTime} is before flight arrival transfer (${formatClock(arrivalFloorMins)}).`);
+          anchorConflicts.push(
+            isVi
+              ? `Điểm cố định "${st.title || st.name}" lúc ${st.startTime} diễn ra trước giờ di chuyển từ sân bay (${formatClock(arrivalFloorMins)}).`
+              : `Anchor "${st.title || st.name}" at ${st.startTime} is before flight arrival transfer (${formatClock(arrivalFloorMins)}).`
+          );
         }
         if (departureCutoffMins !== null && st._endMins > departureCutoffMins && st.activityType !== 'FLIGHT_DEPARTURE') {
-          anchorConflicts.push(`Anchor "${st.title || st.name}" ends at ${st.endTime} after airport departure cutoff (${formatClock(departureCutoffMins)}).`);
+          anchorConflicts.push(
+            isVi
+              ? `Điểm cố định "${st.title || st.name}" kết thúc lúc ${st.endTime}, sau mốc giờ ra sân bay (${formatClock(departureCutoffMins)}).`
+              : `Anchor "${st.title || st.name}" ends at ${st.endTime} after airport departure cutoff (${formatClock(departureCutoffMins)}).`
+          );
         }
         return true;
       }
@@ -908,7 +933,7 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       const isFirst = idx === 0;
       const isLast = idx === scheduledItems.length - 1;
       if (isFirst) {
-        const depLeg = buildTransitLeg(baseHub, cleaned, Math.max(0, startM - 20));
+        const depLeg = buildTransitLeg(baseHub, cleaned, Math.max(0, startM - 20), isVi);
         if (depLeg) {
           totalLoopDistanceKm += depLeg.distanceKm;
           cleaned.transitFromBase = {
@@ -920,14 +945,14 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
       }
       if (!isLast) {
         const nextStop = scheduledItems[idx + 1];
-        const leg = buildTransitLeg(cleaned, nextStop, endM);
+        const leg = buildTransitLeg(cleaned, nextStop, endM, isVi);
         if (leg) {
           totalTourDistanceKm += leg.distanceKm;
           totalLoopDistanceKm += leg.distanceKm;
           cleaned.transitToNext = leg;
         }
       } else {
-        const retLeg = buildTransitLeg(cleaned, baseHub, endM);
+        const retLeg = buildTransitLeg(cleaned, baseHub, endM, isVi);
         if (retLeg) {
           totalLoopDistanceKm += retLeg.distanceKm;
           cleaned.returnToBase = {
@@ -960,8 +985,12 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
         scheduledItems.unshift({
           id: `flight-arrival-d${dayNum}`,
           activityType: 'FLIGHT_ARRIVAL',
-          title: `Arrival · ${arrivalFlight.airlineName || 'Flight'} ${arrivalFlight.flightNumber || ''} (${arrivalFlight.origin || ''} → ${destLabel})`.trim(),
-          name: `Arrival · ${arrivalFlight.airlineName || 'Flight'} ${arrivalFlight.flightNumber || ''}`.trim(),
+          title: isVi
+            ? `Hạ cánh · ${arrivalFlight.airlineName || 'Chuyến bay'} ${arrivalFlight.flightNumber || ''} (${arrivalFlight.origin || ''} → ${destLabel})`.trim()
+            : `Arrival · ${arrivalFlight.airlineName || 'Flight'} ${arrivalFlight.flightNumber || ''} (${arrivalFlight.origin || ''} → ${destLabel})`.trim(),
+          name: isVi
+            ? `Hạ cánh · ${arrivalFlight.airlineName || 'Chuyến bay'} ${arrivalFlight.flightNumber || ''}`.trim()
+            : `Arrival · ${arrivalFlight.airlineName || 'Flight'} ${arrivalFlight.flightNumber || ''}`.trim(),
           category: 'Flight',
           pnr: arrivalFlight.pnr || '',
           flightNumber: arrivalFlight.flightNumber || '',
@@ -984,7 +1013,9 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           duration: '0.8h',
           estimatedCost: 0,
           isAnchor: true,
-          notes: `Flight ${arrivalFlight.flightNumber || ''} (${arrivalFlight.pnr ? `PNR ${arrivalFlight.pnr}` : destLabel}) lands at ${formatClock(arrivalMins)} (${arrAirportName}) — ${transferKm >= 1 ? `~${transferKm.toFixed(1)} km airport transfer to ` : 'transfer to '}${baseHub.name}.`.trim(),
+          notes: isVi
+            ? `Chuyến bay ${arrivalFlight.flightNumber || ''} (${arrivalFlight.pnr ? `Mã ${arrivalFlight.pnr}` : destLabel}) hạ cánh lúc ${formatClock(arrivalMins)} (${arrAirportName}) — ${transferKm >= 1 ? `di chuyển ~${transferKm.toFixed(1)} km về ` : 'về '}${baseHub.name}.`.trim()
+            : `Flight ${arrivalFlight.flightNumber || ''} (${arrivalFlight.pnr ? `PNR ${arrivalFlight.pnr}` : destLabel}) lands at ${formatClock(arrivalMins)} (${arrAirportName}) — ${transferKm >= 1 ? `~${transferKm.toFixed(1)} km airport transfer to ` : 'transfer to '}${baseHub.name}.`.trim(),
         });
       }
     }
@@ -1008,8 +1039,12 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
         scheduledItems.push({
           id: `flight-departure-d${dayNum}`,
           activityType: 'FLIGHT_DEPARTURE',
-          title: `Departure · ${returnFlight.airlineName || 'Flight'} ${returnFlight.flightNumber || ''} (${origLabel} → ${returnFlight.destination || ''})`.trim(),
-          name: `Departure · ${returnFlight.airlineName || 'Flight'} ${returnFlight.flightNumber || ''}`.trim(),
+          title: isVi
+            ? `Khởi hành · ${returnFlight.airlineName || 'Chuyến bay'} ${returnFlight.flightNumber || ''} (${origLabel} → ${returnFlight.destination || ''})`.trim()
+            : `Departure · ${returnFlight.airlineName || 'Flight'} ${returnFlight.flightNumber || ''} (${origLabel} → ${returnFlight.destination || ''})`.trim(),
+          name: isVi
+            ? `Khởi hành · ${returnFlight.airlineName || 'Chuyến bay'} ${returnFlight.flightNumber || ''}`.trim()
+            : `Departure · ${returnFlight.airlineName || 'Flight'} ${returnFlight.flightNumber || ''}`.trim(),
           category: 'Flight',
           pnr: returnFlight.pnr || '',
           flightNumber: returnFlight.flightNumber || '',
@@ -1032,7 +1067,9 @@ function optimizeDaysRouteAndSchedule(days = [], options = {}) {
           duration: '2.0h',
           estimatedCost: 0,
           isAnchor: true,
-          notes: `Depart for ${depAirportName} by ${formatClock(transferStart)} for ${returnFlight.flightNumber || 'flight'} (${returnFlight.pnr ? `PNR ${returnFlight.pnr}` : 'boarding'}).`.trim(),
+          notes: isVi
+            ? `Ra sân bay ${depAirportName} từ ${formatClock(transferStart)} cho chuyến ${returnFlight.flightNumber || 'bay'} (${returnFlight.pnr ? `Mã ${returnFlight.pnr}` : 'làm thủ tục'}).`.trim()
+            : `Depart for ${depAirportName} by ${formatClock(transferStart)} for ${returnFlight.flightNumber || 'flight'} (${returnFlight.pnr ? `PNR ${returnFlight.pnr}` : 'boarding'}).`.trim(),
         });
       }
     }

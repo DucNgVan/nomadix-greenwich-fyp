@@ -11,38 +11,45 @@ import {
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore } from '../../stores/places.store';
+import { useT } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 
 const AGENT_STAGES = [
   {
     id: 'discovery',
     icon: 'compass',
-    title: 'Discovery & Ranking Agent',
-    subtitle: 'Scouting GPS-verified landmarks, dining & local gems',
+    titleKey: 'loading.stage1Label',
+    enTitle: 'Discovery & Ranking Agent',
+    subtitleKey: 'loading.stage1Desc',
   },
   {
     id: 'weather',
     icon: 'wallet',
-    title: 'Weather & Budget Agent',
-    subtitle: 'Checking forecasts, indoor backups & budget allocation',
+    titleKey: 'loading.stage2Label',
+    enTitle: 'Weather & Climate Agent',
+    subtitleKey: 'loading.stage2Desc',
   },
   {
-    id: 'timing',
+    id: 'budget',
     icon: 'sparkles',
-    title: 'Principal Synthesizer Agent',
-    subtitle: 'Sequencing opening hours, meals & realistic pace buffers',
+    titleKey: 'loading.stage4Label',
+    enTitle: 'Principal Synthesizer',
+    subtitleKey: 'loading.stage4Desc',
   },
   {
     id: 'geo',
     icon: 'navigation',
-    title: 'Geo-Route & Transit Optimizer',
-    subtitle: 'Building 1-way corridors & estimating ride fares',
+    titleKey: 'loading.stage3Label',
+    enTitle: 'Geo-Route & Transit Optimizer',
+    viTitle: 'Tác nhân Tối ưu Lộ trình & Di chuyển',
+    subtitleKey: 'loading.stage3Desc',
   },
   {
     id: 'critic',
     icon: 'shield-check',
-    title: '15-Rule Critic & Enricher',
-    subtitle: 'Auditing hard rules & assembling travel survival kit',
+    titleKey: 'loading.stage5Label',
+    enTitle: '15-Rule Critic & Enricher',
+    subtitleKey: 'loading.stage5Desc',
   },
 ];
 
@@ -55,8 +62,10 @@ function mapStageToIndex(stageStr) {
   return 0;
 }
 
-export default function MultiAgentLoadingOverlay({ visible = false, city = 'your destination' }) {
+export default function MultiAgentLoadingOverlay({ visible = false, city = '' }) {
   const { mode, colors } = useThemeStore();
+  const { t, language } = useT();
+  const resolvedCity = city || (language === 'vi' ? 'điểm đến của bạn' : 'your destination');
   const agentProgress = usePlacesStore((s) => s.agentProgress);
   const [fallbackIdx, setFallbackIdx] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -153,7 +162,11 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
     <View
       testID="multi-agent-loading-overlay"
       accessibilityRole="progressbar"
-      accessibilityLabel={`Crafting itinerary for ${city}, ${progressPercent} complete`}
+      accessibilityLabel={
+        language === 'vi'
+          ? `Đang lập lịch trình ${resolvedCity}, hoàn thành ${progressPercent}`
+          : `Crafting itinerary for ${resolvedCity}, ${progressPercent} complete`
+      }
       style={[styles.overlay, { backgroundColor: canvasBg }]}
     >
       <ScrollView
@@ -183,21 +196,28 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
 
             <View style={[styles.eyebrowPill, { backgroundColor: hintBg }]}>
               <LucideIcon name="sparkles" size={12} color={tealColor} />
-              <Text style={[styles.eyebrow, { color: tealColor }]}>AI MULTI-AGENT PLANNER</Text>
+              <Text style={[styles.eyebrow, { color: tealColor }]}>{t('loading.mobHeader')}</Text>
             </View>
 
             <Text style={[styles.headline, { color: textColor }]}>
-              Crafting your {city} itinerary
+              {language === 'vi'
+                ? `Đang thiết kế lịch trình ${resolvedCity}`
+                : `Crafting your ${resolvedCity} itinerary`}
             </Text>
             <Text style={[styles.subheadline, { color: textSecondary }]}>
-              {agentProgress?.label || 'Searching live destinations, optimizing routes & visiting hours'}
+              {agentProgress?.label ||
+                (language === 'vi'
+                  ? 'Đang quét địa điểm thực tế, tối ưu lộ trình & khung giờ tham quan'
+                  : 'Searching live destinations, optimizing routes & visiting hours')}
             </Text>
           </View>
 
           {/* Zone 2: Elevated Timeline Stepper Card */}
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             <View style={styles.progressHeaderRow}>
-              <Text style={[styles.progressLabel, { color: textMuted }]}>PIPELINE PROGRESS</Text>
+              <Text style={[styles.progressLabel, { color: textMuted }]}>
+                {t('loading.pipelineProgressUpper')}
+              </Text>
               <Text testID="multi-agent-progress-percent" style={[styles.progressValue, { color: tealColor }]}>
                 {progressPercent}
               </Text>
@@ -272,14 +292,18 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
                             { color: isDone || isActive ? textColor : textMuted },
                           ]}
                         >
-                          {stage.title}
+                          {language === 'vi' ? stage.viTitle || t(stage.titleKey) : stage.enTitle || t(stage.titleKey)}
                         </Text>
                         {isDone && (
-                          <Text style={[styles.stepStatusTag, { color: tealColor }]}>Done</Text>
+                          <Text style={[styles.stepStatusTag, { color: tealColor }]}>
+                            {t('loading.done')}
+                          </Text>
                         )}
                         {isActive && (
                           <View style={[styles.liveBadge, { backgroundColor: hintBg }]}>
-                            <Text style={[styles.liveBadgeText, { color: tealColor }]}>Running</Text>
+                            <Text style={[styles.liveBadgeText, { color: tealColor }]}>
+                              {t('loading.running')}
+                            </Text>
                           </View>
                         )}
                       </View>
@@ -289,7 +313,7 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
                           { color: isActive ? textSecondary : textMuted },
                         ]}
                       >
-                        {stage.subtitle}
+                        {t(stage.subtitleKey)}
                       </Text>
                     </View>
                   </View>
@@ -302,7 +326,7 @@ export default function MultiAgentLoadingOverlay({ visible = false, city = 'your
           <View testID="ma-background-hint" style={[styles.hintPill, { backgroundColor: hintBg }]}>
             <LucideIcon name="compass" size={14} color={tealColor} />
             <Text style={[styles.hintText, { color: textSecondary }]}>
-              You can browse Flights, Hotels, or Explore while AI finishes.
+              {t('loading.browseHint')}
             </Text>
           </View>
         </View>

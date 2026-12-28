@@ -13,7 +13,7 @@ interface Props {
 }
 
 export default function SquadChatTab({ trip }: Props) {
-  const { t } = useT();
+  const { t, language } = useT();
   const authUser = useAuthStore((s) => s.user);
   const {
     messagesByTrip,
@@ -189,7 +189,7 @@ export default function SquadChatTab({ trip }: Props) {
                     <div className="rounded-2xl overflow-hidden border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]">
                       <img
                         src={msg.attachment.url}
-                        alt={msg.content || 'Shared photo'}
+                        alt={msg.content || (language === 'vi' ? 'Ảnh đã chia sẻ' : 'Shared photo')}
                         className="max-h-60 object-cover"
                       />
                     </div>
@@ -203,12 +203,16 @@ export default function SquadChatTab({ trip }: Props) {
                     >
                       <div className="text-xs font-extrabold text-[#0B7A75] flex items-center gap-1.5">
                         <MapPin className="w-4 h-4" />
-                        <span>{msg.attachment?.placeName || msg.content || 'GPS Location Pin'}</span>
+                        <span>
+                          {msg.attachment?.placeName ||
+                            msg.content ||
+                            t('squadChat.sharedGpsPin')}
+                        </span>
                         <ExternalLink className="w-3 h-3 ml-auto" />
                       </div>
                       {msg.attachment?.lat != null && (
                         <div className="font-mono text-[10px] text-slate-500">
-                          {msg.attachment.lat}, {msg.attachment.lng} · Open in Google Maps
+                          {msg.attachment.lat}, {msg.attachment.lng} · {t('squadChat.openInMaps')}
                         </div>
                       )}
                     </a>
@@ -252,7 +256,7 @@ export default function SquadChatTab({ trip }: Props) {
         <button
           type="button"
           data-testid="web-chat-photo-btn"
-          aria-label="Send photo"
+          aria-label={t('squadChat.sendPhotoAria')}
           onClick={() => fileRef.current?.click()}
           className="w-10 h-10 rounded-xl bg-[#F5F6F2] dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-center text-[#0B7A75] hover:border-[#0B7A75] shrink-0"
         >
@@ -261,7 +265,7 @@ export default function SquadChatTab({ trip }: Props) {
         <button
           type="button"
           data-testid="web-chat-gps-btn"
-          aria-label="Send GPS location pin"
+          aria-label={t('squadChat.sendGpsAria')}
           onClick={handleSendGps}
           className="w-10 h-10 rounded-xl bg-[#F5F6F2] dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-center text-[#0B7A75] hover:border-[#0B7A75] shrink-0"
         >

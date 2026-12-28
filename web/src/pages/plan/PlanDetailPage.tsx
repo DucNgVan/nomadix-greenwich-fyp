@@ -42,14 +42,19 @@ import SquadChatTab from '../../components/plan/SquadChatTab';
 import ManageTab from '../../components/plan/ManageTab';
 import { getCoverImageForCity } from '../../data/curatedPlaces';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
-import { useT } from '../../stores/language.store';
+import {
+  translateBestTimeSlot,
+  translateCategoryBadge,
+  useT,
+} from '../../stores/language.store';
 
 type SubTab = 'itinerary' | 'expenses' | 'chat' | 'manage';
 
 export default function PlanDetailPage() {
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
-  const { t } = useT();
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const { tripId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -161,13 +166,15 @@ export default function PlanDetailPage() {
   if (!trip) {
     return (
       <div className="nx-card p-8 text-center space-y-3">
-        <h2 className="text-lg font-extrabold">Itinerary not found</h2>
+        <h2 className="text-lg font-extrabold">
+          {isVi ? 'Không tìm thấy lịch trình' : 'Itinerary not found'}
+        </h2>
         <button
           type="button"
           onClick={() => navigate('/plan')}
           className="px-4 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
         >
-          Back to Plans
+          {isVi ? 'Quay lại Danh sách lịch trình' : 'Back to Plans'}
         </button>
       </div>
     );
@@ -201,7 +208,7 @@ export default function PlanDetailPage() {
             type="button"
             onClick={() => navigate('/plan')}
             className="w-9 h-9 rounded-full bg-[#F5F6F2] dark:bg-[#121316] border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-center shrink-0 hover:border-[#0B7A75]"
-            aria-label="Back to Plan Hub"
+            aria-label={isVi ? 'Quay lại Danh sách lịch trình' : 'Back to Plan Hub'}
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -216,7 +223,12 @@ export default function PlanDetailPage() {
             </div>
             <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#0B7A75]" /> {trip.destinationCity} ·{' '}
-              {trip.days.length} {t('plan.days')} · {trip.tripPace || 'BALANCED'}
+              {trip.days.length} {t('plan.days')} ·{' '}
+              {String(trip.tripPace || 'BALANCED').toUpperCase() === 'RELAXED'
+                ? t('explore.paceRelaxed').toUpperCase()
+                : String(trip.tripPace || 'BALANCED').toUpperCase() === 'PACKED'
+                ? t('explore.pacePacked').toUpperCase()
+                : t('explore.paceBalanced').toUpperCase()}
             </p>
           </div>
         </div>
@@ -230,8 +242,9 @@ export default function PlanDetailPage() {
             >
               <Plane className="w-3.5 h-3.5" />
               <span>
-                {trip.linkedBookings.arrivalFlight.flightNumber || 'Flight'} ·{' '}
-                {trip.linkedBookings.arrivalFlight.pnr}
+                {trip.linkedBookings.arrivalFlight.flightNumber ||
+                  (isVi ? 'Chuyến bay' : 'Flight')}{' '}
+                · {trip.linkedBookings.arrivalFlight.pnr}
               </span>
             </button>
           )}
@@ -436,21 +449,33 @@ export default function PlanDetailPage() {
                         <div className="pt-2.5 mt-2.5 border-t border-[#E3E6E0] dark:border-[#2A2D35] space-y-2.5">
                           {meta.survivalKit?.transportGuide && (
                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                              <strong className="text-[#0E1B2C] dark:text-white">Transit:</strong>{' '}
-                              {meta.survivalKit.transportGuide}
+                              <strong className="text-[#0E1B2C] dark:text-white">
+                                {isVi ? 'Di chuyển:' : 'Transit:'}
+                              </strong>{' '}
+                              {isVi && /^Use official ride-hailing apps/i.test(meta.survivalKit.transportGuide)
+                                ? `Dùng ứng dụng đặt xe chính thức (Grab / Xanh SM / vé tàu điện địa phương) tại ${trip.destinationCity || 'điểm đến'}; kiểm tra đúng biển số xe trước khi lên.`
+                                : meta.survivalKit.transportGuide}
                             </p>
                           )}
                           {meta.survivalKit?.connectivityAndPayment && (
                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                              <strong className="text-[#0E1B2C] dark:text-white">Cash &amp; SIM:</strong>{' '}
-                              {meta.survivalKit.connectivityAndPayment}
+                              <strong className="text-[#0E1B2C] dark:text-white">
+                                {isVi ? 'Tiền mặt & SIM:' : 'Cash & SIM:'}
+                              </strong>{' '}
+                              {isVi && /^Keep 500k/i.test(meta.survivalKit.connectivityAndPayment)
+                                ? 'Chuẩn bị khoảng 500k–1 triệu tiền mặt mệnh giá nhỏ cho hàng quán đường phố/đền chùa, kết hợp thẻ không tiếp xúc hoặc QR Pay.'
+                                : meta.survivalKit.connectivityAndPayment}
                             </p>
                           )}
                           {Array.isArray(meta.survivalKit?.scamAndSafetyAlerts) &&
                             meta.survivalKit.scamAndSafetyAlerts.length > 0 && (
                               <div className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 rounded-xl px-2.5 py-2">
                                 <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                                <span>{meta.survivalKit.scamAndSafetyAlerts[0]}</span>
+                                <span>
+                                  {isVi && /^Always confirm dish or souvenir pricing/i.test(meta.survivalKit.scamAndSafetyAlerts[0])
+                                    ? 'Luôn hỏi rõ giá món ăn hoặc quà lưu niệm trước khi gọi tại các hàng quán không niêm yết.'
+                                    : meta.survivalKit.scamAndSafetyAlerts[0]}
+                                </span>
                               </div>
                             )}
                           {meta.budgetPlan?.allocation && Object.keys(meta.budgetPlan.allocation).length > 0 && (
@@ -459,19 +484,27 @@ export default function PlanDetailPage() {
                               className="pt-2 border-t border-[#E3E6E0] dark:border-[#2A2D35] space-y-1.5"
                             >
                               <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
-                                Budget Allocation
+                                {isVi ? 'Phân bổ ngân sách' : 'Budget Allocation'}
                               </div>
                               <div className="grid grid-cols-2 gap-1.5">
                                 {Object.entries(meta.budgetPlan.allocation)
                                   .filter(([, v]) => Number(v) > 0)
                                   .map(([key, val]) => {
-                                    const labelMap: Record<string, string> = {
-                                      diningAndCoffee: 'Dining & Coffee',
-                                      sightseeingAndTickets: 'Sights & Tickets',
-                                      localTransit: 'Local Transit',
-                                      accommodationReserve: 'Stay Reserve',
-                                      contingencyBuffer: 'Buffer',
-                                    };
+                                    const labelMap: Record<string, string> = isVi
+                                      ? {
+                                          diningAndCoffee: 'Ẩm thực & Cà phê',
+                                          sightseeingAndTickets: 'Tham quan & Vé',
+                                          localTransit: 'Di chuyển nội địa',
+                                          accommodationReserve: 'Dự phòng lưu trú',
+                                          contingencyBuffer: 'Quỹ dự phòng',
+                                        }
+                                      : {
+                                          diningAndCoffee: 'Dining & Coffee',
+                                          sightseeingAndTickets: 'Sights & Tickets',
+                                          localTransit: 'Local Transit',
+                                          accommodationReserve: 'Stay Reserve',
+                                          contingencyBuffer: 'Buffer',
+                                        };
                                     return (
                                       <div
                                         key={key}
@@ -631,7 +664,13 @@ export default function PlanDetailPage() {
                                   stop.activityType === 'FLIGHT_DEPARTURE') && (
                                   <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/50 text-sky-800 dark:text-sky-200 text-[10px] font-extrabold inline-flex items-center gap-1">
                                     <Plane className="w-2.5 h-2.5" />
-                                    {stop.activityType === 'FLIGHT_ARRIVAL' ? 'Flight Arrival' : 'Flight Departure'}
+                                    {stop.activityType === 'FLIGHT_ARRIVAL'
+                                      ? isVi
+                                        ? 'Chuyến bay đến'
+                                        : 'Flight Arrival'
+                                      : isVi
+                                      ? 'Chuyến bay về'
+                                      : 'Flight Departure'}
                                   </span>
                                 )}
                                 {isMealStop && (
@@ -642,14 +681,16 @@ export default function PlanDetailPage() {
                                     <Utensils className="w-2.5 h-2.5" />
                                     {slotUpper === 'BREAKFAST' || mealUpper === 'BREAKFAST' || stop.isHotelMeal
                                       ? stop.isHotelMeal
-                                        ? `${t('meal.breakfast')} · Hotel`
+                                        ? `${t('meal.breakfast')} · ${isVi ? 'Khách sạn' : 'Hotel'}`
                                         : t('meal.breakfast')
                                       : slotUpper === 'LUNCH' || mealUpper === 'LUNCH'
                                       ? t('meal.lunch')
                                       : t('meal.dinner')}
                                   </span>
                                 )}
-                                <span>{stop.category || 'Attraction'}</span>
+                                <span>
+                                  {translateCategoryBadge(stop.category || 'Attraction', t)}
+                                </span>
                                 {stop.startTime && (
                                   <span className="inline-flex items-center gap-1 font-mono">
                                     <Clock className="w-3 h-3 text-[#0B7A75]" /> {stop.startTime}
@@ -658,12 +699,13 @@ export default function PlanDetailPage() {
                                 )}
                                 {stop.bestTimeToVisit && (
                                   <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-[#0B7A75] dark:text-emerald-300 text-[10px] font-bold">
-                                    Best: {stop.bestTimeToVisit}
+                                    {isVi ? 'Đẹp nhất:' : 'Best:'}{' '}
+                                    {translateBestTimeSlot(stop.bestTimeToVisit, language)}
                                   </span>
                                 )}
                                 {stop.openingHours && (
                                   <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                                    Open {stop.openingHours}
+                                    {isVi ? 'Mở cửa' : 'Open'} {stop.openingHours}
                                   </span>
                                 )}
                                 {(() => {
@@ -703,7 +745,9 @@ export default function PlanDetailPage() {
                               {stop.rainyFallback?.name && (
                                 <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
                                   <Umbrella className="w-3 h-3" />
-                                  <span>Rain backup: {stop.rainyFallback.name}</span>
+                                  <span>
+                                    {isVi ? 'Phương án mưa:' : 'Rain backup:'} {stop.rainyFallback.name}
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -738,7 +782,9 @@ export default function PlanDetailPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label="Toggle stop completed"
+                                  aria-label={
+                                    isVi ? 'Đánh dấu hoàn thành điểm dừng' : 'Toggle stop completed'
+                                  }
                                   onClick={() =>
                                     toggleStopCompleted(trip.id, activeDay?.dayNumber || 1, stop.id)
                                   }
@@ -775,11 +821,20 @@ export default function PlanDetailPage() {
                         {stop.transitToNext && Number(stop.transitToNext.distanceKm) > 0 && (
                           <div className="pt-2 border-t border-dashed border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between text-[11px] font-bold text-slate-500">
                             <span>
-                              Next leg · {Number(stop.transitToNext.distanceKm).toFixed(1)} km (
-                              {stop.transitToNext.mode === 'WALKING' ? 'Walk' : 'Drive'})
+                              {isVi ? 'Chặng tiếp theo ·' : 'Next leg ·'}{' '}
+                              {Number(stop.transitToNext.distanceKm).toFixed(1)} km (
+                              {stop.transitToNext.mode === 'WALKING'
+                                ? isVi
+                                  ? 'Đi bộ'
+                                  : 'Walk'
+                                : isVi
+                                ? 'Đi xe'
+                                : 'Drive'}
+                              )
                             </span>
                             <span className="font-mono text-[#0B7A75]">
-                              ~{stop.transitToNext.durationMinutes || 10} min
+                              ~{stop.transitToNext.durationMinutes || 10}{' '}
+                              {isVi ? 'phút' : 'min'}
                               {stop.transitToNext.estimatedFareVnd
                                 ? ` · ~${Math.round(Number(stop.transitToNext.estimatedFareVnd) / 1000)}k ₫`
                                 : ''}

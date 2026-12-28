@@ -4,6 +4,7 @@ import apiClient, {
   clearAuthToken,
   registerRefreshHandler,
 } from '../api/client';
+import { useLanguageStore } from './language.store';
 
 function syncGamificationFromUser(user) {
   if (!user || typeof user.xp !== 'number') return;
@@ -178,7 +179,12 @@ export const useAuthStore = create((set, get) => ({
   sendOtp: async (identifier, type = 'email') => {
     set({ isLoading: true, error: null });
     try {
-      const data = await apiClient.post('/auth/send-otp', { identifier, type });
+      const lang = useLanguageStore.getState().language;
+      const data = await apiClient.post('/auth/send-otp', {
+        identifier,
+        type,
+        ...(lang === 'vi' ? { language: 'vi' } : {}),
+      });
       set({ isLoading: false });
       return data;
     } catch (err) {
@@ -217,7 +223,11 @@ export const useAuthStore = create((set, get) => ({
   requestPasswordReset: async (phoneNumber) => {
     set({ isLoading: true, error: null });
     try {
-      const data = await apiClient.post('/auth/forgot-password/request', { phoneNumber });
+      const lang = useLanguageStore.getState().language;
+      const data = await apiClient.post('/auth/forgot-password/request', {
+        phoneNumber,
+        ...(lang === 'vi' ? { language: 'vi' } : {}),
+      });
       set({ isLoading: false });
       return data;
     } catch (err) {

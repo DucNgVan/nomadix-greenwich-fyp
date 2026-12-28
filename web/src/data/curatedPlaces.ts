@@ -2,12 +2,14 @@ export interface TrendingDestination {
   id: string;
   name: string;
   displayLabel: string;
+  displayLabelVi?: string;
   country: string;
   countryCode: string;
   flag: string;
   lat: number;
   lng: number;
   tagline: string;
+  taglineVi?: string;
   coverImage: string;
 }
 
@@ -40,84 +42,98 @@ export const TRENDING_DESTINATIONS: TrendingDestination[] = [
     id: 'trend-danang',
     name: 'Da Nang',
     displayLabel: 'Da Nang · Coastal & Bridges',
+    displayLabelVi: 'Đà Nẵng · Biển & Những cây cầu',
     country: 'Vietnam',
     countryCode: 'VN',
     flag: '🇻🇳',
     lat: 16.0544,
     lng: 108.2022,
     tagline: 'My Khe coast, Marble Mountains & street food',
+    taglineVi: 'Biển Mỹ Khê, Ngũ Hành Sơn & ẩm thực đường phố',
     coverImage: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=1200&q=80',
   },
   {
     id: 'trend-vientiane',
     name: 'Vientiane',
     displayLabel: 'Vientiane (Viêng Chăn) · Mekong Calm',
+    displayLabelVi: 'Viêng Chăn · Yên bình bên sông Mê Kông',
     country: 'Laos',
     countryCode: 'LA',
     flag: '🇱🇦',
     lat: 17.9757,
     lng: 102.6331,
     tagline: 'Pha That Luang, Patuxai & Mekong sunsets',
+    taglineVi: 'Thạt Luổng, Khải Hoàn Môn Patuxai & hoàng hôn Mê Kông',
     coverImage: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=1200&q=80',
   },
   {
     id: 'trend-hanoi',
     name: 'Hanoi',
     displayLabel: 'Hanoi · Heritage Old Quarter',
+    displayLabelVi: 'Hà Nội · Phố cổ Di sản',
     country: 'Vietnam',
     countryCode: 'VN',
     flag: '🇻🇳',
     lat: 21.0285,
     lng: 105.8542,
     tagline: 'Hoan Kiem Lake, egg coffee & temples',
+    taglineVi: 'Hồ Hoàn Kiếm, cà phê trứng & đền chùa cổ kính',
     coverImage: 'https://images.unsplash.com/photo-1509030450996-dd1a26dda07a?w=1200&q=80',
   },
   {
     id: 'trend-tokyo',
     name: 'Tokyo',
     displayLabel: 'Tokyo · Neon & Shrines',
+    displayLabelVi: 'Tokyo · Ánh đèn Neon & Đền thờ',
     country: 'Japan',
     countryCode: 'JP',
     flag: '🇯🇵',
     lat: 35.6762,
     lng: 139.6503,
     tagline: 'Asakusa, Shibuya & Tsukiji food lanes',
+    taglineVi: 'Asakusa, Shibuya & khu ẩm thực Tsukiji',
     coverImage: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=1200&q=80',
   },
   {
     id: 'trend-seoul',
     name: 'Seoul',
     displayLabel: 'Seoul · Palaces & Cafes',
+    displayLabelVi: 'Seoul · Cung điện & Cà phê',
     country: 'South Korea',
     countryCode: 'KR',
     flag: '🇰🇷',
     lat: 37.5665,
     lng: 126.978,
     tagline: 'Gyeongbokgung, Bukchon & Hongdae',
+    taglineVi: 'Gyeongbokgung, làng cổ Bukchon & Hongdae',
     coverImage: 'https://images.unsplash.com/photo-1517154421773-0529f29ea451?w=1200&q=80',
   },
   {
     id: 'trend-paris',
     name: 'Paris',
     displayLabel: 'Paris · Art & Boulevards',
+    displayLabelVi: 'Paris · Nghệ thuật & Đại lộ',
     country: 'France',
     countryCode: 'FR',
     flag: '🇫🇷',
     lat: 48.8566,
     lng: 2.3522,
     tagline: 'Louvre, Seine walks & Montmartre',
+    taglineVi: 'Bảo tàng Louvre, bờ sông Seine & đồi Montmartre',
     coverImage: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=1200&q=80',
   },
   {
     id: 'trend-bali',
     name: 'Bali',
     displayLabel: 'Bali · Cliffs & Rice Terraces',
+    displayLabelVi: 'Bali · Vách đá biển & Ruộng bậc thang',
     country: 'Indonesia',
     countryCode: 'ID',
     flag: '🇮🇩',
     lat: -8.4095,
     lng: 115.1889,
     tagline: 'Ubud canopy, Uluwatu & coastal cafes',
+    taglineVi: 'Rừng xanh Ubud, Uluwatu & cà phê ven biển',
     coverImage: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=1200&q=80',
   },
 ];
@@ -163,33 +179,34 @@ export function getCoverImageForCity(city: string): string {
   return 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1200&q=80';
 }
 
-export function getCityHotelsCatalog(city: string): CuratedHotelOption[] {
-  const clean = String(city || 'Destination').trim() || 'Destination';
+export function getCityHotelsCatalog(city: string, language: 'en' | 'vi' = 'en'): CuratedHotelOption[] {
+  const isVi = language === 'vi';
+  const clean = String(city || (isVi ? 'Điểm đến' : 'Destination')).trim() || (isVi ? 'Điểm đến' : 'Destination');
   const norm = clean.toLowerCase();
 
   if (norm.includes('vientiane') || norm.includes('vieng') || norm.includes('viengkham')) {
     return [
-      { id: 'ht-vte-1', name: 'Settha Palace Hotel Vientiane', area: 'Chanthabuly Center', tier: 'Heritage 5★', rating: 4.8, pricePerNightVnd: 3200000 },
-      { id: 'ht-vte-2', name: 'Crowne Plaza Vientiane Mekong', area: 'Samsenthai Riverside', tier: 'Luxury', rating: 4.7, pricePerNightVnd: 2650000 },
-      { id: 'ht-vte-3', name: 'Lao Orchid Boutique Hotel', area: 'Mekong Night Market', tier: 'Boutique 4★', rating: 4.6, pricePerNightVnd: 1150000 },
-      { id: 'ht-vte-4', name: 'Barn1920s Mekong Hostel & Lofts', area: 'Chao Anouvong Quarter', tier: 'Airbnb / Loft', rating: 4.5, pricePerNightVnd: 680000 },
+      { id: 'ht-vte-1', name: 'Settha Palace Hotel Vientiane', area: isVi ? 'Trung tâm Chanthabuly' : 'Chanthabuly Center', tier: isVi ? 'Di sản 5★' : 'Heritage 5★', rating: 4.8, pricePerNightVnd: 3200000 },
+      { id: 'ht-vte-2', name: 'Crowne Plaza Vientiane Mekong', area: isVi ? 'Ven sông Samsenthai' : 'Samsenthai Riverside', tier: isVi ? 'Sang trọng' : 'Luxury', rating: 4.7, pricePerNightVnd: 2650000 },
+      { id: 'ht-vte-3', name: 'Lao Orchid Boutique Hotel', area: isVi ? 'Chợ đêm Mê Kông' : 'Mekong Night Market', tier: 'Boutique 4★', rating: 4.6, pricePerNightVnd: 1150000 },
+      { id: 'ht-vte-4', name: 'Barn1920s Mekong Hostel & Lofts', area: isVi ? 'Khu Chao Anouvong' : 'Chao Anouvong Quarter', tier: isVi ? 'Airbnb / Căn hộ' : 'Airbnb / Loft', rating: 4.5, pricePerNightVnd: 680000 },
     ];
   }
 
   if (norm.includes('da nang') || norm.includes('danang')) {
     return [
-      { id: 'ht-dn-1', name: 'InterContinental Danang Sun Peninsula', area: 'Son Tra Peninsula', tier: 'Luxury 5★', rating: 4.9, pricePerNightVnd: 7500000 },
-      { id: 'ht-dn-2', name: 'TIA Wellness & Spa My Khe', area: 'My Khe Beachfront', tier: 'Resort 5★', rating: 4.8, pricePerNightVnd: 4200000 },
-      { id: 'ht-dn-3', name: 'Haian Beach Hotel & Sky Pool', area: 'Vo Nguyen Giap Ave', tier: 'Boutique 4★', rating: 4.7, pricePerNightVnd: 1450000 },
-      { id: 'ht-dn-4', name: 'Han River Studio Loft & Kitchen', area: 'Hai Chau Center', tier: 'Airbnb / Loft', rating: 4.6, pricePerNightVnd: 820000 },
+      { id: 'ht-dn-1', name: 'InterContinental Danang Sun Peninsula', area: isVi ? 'Bán đảo Sơn Trà' : 'Son Tra Peninsula', tier: isVi ? 'Sang trọng 5★' : 'Luxury 5★', rating: 4.9, pricePerNightVnd: 7500000 },
+      { id: 'ht-dn-2', name: 'TIA Wellness & Spa My Khe', area: isVi ? 'Mặt biển Mỹ Khê' : 'My Khe Beachfront', tier: isVi ? 'Nghỉ dưỡng 5★' : 'Resort 5★', rating: 4.8, pricePerNightVnd: 4200000 },
+      { id: 'ht-dn-3', name: 'Haian Beach Hotel & Sky Pool', area: isVi ? 'Đường Võ Nguyên Giáp' : 'Vo Nguyen Giap Ave', tier: 'Boutique 4★', rating: 4.7, pricePerNightVnd: 1450000 },
+      { id: 'ht-dn-4', name: 'Han River Studio Loft & Kitchen', area: isVi ? 'Trung tâm Hải Châu' : 'Hai Chau Center', tier: isVi ? 'Airbnb / Căn hộ' : 'Airbnb / Loft', rating: 4.6, pricePerNightVnd: 820000 },
     ];
   }
 
   return [
-    { id: `ht-${norm}-1`, name: `Grand ${clean} Central Hotel`, area: `${clean} Downtown`, tier: 'Boutique 4★', rating: 4.7, pricePerNightVnd: 1850000 },
-    { id: `ht-${norm}-2`, name: `The ${clean} Heritage Suites`, area: `${clean} Old Quarter`, tier: 'Luxury 5★', rating: 4.8, pricePerNightVnd: 3100000 },
-    { id: `ht-${norm}-3`, name: `${clean} Skyline Loft & Residence`, area: 'Cultural District', tier: 'Airbnb / Loft', rating: 4.6, pricePerNightVnd: 1200000 },
-    { id: `ht-${norm}-4`, name: `Riverside House ${clean}`, area: 'Central Waterfront', tier: 'Boutique Stay', rating: 4.5, pricePerNightVnd: 950000 },
+    { id: `ht-${norm}-1`, name: `Grand ${clean} Central Hotel`, area: isVi ? `Trung tâm ${clean}` : `${clean} Downtown`, tier: 'Boutique 4★', rating: 4.7, pricePerNightVnd: 1850000 },
+    { id: `ht-${norm}-2`, name: `The ${clean} Heritage Suites`, area: isVi ? `Phố cổ ${clean}` : `${clean} Old Quarter`, tier: isVi ? 'Sang trọng 5★' : 'Luxury 5★', rating: 4.8, pricePerNightVnd: 3100000 },
+    { id: `ht-${norm}-3`, name: `${clean} Skyline Loft & Residence`, area: isVi ? 'Khu Văn hóa' : 'Cultural District', tier: isVi ? 'Airbnb / Căn hộ' : 'Airbnb / Loft', rating: 4.6, pricePerNightVnd: 1200000 },
+    { id: `ht-${norm}-4`, name: `Riverside House ${clean}`, area: isVi ? 'Ven sông trung tâm' : 'Central Waterfront', tier: isVi ? 'Lưu trú Boutique' : 'Boutique Stay', rating: 4.5, pricePerNightVnd: 950000 },
   ];
 }
 
@@ -205,9 +222,11 @@ function makeGallery(mainUrl: string, seedIdx: number): string[] {
 export function getWebCitySpotsCatalog(
   city: string,
   country = 'Worldwide',
-  coords?: { lat: number; lng: number } | null
+  coords?: { lat: number; lng: number } | null,
+  language: 'en' | 'vi' = 'en'
 ): WebCuratedSpot[] {
-  const clean = String(city || 'Destination').trim() || 'Destination';
+  const isVi = language === 'vi';
+  const clean = String(city || (isVi ? 'Điểm đến' : 'Destination')).trim() || (isVi ? 'Điểm đến' : 'Destination');
   const norm = clean.toLowerCase();
 
   if (norm.includes('hanoi') || norm.includes('ha noi') || norm.includes('hà nội')) {
@@ -259,14 +278,14 @@ export function getWebCitySpotsCatalog(
   const baseLat = coords && Number.isFinite(coords.lat) ? coords.lat : 16.0544;
   const baseLng = coords && Number.isFinite(coords.lng) ? coords.lng : 108.2022;
   const templates = [
-    { suffix: 'Old Town Quarter & Square', category: 'Sights', rating: 4.7 },
-    { suffix: 'Central Morning Market', category: 'Food', rating: 4.6 },
-    { suffix: 'Heritage Culture Museum', category: 'Culture', rating: 4.6 },
-    { suffix: 'Riverside Sunset Promenade', category: 'Nature', rating: 4.7 },
-    { suffix: 'Specialty Coffee & Roastery', category: 'Cafes', rating: 4.6 },
-    { suffix: 'Night Street Food Courtyard', category: 'Food', rating: 4.7 },
-    { suffix: 'Historic Sanctuary & Park', category: 'Culture', rating: 4.5 },
-    { suffix: 'Panoramic Hilltop Lookouts', category: 'Sights', rating: 4.8 },
+    { suffix: isVi ? 'Phố cổ & Quảng trường trung tâm' : 'Old Town Quarter & Square', category: 'Sights', rating: 4.7 },
+    { suffix: isVi ? 'Chợ sáng trung tâm' : 'Central Morning Market', category: 'Food', rating: 4.6 },
+    { suffix: isVi ? 'Bảo tàng Di sản Văn hóa' : 'Heritage Culture Museum', category: 'Culture', rating: 4.6 },
+    { suffix: isVi ? 'Đường dạo hoàng hôn ven sông' : 'Riverside Sunset Promenade', category: 'Nature', rating: 4.7 },
+    { suffix: isVi ? 'Quán Cà phê Rang xay Đặc sản' : 'Specialty Coffee & Roastery', category: 'Cafes', rating: 4.6 },
+    { suffix: isVi ? 'Khu Ẩm thực Đường phố Đêm' : 'Night Street Food Courtyard', category: 'Food', rating: 4.7 },
+    { suffix: isVi ? 'Khu Di tích & Công viên Lịch sử' : 'Historic Sanctuary & Park', category: 'Culture', rating: 4.5 },
+    { suffix: isVi ? 'Điểm ngắm toàn cảnh trên đồi' : 'Panoramic Hilltop Lookouts', category: 'Sights', rating: 4.8 },
   ];
 
   return templates.map((tpl, idx) => {
@@ -280,7 +299,7 @@ export function getWebCitySpotsCatalog(
       country,
       category: tpl.category,
       rating: tpl.rating,
-      address: `${clean} City Center`,
+      address: isVi ? `Trung tâm ${clean}` : `${clean} City Center`,
       lat: Number((baseLat + Math.sin(angle) * radius).toFixed(5)),
       lng: Number((baseLng + Math.cos(angle) * radius).toFixed(5)),
       image: img,

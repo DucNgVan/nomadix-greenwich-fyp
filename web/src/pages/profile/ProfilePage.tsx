@@ -75,6 +75,7 @@ export default function ProfilePage() {
   const { rates, fetchRates, displayCurrency, setDisplayCurrency } = useCurrencyStore();
   const { mode: theme, toggleTheme } = useThemeStore();
   const { t, language, setLanguage } = useT();
+  const isVi = language === 'vi';
   const pendingNavigationTarget = useNotificationStore((s) => s.pendingNavigationTarget);
   const clearPendingNavigationTarget = useNotificationStore((s) => s.clearPendingNavigationTarget);
 
@@ -170,7 +171,7 @@ export default function ProfilePage() {
     }
   }, [searchParams, pendingNavigationTarget, clearPendingNavigationTarget]);
 
-  const frame = getLevelFrameSpec(level);
+  const frame = getLevelFrameSpec(level, null, language);
   const progressPct =
     nextLevelXp === null
       ? 100
@@ -181,14 +182,30 @@ export default function ProfilePage() {
   const defaultCard = cards.find((c) => c.isDefault) || cards[0] || null;
   const latestTicket = bookedTickets[0] || null;
   const ticketSubtitle = latestTicket
-    ? `${latestTicket.flight.origin} → ${latestTicket.flight.destination} · PNR ${latestTicket.pnr}`
+    ? `${latestTicket.flight.origin} → ${latestTicket.flight.destination} · ${isVi ? 'Mã đặt chỗ' : 'PNR'} ${latestTicket.pnr}`
+    : isVi
+    ? 'Chưa có vé máy bay đang hoạt động'
     : 'No active flight tickets';
   const latestStay = bookedHotels[0] || null;
   const hotelSubtitle = latestStay
-    ? `${bookedHotels.length} upcoming stay${bookedHotels.length > 1 ? 's' : ''} · ${latestStay.hotel.name}`
+    ? isVi
+      ? `${bookedHotels.length} đặt phòng sắp tới · ${latestStay.hotel.name}`
+      : `${bookedHotels.length} upcoming stay${bookedHotels.length > 1 ? 's' : ''} · ${latestStay.hotel.name}`
+    : isVi
+    ? 'Chưa có đặt phòng khách sạn'
     : 'No active hotel bookings';
   const cardSubtitle = defaultCard
-    ? `${defaultCard.brand} •••• ${defaultCard.last4} · ${defaultCard.isDefault ? 'Default card' : 'Saved'}`
+    ? `${defaultCard.brand} •••• ${defaultCard.last4} · ${
+        isVi
+          ? defaultCard.isDefault
+            ? 'Thẻ mặc định'
+            : 'Đã lưu'
+          : defaultCard.isDefault
+          ? 'Default card'
+          : 'Saved'
+      }`
+    : isVi
+    ? 'Chưa có thẻ đã lưu · Nhấn để thêm'
     : 'No saved cards · Tap to add';
 
   const handleAvatarSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -201,12 +218,15 @@ export default function ProfilePage() {
       try {
         if (dataUrl.startsWith('data:image/')) {
           await updateProfile({ avatarFileData: dataUrl });
-          setSavedNotice('Profile photo updated!');
+          setSavedNotice(isVi ? 'Đã cập nhật ảnh đại diện!' : 'Profile photo updated!');
           setTimeout(() => setSavedNotice(null), 2500);
         }
       } catch (err: unknown) {
         setSavedNotice(
-          (err as Error)?.message || 'Failed to upload profile photo. Please try again.'
+          (err as Error)?.message ||
+            (isVi
+              ? 'Không thể tải lên ảnh đại diện. Vui lòng thử lại.'
+              : 'Failed to upload profile photo. Please try again.')
         );
         setTimeout(() => setSavedNotice(null), 3500);
       } finally {
@@ -225,7 +245,7 @@ export default function ProfilePage() {
       phoneNumber: phoneNumber.trim(),
     });
     if (ok) {
-      setSavedNotice('Account settings saved!');
+      setSavedNotice(isVi ? 'Đã lưu cài đặt tài khoản!' : 'Account settings saved!');
       setTimeout(() => setSavedNotice(null), 2500);
     }
   };
@@ -247,13 +267,17 @@ export default function ProfilePage() {
     <div className="max-w-3xl mx-auto space-y-5 pb-6">
       {sessionExpired && (
         <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-amber-900 dark:text-amber-200">
-          <span>Your 15-minute access session expired. Sign in again to refresh live private data.</span>
+          <span>
+            {isVi
+              ? 'Phiên truy cập 15 phút đã hết hạn. Vui lòng đăng nhập lại để làm mới dữ liệu riêng tư.'
+              : 'Your 15-minute access session expired. Sign in again to refresh live private data.'}
+          </span>
           <button
             type="button"
             onClick={() => logout()}
             className="px-3 py-1.5 rounded-lg bg-[#0E1B2C] text-white text-xs font-extrabold shrink-0"
           >
-            Sign In Again
+            {isVi ? 'Đăng nhập lại' : 'Sign In Again'}
           </button>
         </div>
       )}
@@ -262,16 +286,16 @@ export default function ProfilePage() {
       <div className="flex items-end justify-between">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            ACCOUNT
+            {isVi ? 'TÀI KHOẢN' : 'ACCOUNT'}
           </p>
           <h1 className="text-2xl font-black tracking-tight text-[#0E1B2C] dark:text-white">
-            Profile
+            {isVi ? 'Hồ sơ' : 'Profile'}
           </h1>
         </div>
         <button
           type="button"
           onClick={handleHeaderEditAccount}
-          aria-label="Edit account settings"
+          aria-label={isVi ? 'Chỉnh sửa cài đặt tài khoản' : 'Edit account settings'}
           className="w-10 h-10 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] flex items-center justify-center hover:bg-slate-50 dark:hover:bg-[#24262E] transition"
         >
           <User className="w-4 h-4 text-[#0E1B2C] dark:text-white" />
@@ -297,8 +321,8 @@ export default function ProfilePage() {
             data-testid="web-avatar-upload-btn"
             onClick={() => avatarFileInputRef.current?.click()}
             disabled={avatarUploading}
-            aria-label="Update profile photo"
-            title="Click to update profile photo"
+            aria-label={isVi ? 'Cập nhật ảnh đại diện' : 'Update profile photo'}
+            title={isVi ? 'Nhấn để cập nhật ảnh đại diện' : 'Click to update profile photo'}
             className="relative group shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-[#0B7A75]"
           >
             {user?.avatarUrl ? (
@@ -323,7 +347,7 @@ export default function ProfilePage() {
 
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-extrabold truncate text-[#0E1B2C] dark:text-white">
-              {user?.fullName || 'Nomadix Traveler'}
+              {user?.fullName || (isVi ? 'Du khách Nomadix' : 'Nomadix Traveler')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user?.email}</p>
             <p style={{ color: frame.color }} className="text-[11px] font-extrabold mt-0.5">
@@ -332,7 +356,11 @@ export default function ProfilePage() {
           </div>
 
           <span className="px-3 py-1 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-xs font-extrabold text-[#0F172A] dark:text-slate-100 shrink-0">
-            {user?.role || 'Explorer'}
+            {isVi
+              ? user?.role === 'ADMIN'
+                ? 'Quản trị viên'
+                : 'Nhà thám hiểm'
+              : user?.role || 'Explorer'}
           </span>
         </div>
 
@@ -340,7 +368,9 @@ export default function ProfilePage() {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
             <span>
-              Explorer Level {level} • {xp.toLocaleString()} XP
+              {isVi
+                ? `Cấp thám hiểm ${level} • ${xp.toLocaleString()} XP`
+                : `Explorer Level ${level} • ${xp.toLocaleString()} XP`}
             </span>
             <span className="font-mono text-[11px] text-slate-500">{progressPct}%</span>
           </div>
@@ -356,17 +386,17 @@ export default function ProfilePage() {
         <div className="grid grid-cols-3 gap-2.5 pt-0.5 text-center">
           <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D35] py-3 px-2">
             <div className="text-lg font-black text-[#0E1B2C] dark:text-white">{tripsCount}</div>
-            <div className="text-[11px] font-semibold text-slate-500">Trips</div>
+            <div className="text-[11px] font-semibold text-slate-500">{isVi ? 'Chuyến đi' : 'Trips'}</div>
           </div>
           <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D35] py-3 px-2">
             <div className="text-lg font-black text-[#0E1B2C] dark:text-white">{checkinsCount}</div>
-            <div className="text-[11px] font-semibold text-slate-500">Check-ins</div>
+            <div className="text-[11px] font-semibold text-slate-500">{isVi ? 'Điểm đến' : 'Check-ins'}</div>
           </div>
           <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#121316] border border-[#E2E8F0] dark:border-[#2A2D35] py-3 px-2">
             <div className="text-lg font-black text-[#0E1B2C] dark:text-white">
               {earnedBadges.length}
             </div>
-            <div className="text-[11px] font-semibold text-slate-500">Badges</div>
+            <div className="text-[11px] font-semibold text-slate-500">{isVi ? 'Huy hiệu' : 'Badges'}</div>
           </div>
         </div>
       </div>
@@ -379,7 +409,7 @@ export default function ProfilePage() {
       {/* Region 1: SERVICES & BOOKINGS (Inline Accordion Expansion Directly Beneath Each Row) */}
       <section className="space-y-2">
         <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-          SERVICES &amp; BOOKINGS
+          {isVi ? 'DỊCH VỤ & ĐẶT CHỖ' : 'SERVICES & BOOKINGS'}
         </h3>
         <div className="rounded-[22px] bg-white dark:bg-[#1C1D21] border border-[#E2E8F0] dark:border-[#2A2D35] divide-y divide-[#F1F5F9] dark:divide-[#262932] overflow-hidden">
           <div>
@@ -394,12 +424,14 @@ export default function ProfilePage() {
                 <Ticket className="w-4.5 h-4.5 text-[#0F172A] dark:text-white" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">My Tickets</div>
+                <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
+                  {isVi ? 'Vé máy bay của tôi' : 'My Tickets'}
+                </div>
                 <div className="text-xs text-slate-500 truncate">{ticketSubtitle}</div>
               </div>
               {bookedTickets.length > 0 && (
                 <span className="px-2.5 py-1 rounded-full bg-[#0F172A] dark:bg-[#1E293B] text-white text-[11px] font-extrabold shrink-0">
-                  {bookedTickets.length} active
+                  {isVi ? `${bookedTickets.length} vé` : `${bookedTickets.length} active`}
                 </span>
               )}
               <ChevronRight
@@ -414,10 +446,25 @@ export default function ProfilePage() {
                 className="px-4 py-4 bg-[#F8FAFC] dark:bg-[#16181D] border-t border-[#E2E8F0]/80 dark:border-[#2A2D35]"
               >
                 {bookedTickets.length === 0 ? (
-                  <p className="text-xs text-slate-500">No booked flights yet.</p>
+                  <p className="text-xs text-slate-500">
+                    {isVi ? 'Chưa có vé máy bay nào được đặt.' : 'No booked flights yet.'}
+                  </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {bookedTickets.map((tkt) => (
+                    {bookedTickets.map((tkt) => {
+                      const rawTicketStatus = tkt.postBookingStatus || tkt.status || 'BOOKED';
+                      const ticketStatusLabel = isVi
+                        ? rawTicketStatus === 'CANCELLED'
+                          ? 'ĐÃ HỦY'
+                          : rawTicketStatus === 'REFUNDED'
+                          ? 'ĐÃ HOÀN TIỀN'
+                          : rawTicketStatus === 'MANUAL_REVIEW'
+                          ? 'ĐANG XÉT DUYỆT'
+                          : rawTicketStatus === 'CHANGED'
+                          ? 'ĐÃ ĐỔI CHUYẾN'
+                          : 'ĐÃ XUẤT VÉ'
+                        : rawTicketStatus;
+                      return (
                       <div
                         key={tkt.id}
                         className="rounded-2xl bg-[#0E1B2C] text-white p-5 space-y-3 border border-white/10"
@@ -433,7 +480,8 @@ export default function ProfilePage() {
                         </div>
                         <div className="pt-2 border-t border-white/15 flex items-center justify-between text-xs text-slate-300">
                           <span>
-                            {tkt.passengers?.[0]?.fullName} · Seat {tkt.passengers?.[0]?.seat || '12A'}
+                            {tkt.passengers?.[0]?.fullName} · {isVi ? 'Ghế' : 'Seat'}{' '}
+                            {tkt.passengers?.[0]?.seat || '12A'}
                           </span>
                           <span className="font-mono font-bold text-white">
                             {formatDisplayMoney(tkt.totalAmount, tkt.flight?.price?.currency || 'VND')}
@@ -441,7 +489,7 @@ export default function ProfilePage() {
                         </div>
                         <div className="pt-2 flex items-center justify-between gap-2">
                           <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-mono font-bold text-emerald-200">
-                            {tkt.postBookingStatus || tkt.status || 'BOOKED'}
+                            {ticketStatusLabel}
                           </span>
                           <button
                             type="button"
@@ -449,11 +497,12 @@ export default function ProfilePage() {
                             onClick={() => setManagingTicket(tkt)}
                             className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold transition"
                           >
-                            Manage / Refund
+                            {isVi ? 'Quản lý / Hoàn vé' : 'Manage / Refund'}
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -473,7 +522,7 @@ export default function ProfilePage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                  My Bookings
+                  {isVi ? 'Đặt phòng của tôi' : 'My Bookings'}
                 </div>
                 <div className="text-xs text-slate-500 truncate">{hotelSubtitle}</div>
               </div>
@@ -489,7 +538,9 @@ export default function ProfilePage() {
                 className="px-4 py-4 bg-[#F8FAFC] dark:bg-[#16181D] border-t border-[#E2E8F0]/80 dark:border-[#2A2D35]"
               >
                 {bookedHotels.length === 0 ? (
-                  <p className="text-xs text-slate-500">No booked hotel stays yet.</p>
+                  <p className="text-xs text-slate-500">
+                    {isVi ? 'Chưa có đặt phòng khách sạn nào.' : 'No booked hotel stays yet.'}
+                  </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     {bookedHotels.map((stay) => {
@@ -512,16 +563,22 @@ export default function ProfilePage() {
                               }`}
                             >
                               {isRefundedOrClosed
-                                ? 'REFUNDED / CANCELLED'
+                                ? isVi
+                                  ? 'ĐÃ HOÀN TIỀN / ĐÃ HỦY'
+                                  : 'REFUNDED / CANCELLED'
                                 : isPendingReview
-                                ? 'REFUND IN REVIEW'
+                                ? isVi
+                                  ? 'ĐANG XÉT DUYỆT HOÀN TIỀN'
+                                  : 'REFUND IN REVIEW'
+                                : isVi
+                                ? 'ĐÃ XÁC NHẬN VOUCHER'
                                 : 'CONFIRMED VOUCHER'}
                             </span>
                             <span className="font-mono text-xs font-black">{stay.voucherCode}</span>
                           </div>
                           <div className="text-sm font-extrabold">{stay.hotel.name}</div>
                           <div className="text-xs text-slate-500">
-                            {stay.checkIn} → {stay.checkOut} · Guest: {stay.guestName}
+                            {stay.checkIn} → {stay.checkOut} · {isVi ? 'Khách:' : 'Guest:'} {stay.guestName}
                           </div>
                           <div className="flex items-center justify-between gap-2 pt-1">
                             <div className="font-mono text-sm font-extrabold text-[#0B7A75]">
@@ -552,9 +609,15 @@ export default function ProfilePage() {
                                 className="px-3 py-1.5 rounded-full border border-[#E2E8F0] dark:border-[#2A2D35] text-[11px] font-extrabold text-[#B91C1C] dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50 transition"
                               >
                                 {hotelRefundReceipts[stay.id]
-                                  ? `Requested (${hotelRefundReceipts[stay.id]})`
+                                  ? isVi
+                                    ? `Đã gửi (${hotelRefundReceipts[stay.id]})`
+                                    : `Requested (${hotelRefundReceipts[stay.id]})`
                                   : hotelRefundBusyId === stay.id
-                                  ? 'Submitting...'
+                                  ? isVi
+                                    ? 'Đang gửi...'
+                                    : 'Submitting...'
+                                  : isVi
+                                  ? 'Yêu cầu hủy / hoàn tiền'
                                   : 'Request Cancel / Refund'}
                               </button>
                             )}
@@ -582,10 +645,12 @@ export default function ProfilePage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                  Saved &amp; Favorites
+                  {isVi ? 'Đã lưu & Yêu thích' : 'Saved & Favorites'}
                 </div>
                 <div className="text-xs text-slate-500 truncate">
-                  {savedBlueprintIds.length} saved · {likedBlueprintIds.length} liked · {favoritePlaces.length} places
+                  {isVi
+                    ? `${savedBlueprintIds.length} đã lưu · ${likedBlueprintIds.length} đã thích · ${favoritePlaces.length} địa điểm`
+                    : `${savedBlueprintIds.length} saved · ${likedBlueprintIds.length} liked · ${favoritePlaces.length} places`}
                 </div>
               </div>
               <ChevronRight
@@ -611,7 +676,7 @@ export default function ProfilePage() {
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    Saved Plans
+                    {isVi ? 'Lịch trình đã lưu' : 'Saved Plans'}
                   </button>
                   <button
                     type="button"
@@ -623,7 +688,7 @@ export default function ProfilePage() {
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    Liked Plans
+                    {isVi ? 'Lịch trình đã thích' : 'Liked Plans'}
                   </button>
                   <button
                     type="button"
@@ -635,7 +700,7 @@ export default function ProfilePage() {
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    Saved Places
+                    {isVi ? 'Địa điểm đã lưu' : 'Saved Places'}
                   </button>
                 </div>
 
@@ -644,7 +709,13 @@ export default function ProfilePage() {
                     (b) => b.isSavedByMe || savedBlueprintIds.includes(b.id)
                   );
                   if (savedPlans.length === 0) {
-                    return <p className="text-xs text-slate-500">No saved plans yet. Save trips from Explore → Plans.</p>;
+                    return (
+                      <p className="text-xs text-slate-500">
+                        {isVi
+                          ? 'Chưa có lịch trình nào được lưu. Hãy lưu chuyến đi từ Khám phá → Lịch trình.'
+                          : 'No saved plans yet. Save trips from Explore → Plans.'}
+                      </p>
+                    );
                   }
                   return (
                     <div className="space-y-2.5">
@@ -656,7 +727,10 @@ export default function ProfilePage() {
                           <div className="min-w-0">
                             <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white truncate">{bp.title}</div>
                             <div className="text-[11px] text-slate-500">
-                              {bp.destinationCity} · {bp.totalDays}D · {bp.stopCount} stops
+                              {bp.destinationCity} ·{' '}
+                              {isVi
+                                ? `${bp.totalDays}N · ${bp.stopCount} điểm dừng`
+                                : `${bp.totalDays}D · ${bp.stopCount} stops`}
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -664,7 +738,7 @@ export default function ProfilePage() {
                               type="button"
                               onClick={() => toggleSaveBlueprint?.(bp.id)}
                               className="p-1.5 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] text-emerald-600"
-                              title="Remove from saved"
+                              title={isVi ? 'Bỏ lưu' : 'Remove from saved'}
                             >
                               <Bookmark className="w-3.5 h-3.5 fill-current" />
                             </button>
@@ -681,7 +755,7 @@ export default function ProfilePage() {
                               }}
                               className="px-3 py-1 rounded-full bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[11px] font-extrabold"
                             >
-                              Use Plan
+                              {isVi ? 'Dùng lịch trình' : 'Use Plan'}
                             </button>
                           </div>
                         </div>
@@ -695,7 +769,13 @@ export default function ProfilePage() {
                     (b) => b.isLikedByMe || likedBlueprintIds.includes(b.id)
                   );
                   if (likedPlans.length === 0) {
-                    return <p className="text-xs text-slate-500">No liked plans yet. Like trips in Explore → Plans.</p>;
+                    return (
+                      <p className="text-xs text-slate-500">
+                        {isVi
+                          ? 'Chưa có lịch trình yêu thích nào. Hãy nhấn thích các chuyến đi ở Khám phá → Lịch trình.'
+                          : 'No liked plans yet. Like trips in Explore → Plans.'}
+                      </p>
+                    );
                   }
                   return (
                     <div className="space-y-2.5">
@@ -707,7 +787,10 @@ export default function ProfilePage() {
                           <div className="min-w-0">
                             <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white truncate">{bp.title}</div>
                             <div className="text-[11px] text-slate-500">
-                              {bp.destinationCity} · {bp.totalDays}D · {bp.stopCount} stops
+                              {bp.destinationCity} ·{' '}
+                              {isVi
+                                ? `${bp.totalDays}N · ${bp.stopCount} điểm dừng`
+                                : `${bp.totalDays}D · ${bp.stopCount} stops`}
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -715,7 +798,7 @@ export default function ProfilePage() {
                               type="button"
                               onClick={() => toggleLikeBlueprint?.(bp.id)}
                               className="p-1.5 rounded-full border border-[#E3E6E0] dark:border-[#2A2D35] text-rose-500"
-                              title="Unlike"
+                              title={isVi ? 'Bỏ thích' : 'Unlike'}
                             >
                               <Heart className="w-3.5 h-3.5 fill-current" />
                             </button>
@@ -732,7 +815,7 @@ export default function ProfilePage() {
                               }}
                               className="px-3 py-1 rounded-full bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[11px] font-extrabold"
                             >
-                              Use Plan
+                              {isVi ? 'Dùng lịch trình' : 'Use Plan'}
                             </button>
                           </div>
                         </div>
@@ -744,7 +827,9 @@ export default function ProfilePage() {
                 {savedSubTab === 'places' && (
                   favoritePlaces.length === 0 ? (
                     <p className="text-xs text-slate-500">
-                      No favorite places yet. Explore locations under Explore → Locate and tap ❤️ to save them here.
+                      {isVi
+                        ? 'Chưa có địa điểm yêu thích nào. Hãy khám phá tại Khám phá → Địa điểm và nhấn ❤️ để lưu lại.'
+                        : 'No favorite places yet. Explore locations under Explore → Locate and tap ❤️ to save them here.'}
                     </p>
                   ) : (
                     <div className="space-y-2.5">
@@ -787,7 +872,8 @@ export default function ProfilePage() {
                                 {fp.name}
                               </div>
                               <div className="text-[11px] text-slate-500 truncate">
-                                {fp.category || 'Sights'} {fp.city ? `· ${fp.city}` : ''}
+                                {fp.category || (isVi ? 'Tham quan' : 'Sights')}{' '}
+                                {fp.city ? `· ${fp.city}` : ''}
                               </div>
                             </div>
                           </div>
@@ -798,7 +884,7 @@ export default function ProfilePage() {
                               toggleFavoritePlace?.(fp);
                             }}
                             className="p-1.5 rounded-full border border-rose-200 dark:border-rose-800 text-rose-500 shrink-0"
-                            title="Remove favorite"
+                            title={isVi ? 'Bỏ yêu thích' : 'Remove favorite'}
                           >
                             <Heart className="w-3.5 h-3.5 fill-current" />
                           </button>
@@ -816,7 +902,7 @@ export default function ProfilePage() {
       {/* Region 2: PAYMENT & FINANCE (Inline Accordion Expansion Directly Beneath Each Row) */}
       <section className="space-y-2">
         <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-          PAYMENT &amp; FINANCE
+          {isVi ? 'THANH TOÁN & TÀI CHÍNH' : 'PAYMENT & FINANCE'}
         </h3>
         <div className="rounded-[22px] bg-white dark:bg-[#1C1D21] border border-[#E2E8F0] dark:border-[#2A2D35] divide-y divide-[#F1F5F9] dark:divide-[#262932] overflow-hidden">
           <div>
@@ -832,7 +918,7 @@ export default function ProfilePage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                  Payment Methods
+                  {isVi ? 'Phương thức thanh toán' : 'Payment Methods'}
                 </div>
                 <div className="text-xs text-slate-500 truncate">{cardSubtitle}</div>
               </div>
@@ -860,7 +946,7 @@ export default function ProfilePage() {
                         </div>
                         <div className="text-[11px] text-slate-500">
                           {c.holderName}
-                          {c.expiry ? ` · Exp ${c.expiry}` : ''}
+                          {c.expiry ? ` · ${isVi ? 'Hết hạn' : 'Exp'} ${c.expiry}` : ''}
                         </div>
                       </div>
                     </div>
@@ -875,12 +961,12 @@ export default function ProfilePage() {
                           }
                           className="text-[11px] font-bold text-[#0B7A75]"
                         >
-                          Set Default
+                          {isVi ? 'Đặt mặc định' : 'Set Default'}
                         </button>
                       )}
                       <button
                         type="button"
-                        aria-label="Remove card"
+                        aria-label={isVi ? 'Xóa thẻ' : 'Remove card'}
                         onClick={() =>
                           typeof syncRemoveCard === 'function'
                             ? syncRemoveCard(c.id)
@@ -904,21 +990,21 @@ export default function ProfilePage() {
                       setCardNum(e.target.value);
                       setCardError(null);
                     }}
-                    placeholder="Card number (13-19 digits)"
+                    placeholder={isVi ? 'Số thẻ (13-19 chữ số)' : 'Card number (13-19 digits)'}
                     className="h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] text-xs"
                   />
                   <input
                     type="text"
                     value={cardHolder}
                     onChange={(e) => setCardHolder(e.target.value)}
-                    placeholder="Cardholder Name"
+                    placeholder={isVi ? 'Tên chủ thẻ' : 'Cardholder Name'}
                     className="h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] text-xs"
                   />
                   <input
                     type="text"
                     value={cardExpiry}
                     onChange={(e) => setCardExpiry(e.target.value)}
-                    placeholder="Expiry (MM/YY)"
+                    placeholder={isVi ? 'Hết hạn (MM/YY)' : 'Expiry (MM/YY)'}
                     maxLength={5}
                     className="h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] text-xs"
                   />
@@ -927,7 +1013,7 @@ export default function ProfilePage() {
                       type="password"
                       value={cardCvv}
                       onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="CVV (local check)"
+                      placeholder={isVi ? 'CVV (kiểm tra cục bộ)' : 'CVV (local check)'}
                       maxLength={4}
                       className="flex-1 h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] text-xs"
                     />
@@ -937,16 +1023,26 @@ export default function ProfilePage() {
                       onClick={async () => {
                         const cleanNum = cardNum.replace(/\D/g, '');
                         if (!cleanNum || !isValidLuhnCard(cleanNum)) {
-                          setCardError('Please enter a valid card number (Luhn check failed).');
+                          setCardError(
+                            isVi
+                              ? 'Vui lòng nhập số thẻ hợp lệ (kiểm tra Luhn thất bại).'
+                              : 'Please enter a valid card number (Luhn check failed).'
+                          );
                           return;
                         }
                         const exp = cardExpiry.trim() || '12/29';
                         if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(exp)) {
-                          setCardError('Expiry must be in MM/YY format.');
+                          setCardError(
+                            isVi
+                              ? 'Ngày hết hạn phải theo định dạng MM/YY.'
+                              : 'Expiry must be in MM/YY format.'
+                          );
                           return;
                         }
                         if (cardCvv && (cardCvv.length < 3 || cardCvv.length > 4)) {
-                          setCardError('CVV must be 3 or 4 digits.');
+                          setCardError(
+                            isVi ? 'CVV phải gồm 3 hoặc 4 chữ số.' : 'CVV must be 3 or 4 digits.'
+                          );
                           return;
                         }
                         setCardError(null);
@@ -969,19 +1065,25 @@ export default function ProfilePage() {
                           setCardExpiry('');
                           setCardCvv('');
                         } catch (err: unknown) {
-                          setCardError((err as Error)?.message || 'Unable to save payment card.');
+                          setCardError(
+                            (err as Error)?.message ||
+                              (isVi ? 'Không thể lưu thẻ thanh toán.' : 'Unable to save payment card.')
+                          );
                         } finally {
                           setCardSaving(false);
                         }
                       }}
                       className="h-10 px-4 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold inline-flex items-center gap-1 shrink-0"
                     >
-                      <Plus className="w-4 h-4" /> {cardSaving ? 'Saving...' : 'Add Card'}
+                      <Plus className="w-4 h-4" />{' '}
+                      {cardSaving ? (isVi ? 'Đang lưu...' : 'Saving...') : isVi ? 'Thêm thẻ' : 'Add Card'}
                     </button>
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  PCI-DSS Tokenized Vault: only card brand, last 4 digits, and token are stored. CVV is never transmitted or saved.
+                  {isVi
+                    ? 'Kho mã hóa chuẩn PCI-DSS: chỉ lưu thương hiệu thẻ, 4 số cuối và mã token. CVV không bao giờ được truyền đi hoặc lưu trữ.'
+                    : 'PCI-DSS Tokenized Vault: only card brand, last 4 digits, and token are stored. CVV is never transmitted or saved.'}
                 </p>
               </div>
             )}
@@ -1000,10 +1102,12 @@ export default function ProfilePage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                  Currency Converter
+                  {isVi ? 'Chuyển đổi tiền tệ' : 'Currency Converter'}
                 </div>
                 <div className="text-xs text-slate-500 truncate">
-                  Live exchange rates (USD, VND, EUR, JPY)
+                  {isVi
+                    ? 'Tỷ giá trực tiếp (USD, VND, EUR, JPY)'
+                    : 'Live exchange rates (USD, VND, EUR, JPY)'}
                 </div>
               </div>
               <ChevronRight
@@ -1066,10 +1170,12 @@ export default function ProfilePage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                  Account Settings
+                  {isVi ? 'Cài đặt tài khoản' : 'Account Settings'}
                 </div>
                 <div className="text-xs text-slate-500 truncate">
-                  Personal details, security &amp; password
+                  {isVi
+                    ? 'Thông tin cá nhân, bảo mật & mật khẩu'
+                    : 'Personal details, security & password'}
                 </div>
               </div>
               <ChevronRight
@@ -1104,11 +1210,21 @@ export default function ProfilePage() {
                       className="h-9 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] text-xs font-extrabold inline-flex items-center gap-1.5 hover:border-[#0B7A75]"
                     >
                       <Camera className="w-3.5 h-3.5 text-[#0B7A75]" />
-                      <span>{avatarUploading ? 'Uploading...' : 'Change Profile Photo'}</span>
+                      <span>
+                        {avatarUploading
+                          ? isVi
+                            ? 'Đang tải lên...'
+                            : 'Uploading...'
+                          : isVi
+                          ? 'Đổi ảnh đại diện'
+                          : 'Change Profile Photo'}
+                      </span>
                     </button>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold mb-1">Full Name</label>
+                    <label className="block text-xs font-bold mb-1">
+                      {isVi ? 'Họ và tên' : 'Full Name'}
+                    </label>
                     <input
                       type="text"
                       value={fullName}
@@ -1117,7 +1233,9 @@ export default function ProfilePage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold mb-1">Phone Number</label>
+                    <label className="block text-xs font-bold mb-1">
+                      {isVi ? 'Số điện thoại' : 'Phone Number'}
+                    </label>
                     <input
                       type="tel"
                       value={phoneNumber}
@@ -1129,7 +1247,7 @@ export default function ProfilePage() {
                     type="submit"
                     className="h-10 px-5 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
                   >
-                    Save Changes
+                    {isVi ? 'Lưu thay đổi' : 'Save Changes'}
                   </button>
                 </form>
               </div>
@@ -1141,7 +1259,7 @@ export default function ProfilePage() {
       {/* Region 3: SYSTEM & SUPPORT */}
       <section className="space-y-2">
         <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-          SYSTEM &amp; SUPPORT
+          {isVi ? 'HỆ THỐNG & HỖ TRỢ' : 'SYSTEM & SUPPORT'}
         </h3>
         <div className="rounded-[22px] bg-white dark:bg-[#1C1D21] border border-[#E2E8F0] dark:border-[#2A2D35] divide-y divide-[#F1F5F9] dark:divide-[#262932] overflow-hidden">
           <button
@@ -1155,10 +1273,14 @@ export default function ProfilePage() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                Help &amp; Support · Ticket Support &amp; Refunds
+                {isVi
+                  ? 'Trợ giúp & Hỗ trợ · Yêu cầu & Hoàn tiền'
+                  : 'Help & Support · Ticket Support & Refunds'}
               </div>
               <div className="text-xs text-slate-500 truncate">
-                24/7 hotline 1900 6868, AI assistant &amp; refunds
+                {isVi
+                  ? 'Tổng đài 24/7 1900 6868, trợ lý AI & hoàn tiền'
+                  : '24/7 hotline 1900 6868, AI assistant & refunds'}
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1177,10 +1299,12 @@ export default function ProfilePage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-extrabold text-[#0E1B2C] dark:text-white">
-                  Legal &amp; Privacy
+                  {isVi ? 'Pháp lý & Quyền riêng tư' : 'Legal & Privacy'}
                 </div>
                 <div className="text-xs text-slate-500 truncate">
-                  Terms of service, GDPR &amp; data rights
+                  {isVi
+                    ? 'Điều khoản dịch vụ, GDPR & quyền dữ liệu'
+                    : 'Terms of service, GDPR & data rights'}
                 </div>
               </div>
               <ChevronRight
@@ -1195,13 +1319,20 @@ export default function ProfilePage() {
                 className="px-4 py-4 bg-[#F8FAFC] dark:bg-[#16181D] border-t border-[#E2E8F0]/80 dark:border-[#2A2D35] text-xs text-slate-600 dark:text-slate-300 space-y-2 leading-relaxed"
               >
                 <p>
-                  <strong>Privacy-First Architecture:</strong> All itineraries, memories, and squad
-                  chat messages default to Private. Public Explore sharing requires your explicit
-                  consent and can be revoked instantaneously.
+                  <strong>
+                    {isVi ? 'Kiến trúc ưu tiên quyền riêng tư:' : 'Privacy-First Architecture:'}
+                  </strong>{' '}
+                  {isVi
+                    ? 'Mọi lịch trình, kỷ niệm và tin nhắn nhóm mặc định ở chế độ Riêng tư. Chia sẻ công khai lên Khám phá cần có sự đồng ý rõ ràng của bạn và có thể thu hồi ngay lập tức.'
+                    : 'All itineraries, memories, and squad chat messages default to Private. Public Explore sharing requires your explicit consent and can be revoked instantaneously.'}
                 </p>
                 <p>
-                  <strong>Email &amp; PII Protection:</strong> Public traveler cards strictly exclude
-                  email addresses, phone numbers, and private receipt data.
+                  <strong>
+                    {isVi ? 'Bảo vệ Email & Dữ liệu cá nhân (PII):' : 'Email & PII Protection:'}
+                  </strong>{' '}
+                  {isVi
+                    ? 'Thẻ hồ sơ du khách công khai tuyệt đối không hiển thị địa chỉ email, số điện thoại hay thông tin hóa đơn riêng tư.'
+                    : 'Public traveler cards strictly exclude email addresses, phone numbers, and private receipt data.'}
                 </p>
               </div>
             )}

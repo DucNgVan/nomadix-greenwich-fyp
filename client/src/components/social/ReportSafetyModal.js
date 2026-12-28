@@ -11,18 +11,31 @@ import {
   Platform,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 
-const REPORT_REASONS = [
-  { id: 'FAKE_LOCATION', label: 'Fake or Non-Existent Location', desc: 'Pinned spot does not exist, wrong coordinates, or fabricated itinerary' },
-  { id: 'SENSITIVE_CONTENT', label: 'Offensive or Inappropriate Photo / Content', desc: 'Explicit, graphic, offensive, or policy-violating media or captions' },
-  { id: 'MISINFORMATION', label: 'Misleading / Scam Content', desc: 'Deliberately misleading travel information, fake prices, or deceptive tips' },
-  { id: 'SPAM', label: 'Spam or Unauthorized Promotion', desc: 'Fraudulent booking links, phishing, or repetitive spam' },
-  { id: 'HARASSMENT', label: 'Harassment or Hate Speech', desc: 'Abusive language, defamation, or unwanted harassment' },
-  { id: 'THREATS', label: 'Threats or Safety Risk', desc: 'Threatening language, intimidation, or personal safety risks' },
-  { id: 'VIOLENCE', label: 'Dangerous or Illegal Activity', desc: 'Promotion of violence, illegal or dangerous activities' },
-  { id: 'OTHER', label: 'Other Guideline Violation', desc: 'Another community trust & safety violation' },
-];
+const getReportReasons = (language = 'en') =>
+  language === 'vi'
+    ? [
+        { id: 'FAKE_LOCATION', label: 'Địa điểm giả hoặc không tồn tại', desc: 'Điểm ghim không có thật, sai tọa độ hoặc lịch trình bịa đặt' },
+        { id: 'SENSITIVE_CONTENT', label: 'Ảnh / Nội dung phản cảm hoặc không phù hợp', desc: 'Hình ảnh hoặc mô tả vi phạm tiêu chuẩn cộng đồng' },
+        { id: 'MISINFORMATION', label: 'Thông tin sai lệch / Lừa đảo', desc: 'Cố tình cung cấp sai thông tin du lịch, giá ảo hoặc mẹo gây hiểu nhầm' },
+        { id: 'SPAM', label: 'Spam hoặc quảng cáo trái phép', desc: 'Liên kết đặt chỗ giả mạo, lừa đảo hoặc tin nhắn rác lặp lại' },
+        { id: 'HARASSMENT', label: 'Quấy rối hoặc ngôn từ thù ghét', desc: 'Ngôn ngữ xúc phạm, bôi nhọ hoặc quấy rối người khác' },
+        { id: 'THREATS', label: 'Đe dọa hoặc rủi ro an toàn', desc: 'Ngôn từ đe dọa, hăm dọa hoặc gây nguy hiểm cá nhân' },
+        { id: 'VIOLENCE', label: 'Hoạt động nguy hiểm hoặc trái pháp luật', desc: 'Cổ xúy bạo lực, hành vi trái phép hoặc nguy hiểm' },
+        { id: 'OTHER', label: 'Vi phạm quy tắc cộng đồng khác', desc: 'Vi phạm khác về an toàn & tin cậy cộng đồng' },
+      ]
+    : [
+        { id: 'FAKE_LOCATION', label: 'Fake or Non-Existent Location', desc: 'Pinned spot does not exist, wrong coordinates, or fabricated itinerary' },
+        { id: 'SENSITIVE_CONTENT', label: 'Offensive or Inappropriate Photo / Content', desc: 'Explicit, graphic, offensive, or policy-violating media or captions' },
+        { id: 'MISINFORMATION', label: 'Misleading / Scam Content', desc: 'Deliberately misleading travel information, fake prices, or deceptive tips' },
+        { id: 'SPAM', label: 'Spam or Unauthorized Promotion', desc: 'Fraudulent booking links, phishing, or repetitive spam' },
+        { id: 'HARASSMENT', label: 'Harassment or Hate Speech', desc: 'Abusive language, defamation, or unwanted harassment' },
+        { id: 'THREATS', label: 'Threats or Safety Risk', desc: 'Threatening language, intimidation, or personal safety risks' },
+        { id: 'VIOLENCE', label: 'Dangerous or Illegal Activity', desc: 'Promotion of violence, illegal or dangerous activities' },
+        { id: 'OTHER', label: 'Other Guideline Violation', desc: 'Another community trust & safety violation' },
+      ];
 
 export default function ReportSafetyModal({
   visible = false,
@@ -32,6 +45,8 @@ export default function ReportSafetyModal({
   onClose,
   onSubmit,
 }) {
+  const { t, language } = useT();
+  const reportReasons = getReportReasons(language);
   const { mode } = useThemeStore();
   const defaultReason = targetType === 'BLUEPRINT' ? 'FAKE_LOCATION' : 'HARASSMENT';
   const [selectedReason, setSelectedReason] = useState(defaultReason);
@@ -58,15 +73,25 @@ export default function ReportSafetyModal({
   const accentText = isDark ? '#0E1B2C' : '#FFFFFF';
 
   const typeTitle =
-    targetType === 'BLUEPRINT'
-      ? 'Report Public Trip'
-      : targetType === 'CONVERSATION'
-      ? 'Report Conversation'
-      : targetType === 'USER'
-      ? 'Report User'
-      : targetType === 'MESSAGE'
-      ? 'Report Message'
-      : 'Report Post';
+    language === 'vi'
+      ? (targetType === 'BLUEPRINT'
+          ? 'Báo cáo lịch trình công khai'
+          : targetType === 'CONVERSATION'
+          ? 'Báo cáo cuộc trò chuyện'
+          : targetType === 'USER'
+          ? 'Báo cáo người dùng'
+          : targetType === 'MESSAGE'
+          ? 'Báo cáo tin nhắn'
+          : 'Báo cáo bài viết')
+      : (targetType === 'BLUEPRINT'
+          ? 'Report Public Trip'
+          : targetType === 'CONVERSATION'
+          ? 'Report Conversation'
+          : targetType === 'USER'
+          ? 'Report User'
+          : targetType === 'MESSAGE'
+          ? 'Report Message'
+          : 'Report Post');
 
   const handleSubmit = () => {
     if (typeof onSubmit === 'function') {
@@ -95,14 +120,18 @@ export default function ReportSafetyModal({
               <Text style={[styles.title, { color: textColor }]}>{typeTitle}</Text>
               <Text style={[styles.subtitle, { color: textMuted }]} numberOfLines={1}>
                 {targetLabel
-                  ? `Regarding ${targetLabel} · Reviewed by Trust & Safety`
-                  : 'Help keep the Nomadix community safe'}
+                  ? (language === 'vi'
+                      ? `Liên quan đến ${targetLabel} · Đội ngũ An toàn & Tin cậy xem xét`
+                      : `Regarding ${targetLabel} · Reviewed by Trust & Safety`)
+                  : (language === 'vi'
+                      ? 'Chung tay giữ cộng đồng Nomadix an toàn'
+                      : 'Help keep the Nomadix community safe')}
               </Text>
             </View>
             <TouchableOpacity
               testID="report-close-btn"
               accessibilityRole="button"
-              accessibilityLabel="Close report modal"
+              accessibilityLabel={language === 'vi' ? 'Đóng biểu mẫu báo cáo' : 'Close report modal'}
               onPress={onClose}
               style={[styles.closeBtn, { backgroundColor: bg, borderColor }]}
             >
@@ -111,9 +140,11 @@ export default function ReportSafetyModal({
           </View>
 
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-            <Text style={[styles.sectionLabel, { color: textMuted }]}>SELECT A REASON</Text>
+            <Text style={[styles.sectionLabel, { color: textMuted }]}>
+              {language === 'vi' ? 'CHỌN LÝ DO BÁO CÁO' : 'SELECT A REASON'}
+            </Text>
 
-            {REPORT_REASONS.map((item) => {
+            {reportReasons.map((item) => {
               const active = selectedReason === item.id;
               return (
                 <TouchableOpacity
@@ -148,12 +179,16 @@ export default function ReportSafetyModal({
             })}
 
             <Text style={[styles.sectionLabel, { color: textMuted, marginTop: 14 }]}>
-              ADDITIONAL DETAILS (OPTIONAL)
+              {language === 'vi' ? 'CHI TIẾT BỔ SUNG (TÙY CHỌN)' : 'ADDITIONAL DETAILS (OPTIONAL)'}
             </Text>
             <TextInput
               testID="report-details-input"
               style={[styles.detailsInput, { backgroundColor: bg, borderColor, color: textColor }]}
-              placeholder="Describe what happened so our moderation team can take action..."
+              placeholder={
+                language === 'vi'
+                  ? 'Mô tả sự việc để đội ngũ kiểm duyệt kịp thời xử lý...'
+                  : 'Describe what happened so our moderation team can take action...'
+              }
               placeholderTextColor={textMuted}
               multiline
               value={details}
@@ -171,10 +206,12 @@ export default function ReportSafetyModal({
               >
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.blockToggleTitle, { color: textColor }]}>
-                    Also block this user
+                    {language === 'vi' ? 'Chặn người dùng này' : 'Also block this user'}
                   </Text>
                   <Text style={[styles.blockToggleDesc, { color: textMuted }]}>
-                    Hide all posts and prevent future messages between you two.
+                    {language === 'vi'
+                      ? 'Ẩn toàn bộ bài đăng và chặn tin nhắn qua lại giữa hai người.'
+                      : 'Hide all posts and prevent future messages between you two.'}
                   </Text>
                 </View>
                 <View
@@ -197,12 +234,12 @@ export default function ReportSafetyModal({
             <TouchableOpacity
               testID="report-submit-btn"
               accessibilityRole="button"
-              accessibilityLabel="Submit Safety Report"
+              accessibilityLabel={language === 'vi' ? 'Gửi báo cáo an toàn' : 'Submit Safety Report'}
               style={[styles.submitBtn, { backgroundColor: '#EF4444' }]}
               onPress={handleSubmit}
               activeOpacity={0.85}
             >
-              <Text style={styles.submitBtnText}>Submit Report</Text>
+              <Text style={styles.submitBtnText}>{t('support.submitReport')}</Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -44,7 +44,7 @@ import { getLevelFrameSpec } from '../../utils/levelFrame.util';
 import { pickImageFromDevice } from '../../utils/imagePicker.util';
 
 export default function ProfileScreen({ onLogout } = {}) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { user, logout, updateProfile, fetchCurrentUser, accessToken, isGuest } = useAuthStore();
   const [avatarUpdating, setAvatarUpdating] = useState(false);
   const { mode, colors: themeColors, toggleTheme } = useThemeStore();
@@ -85,17 +85,19 @@ export default function ProfileScreen({ onLogout } = {}) {
 
   const latestTicket = bookedTickets && bookedTickets.length > 0 ? bookedTickets[0] : null;
   const ticketSubtitle = latestTicket
-    ? `${latestTicket.origin || 'SGN'} → ${latestTicket.destination || 'HAN'} · ${latestTicket.departureTime ? new Date(latestTicket.departureTime).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Upcoming'}`
-    : 'No active flight tickets';
+    ? `${latestTicket.origin || 'SGN'} → ${latestTicket.destination || 'HAN'} · ${latestTicket.departureTime ? new Date(latestTicket.departureTime).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short' }) : t('account.upcoming')}`
+    : (language === 'vi' ? 'Chưa có vé máy bay đang hoạt động' : 'No active flight tickets');
 
   const latestStay = bookedHotels && bookedHotels.length > 0 ? bookedHotels[0] : null;
   const hotelSubtitle = latestStay
-    ? `${bookedHotels.length} upcoming stay${bookedHotels.length > 1 ? 's' : ''} · ${latestStay.hotelName || latestStay.name || 'Resort'}`
-    : 'No active hotel bookings';
+    ? (language === 'vi'
+        ? `${bookedHotels.length} kỳ nghỉ sắp tới · ${latestStay.hotelName || latestStay.name || 'Resort'}`
+        : `${bookedHotels.length} upcoming stay${bookedHotels.length > 1 ? 's' : ''} · ${latestStay.hotelName || latestStay.name || 'Resort'}`)
+    : (language === 'vi' ? 'Chưa có đặt phòng khách sạn' : 'No active hotel bookings');
 
   const cardSubtitle = defaultCard
-    ? `${defaultCard.brand || 'Card'} •••• ${defaultCard.last4 || defaultCard.rawNumber || '••••'} · ${defaultCard.isDefault ? 'Default card' : 'Saved'}`
-    : 'No saved cards · Tap to add';
+    ? `${defaultCard.brand || (language === 'vi' ? 'Thẻ' : 'Card')} •••• ${defaultCard.last4 || defaultCard.rawNumber || '••••'} · ${defaultCard.isDefault ? (language === 'vi' ? 'Thẻ mặc định' : 'Default card') : (language === 'vi' ? 'Đã lưu' : 'Saved')}`
+    : (language === 'vi' ? 'Chưa có thẻ đã lưu · Chạm để thêm' : 'No saved cards · Tap to add');
 
   const [activeSubScreen, setActiveSubScreen] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -116,8 +118,10 @@ export default function ProfileScreen({ onLogout } = {}) {
   const fetchFavoritePlaces = usePlacesStore((s) => s.fetchFavoritePlaces);
   const savedSummarySubtitle =
     savedBlueprintIds.length + likedBlueprintIds.length + favoritePlaces.length > 0
-      ? `${savedBlueprintIds.length} saved · ${likedBlueprintIds.length} liked · ${favoritePlaces.length} places`
-      : 'Saved plans, liked plans & favorite places';
+      ? (language === 'vi'
+          ? `${savedBlueprintIds.length} đã lưu · ${likedBlueprintIds.length} đã thích · ${favoritePlaces.length} địa điểm`
+          : `${savedBlueprintIds.length} saved · ${likedBlueprintIds.length} liked · ${favoritePlaces.length} places`)
+      : (language === 'vi' ? 'Lịch trình đã lưu, đã thích & địa điểm yêu thích' : 'Saved plans, liked plans & favorite places');
 
   useEffect(() => {
     if (accessToken && !isGuest && user?.id) {
@@ -141,7 +145,7 @@ export default function ProfileScreen({ onLogout } = {}) {
     clearPendingNavigationTarget?.();
   }, [pendingNavigationTarget]);
 
-  const fullName = user?.fullName || 'Guest Traveler';
+  const fullName = user?.fullName || (language === 'vi' ? 'Khách trải nghiệm' : 'Guest Traveler');
   const email = user?.email || 'guest@nomadix.app';
   const initial = (fullName.charAt(0) || 'G').toUpperCase();
 
@@ -200,7 +204,7 @@ export default function ProfileScreen({ onLogout } = {}) {
         quality: 0.45,
       });
       if (picked?.error) {
-        Alert.alert('Photo Access', picked.error);
+        Alert.alert(language === 'vi' ? 'Quyền truy cập ảnh' : 'Photo Access', picked.error);
         return;
       }
       if (picked?.canceled) return;
@@ -208,14 +212,20 @@ export default function ProfileScreen({ onLogout } = {}) {
         picked?.dataUri ||
         (picked?.base64 ? `data:image/jpeg;base64,${picked.base64}` : null);
       if (!dataUri) {
-        Alert.alert('Photo Error', 'Could not read the selected photo. Please try another image.');
+        Alert.alert(
+          language === 'vi' ? 'Lỗi ảnh' : 'Photo Error',
+          language === 'vi' ? 'Không thể đọc ảnh đã chọn. Vui lòng thử ảnh khác.' : 'Could not read the selected photo. Please try another image.'
+        );
         return;
       }
       if (typeof updateProfile === 'function') {
         await updateProfile({ avatarFileData: dataUri });
       }
     } catch (err) {
-      Alert.alert('Upload Failed', err?.message || 'Unable to update your profile photo right now.');
+      Alert.alert(
+        language === 'vi' ? 'Tải ảnh thất bại' : 'Upload Failed',
+        err?.message || (language === 'vi' ? 'Hiện chưa thể cập nhật ảnh đại diện.' : 'Unable to update your profile photo right now.')
+      );
     } finally {
       setAvatarUpdating(false);
     }
@@ -234,7 +244,7 @@ export default function ProfileScreen({ onLogout } = {}) {
             <Text style={[styles.eyebrow, { color: textMuted }]}>{t('profile.shortEyebrow')}</Text>
             <Text style={[styles.title, { color: textColor }]}>{t('profile.title')}</Text>
             <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
-              Travel profile, explorer rank & account settings
+              {t('profile.heroSubMob')}
             </Text>
           </View>
           <TouchableOpacity
@@ -263,7 +273,7 @@ export default function ProfileScreen({ onLogout } = {}) {
             <TouchableOpacity
               testID="profile-change-avatar-btn"
               accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
+              accessibilityLabel={language === 'vi' ? 'Đổi ảnh đại diện' : 'Change profile photo'}
               activeOpacity={0.8}
               onPress={handlePickAvatar}
               disabled={avatarUpdating}
@@ -317,7 +327,11 @@ export default function ProfileScreen({ onLogout } = {}) {
                   { color: isDark ? '#F1F5F9' : '#0F172A' },
                 ]}
               >
-                {user?.role || 'Explorer'}
+                {user?.role === 'OWNER'
+                  ? (language === 'vi' ? 'Chủ chuyến' : 'OWNER')
+                  : user?.role
+                  ? (language === 'vi' ? 'Thành viên' : user.role)
+                  : (language === 'vi' ? 'Thành viên' : 'Explorer')}
               </Text>
             </View>
           </View>
@@ -334,7 +348,7 @@ export default function ProfileScreen({ onLogout } = {}) {
                 { color: isDark ? '#94A3B8' : '#334155' },
               ]}
             >
-              <Text>Explorer Level {level}</Text> • <Text>{xp.toLocaleString()} XP</Text>
+              <Text>{language === 'vi' ? `Nhà thám hiểm Cấp ${level}` : `Explorer Level ${level}`}</Text> • <Text>{xp.toLocaleString()} XP</Text>
             </Text>
           </View>
           <View
@@ -405,7 +419,11 @@ export default function ProfileScreen({ onLogout } = {}) {
           badges={earnedBadges}
           isDark={isDark}
           frameColor={frameSpec.borderColor}
-          emptyText="Finish journeys with photos to unlock verified city stamps, or publish Blueprints (+150 XP) to earn Level Frames & milestones."
+          emptyText={
+            language === 'vi'
+              ? 'Hoàn thành chuyến đi kèm ảnh để mở khóa huy hiệu thành phố đã xác minh, hoặc chia sẻ Lịch trình (+150 XP) để nhận khung cấp độ.'
+              : 'Finish journeys with photos to unlock verified city stamps, or publish Blueprints (+150 XP) to earn Level Frames & milestones.'
+          }
         />
 
         {/* Region 1: SERVICES & BOOKINGS */}
@@ -427,7 +445,9 @@ export default function ProfileScreen({ onLogout } = {}) {
             </View>
             {bookedTickets.length > 0 && (
               <View style={[styles.activeTag, { backgroundColor: isDark ? '#1E293B' : '#0F172A' }]}>
-                <Text style={[styles.activeTagText, { color: '#FFFFFF' }]}>{bookedTickets.length} active</Text>
+                <Text style={[styles.activeTagText, { color: '#FFFFFF' }]}>
+                  {language === 'vi' ? `${bookedTickets.length} đang hiệu lực` : `${bookedTickets.length} active`}
+                </Text>
               </View>
             )}
             <ChevronRightIcon size={18} color={textMuted} />
@@ -484,7 +504,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               </View>
               <View style={styles.menuTextGroup}>
                 <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuPayments')}</Text>
-                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Payment Cards & Methods</Text>
+                <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>{t('profile.descPaymentMob')}</Text>
                 <Text style={[styles.menuSubtitle, { color: textMuted }]}>{cardSubtitle}</Text>
               </View>
             </View>
@@ -503,7 +523,7 @@ export default function ProfileScreen({ onLogout } = {}) {
             </View>
             <View style={styles.menuTextGroup}>
               <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuAccount')}</Text>
-              <Text style={[styles.menuSubtitle, { color: textMuted }]}>Personal details, security & password</Text>
+              <Text style={[styles.menuSubtitle, { color: textMuted }]}>{t('profile.descAccountMob')}</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
           </TouchableOpacity>
@@ -524,7 +544,7 @@ export default function ProfileScreen({ onLogout } = {}) {
             </View>
             <View style={styles.menuTextGroup}>
               <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuPreferences')}</Text>
-              <Text style={[styles.menuSubtitle, { color: textMuted }]}>Theme, currency, language & alerts</Text>
+              <Text style={[styles.menuSubtitle, { color: textMuted }]}>{t('profile.descPreferencesMob')}</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
           </TouchableOpacity>
@@ -543,9 +563,11 @@ export default function ProfileScreen({ onLogout } = {}) {
                 </View>
                 <View style={styles.menuTextGroup}>
                   <Text style={[styles.menuTitle, { color: textColor }]}>
-                    <Text>{t('profile.menuHelp')}</Text> · <Text>Ticket Support & Refunds</Text>
+                    <Text>{t('profile.menuHelp')}</Text> · <Text>{t('profile.descTicketsSupportMob')}</Text>
                   </Text>
-                  <Text style={[styles.menuSubtitle, { color: textMuted }]}>24/7 hotline 1900 6868 & refunds</Text>
+                  <Text style={[styles.menuSubtitle, { color: textMuted }]}>
+                    {language === 'vi' ? 'Tổng đài 24/7 1900 6868 & hoàn vé' : '24/7 hotline 1900 6868 & refunds'}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -564,7 +586,7 @@ export default function ProfileScreen({ onLogout } = {}) {
             </View>
             <View style={styles.menuTextGroup}>
               <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuLegal')}</Text>
-              <Text style={[styles.menuSubtitle, { color: textMuted }]}>Terms of service, GDPR & data rights</Text>
+              <Text style={[styles.menuSubtitle, { color: textMuted }]}>{t('profile.descLegalMob')}</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
           </TouchableOpacity>

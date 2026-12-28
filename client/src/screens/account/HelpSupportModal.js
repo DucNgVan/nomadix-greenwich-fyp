@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import LucideIcon from '../../components/common/LucideIcon';
 import { useThemeStore } from '../../stores/theme.store';
+import { translateServerErrorMessage, useT } from '../../stores/language.store';
 import { useSupportStore } from '../../stores/support.store';
 import { useBookingStore } from '../../stores/booking.store';
 import { useAuthStore } from '../../stores/auth.store';
@@ -27,11 +28,14 @@ import {
   SUPPORT_KB_CATEGORIES,
   SUPPORT_KB_ARTICLES,
   filterKnowledgeBase,
+  localizeSupportKbCategories,
+  localizeSupportKbArticles,
 } from '../../data/supportKnowledgeBase';
 import LiveSupportChatModal from '../../components/support/LiveSupportChatModal';
 import AiSupportChatModal from '../../components/support/AiSupportChatModal';
 
 export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport }) {
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
   const { user } = useAuthStore();
@@ -84,7 +88,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
       const kbP = fetchKnowledgeBase();
       if (kbP && typeof kbP.catch === 'function') kbP.catch(() => {});
     }
-  }, [visible]);
+  }, [visible, language]);
 
   const bookingOptions = useMemo(() => {
     const opts = [];
@@ -93,8 +97,8 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
       if (ref) {
         opts.push({
           ref,
-          label: `Flight ${ref} (${f.origin || 'SGN'} -> ${f.destination || 'HAN'})`,
-          summary: `${f.origin || 'SGN'} -> ${f.destination || 'HAN'} • ${f.airlineName || 'Flight'}`,
+          label: `${language === 'vi' ? 'Chuyến bay' : 'Flight'} ${ref} (${f.origin || 'SGN'} -> ${f.destination || 'HAN'})`,
+          summary: `${f.origin || 'SGN'} -> ${f.destination || 'HAN'} • ${f.airlineName || (language === 'vi' ? 'Chuyến bay' : 'Flight')}`,
           category: 'FLIGHT_BOOKING',
         });
       }
@@ -104,30 +108,42 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
       if (ref) {
         opts.push({
           ref,
-          label: `Hotel ${ref} (${h.hotelName || h.name || 'Stay'})`,
-          summary: `${h.hotelName || h.name || 'Hotel Reservation'}`,
+          label: `${language === 'vi' ? 'Khách sạn' : 'Hotel'} ${ref} (${h.hotelName || h.name || (language === 'vi' ? 'Lưu trú' : 'Stay')})`,
+          summary: `${h.hotelName || h.name || (language === 'vi' ? 'Đặt phòng khách sạn' : 'Hotel Reservation')}`,
           category: 'HOTEL_BOOKING',
         });
       }
     });
     opts.push({
       ref: 'GENERAL',
-      label: 'General Travel Inquiry',
-      summary: 'General customer support assistance',
+      label: language === 'vi' ? 'Hỗ trợ du lịch chung' : 'General Travel Inquiry',
+      summary: language === 'vi' ? 'Hỗ trợ khách hàng chung' : 'General customer support assistance',
       category: 'GENERAL',
     });
     return opts;
-  }, [bookedFlights, bookedHotels]);
+  }, [bookedFlights, bookedHotels, language]);
 
-  const categoriesList =
-    Array.isArray(kbCategories) && kbCategories.length > 0
-      ? kbCategories
-      : SUPPORT_KB_CATEGORIES;
+  const categoriesList = useMemo(
+    () =>
+      localizeSupportKbCategories(
+        Array.isArray(kbCategories) && kbCategories.length > 0
+          ? kbCategories
+          : SUPPORT_KB_CATEGORIES,
+        language
+      ),
+    [kbCategories, language]
+  );
 
-  const articlesPool =
-    Array.isArray(kbArticles) && kbArticles.length > 0
-      ? kbArticles
-      : SUPPORT_KB_ARTICLES;
+  const articlesPool = useMemo(
+    () =>
+      localizeSupportKbArticles(
+        Array.isArray(kbArticles) && kbArticles.length > 0
+          ? kbArticles
+          : SUPPORT_KB_ARTICLES,
+        language
+      ),
+    [kbArticles, language]
+  );
 
   const filteredArticles = useMemo(
     () =>
@@ -174,11 +190,16 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
       bookingOptions[bookingOptions.length - 1];
     const hasRef = chosen.ref !== 'GENERAL';
 
+    const isVi = language === 'vi';
     const created = await createTicket({
-      userName: user?.fullName || user?.name || 'Traveler',
+      userName: user?.fullName || user?.name || (isVi ? 'Du khách' : 'Traveler'),
       userEmail: user?.email || 'traveler@nomadix.app',
       subject: hasRef
-        ? `Assistance with Booking ${chosen.ref}`
+        ? isVi
+          ? `Hỗ trợ đặt chỗ ${chosen.ref}`
+          : `Assistance with Booking ${chosen.ref}`
+        : isVi
+        ? 'Yêu cầu hỗ trợ khách hàng'
         : 'Customer Support Inquiry',
       category: chosen.category,
       priority: hasRef ? 'HIGH' : 'MEDIUM',
@@ -218,7 +239,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
         >
           <ChevronLeftIcon size={20} color={textColor} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textColor }]}>Help & Support</Text>
+        <Text style={[styles.headerTitle, { color: textColor }]}>{t('support.title')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -229,7 +250,11 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
           <TextInput
             testID="input-help-search"
             style={[styles.searchInput, { color: textColor }]}
-            placeholder="Search guides: refund, VIEWER, split bill, AI plan..."
+            placeholder={
+              language === 'vi'
+                ? 'Tìm hướng dẫn: hoàn vé, chia tiền, AI planner...'
+                : 'Search guides: refund, VIEWER, split bill, AI plan...'
+            }
             placeholderTextColor={textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -253,13 +278,15 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.aiHeroTitle}>Nomadix AI Support Assistant</Text>
+              <Text style={styles.aiHeroTitle}>{t('support.aiAssistantTitle')}</Text>
               <View style={styles.aiInstantBadge}>
-                <Text style={styles.aiInstantBadgeText}>INSTANT</Text>
+                <Text style={styles.aiInstantBadgeText}>{t('support.instantBadge')}</Text>
               </View>
             </View>
             <Text style={styles.aiHeroSub}>
-              Get step-by-step answers from official docs in seconds, or escalate urgent booking issues to a live specialist.
+              {language === 'vi'
+                ? 'Nhận hướng dẫn từng bước từ tài liệu chính thức trong vài giây, hoặc chuyển tới chuyên viên khi cần xử lý gấp.'
+                : 'Get step-by-step answers from official docs in seconds, or escalate urgent booking issues to a live specialist.'}
             </Text>
           </View>
           <ChevronRightIcon size={18} color="#FFFFFF" />
@@ -267,7 +294,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
 
         {/* 1. Complete 7-Category App Documentation & Knowledge Base */}
         <Text style={[styles.sectionTitle, { color: textMuted }]}>
-          OFFICIAL APP GUIDES &amp; FAQ ({filteredArticles.length})
+          {language === 'vi' ? 'HƯỚNG DẪN CHÍNH THỨC & HỎI ĐÁP' : 'OFFICIAL APP GUIDES & FAQ'} ({filteredArticles.length})
         </Text>
 
         <ScrollView
@@ -309,7 +336,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                 },
               ]}
             >
-              All Topics
+              {t('support.allTopics')}
             </Text>
           </TouchableOpacity>
 
@@ -358,10 +385,10 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
           {filteredArticles.length === 0 ? (
             <View style={{ padding: 16, alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 13.5, fontWeight: '700', color: textColor }}>
-                No matching guide found
+                {t('support.noMatchingGuide')}
               </Text>
               <Text style={{ fontSize: 12, color: textMuted, textAlign: 'center' }}>
-                Try another keyword or ask the Nomadix AI Support Assistant above.
+                {t('support.tryAnotherKeyword')}
               </Text>
             </View>
           ) : (
@@ -446,7 +473,9 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                               color: isHelpful ? '#10B981' : textColor,
                             }}
                           >
-                            {isHelpful ? 'Marked Helpful' : 'This solved my question'}
+                            {isHelpful
+                              ? (language === 'vi' ? 'Đã đánh dấu hữu ích' : 'Marked Helpful')
+                              : (language === 'vi' ? 'Đã giải quyết thắc mắc của tôi' : 'This solved my question')}
                           </Text>
                         </TouchableOpacity>
                       </View>
@@ -465,8 +494,12 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
         >
           <View style={[styles.executiveHeaderStrip, { backgroundColor: stripBg }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.stripEyebrow}>MY SUPPORT REQUESTS</Text>
-              <Text style={styles.stripSubtitle}>2-Way Live Booking &amp; Safety Desk</Text>
+              <Text style={styles.stripEyebrow}>
+                {language === 'vi' ? 'YÊU CẦU HỖ TRỢ CỦA TÔI' : 'MY SUPPORT REQUESTS'}
+              </Text>
+              <Text style={styles.stripSubtitle}>
+                {language === 'vi' ? 'Hỗ trợ đặt chỗ & an toàn trực tuyến 2 chiều' : '2-Way Live Booking & Safety Desk'}
+              </Text>
             </View>
             <TouchableOpacity
               testID="btn-new-booking-inquiry"
@@ -478,7 +511,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
               activeOpacity={0.85}
             >
               <Text style={styles.newInquiryBtnText}>
-                {isComposerOpen ? 'Cancel' : '+ New Inquiry'}
+                {isComposerOpen ? t('otp.cancel') : (language === 'vi' ? '+ Tạo yêu cầu mới' : '+ New Inquiry')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -492,7 +525,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                 ]}
               >
                 <Text style={[styles.composerLabel, { color: textMuted }]}>
-                  ATTACH BOOKING / RESERVATION (PNR)
+                  {language === 'vi' ? 'ĐÍNH KÈM MÃ ĐẶT CHỖ (PNR)' : 'ATTACH BOOKING / RESERVATION (PNR)'}
                 </Text>
                 <ScrollView
                   horizontal
@@ -553,7 +586,11 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                     },
                   ]}
                   multiline
-                  placeholder="Describe your urgent booking, refund, or account request..."
+                  placeholder={
+                    language === 'vi'
+                      ? 'Mô tả yêu cầu đặt chỗ, hoàn tiền hoặc tài khoản cần hỗ trợ...'
+                      : 'Describe your urgent booking, refund, or account request...'
+                  }
                   placeholderTextColor={textMuted}
                   value={inquiryMessage}
                   onChangeText={setInquiryMessage}
@@ -561,7 +598,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
 
                 {composerFeedback || supportError ? (
                   <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#EF4444', marginBottom: 8 }}>
-                    {composerFeedback || supportError}
+                    {translateServerErrorMessage(composerFeedback || supportError, language)}
                   </Text>
                 ) : null}
 
@@ -580,7 +617,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                       { color: isDark ? '#0E1B2C' : '#FFFFFF' },
                     ]}
                   >
-                    Submit to Live Agent Desk
+                    {language === 'vi' ? 'Gửi tới Bộ phận hỗ trợ' : 'Submit to Live Agent Desk'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -596,23 +633,36 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
               >
                 <LucideIcon name="shield-check" size={20} color={textMuted} />
                 <Text style={{ fontSize: 13, fontWeight: '700', color: textColor, marginTop: 4 }}>
-                  No active support tickets
+                  {language === 'vi' ? 'Chưa có yêu cầu hỗ trợ đang mở' : 'No active support tickets'}
                 </Text>
                 <Text style={{ fontSize: 11.5, color: textMuted, textAlign: 'center', marginTop: 2 }}>
-                  Ask our AI Support Assistant above for instant answers, or submit a booking inquiry when you need a specialist.
+                  {language === 'vi'
+                    ? 'Hỏi Trợ lý AI ở trên để có câu trả lời ngay, hoặc gửi yêu cầu đặt chỗ khi cần chuyên viên hỗ trợ.'
+                    : 'Ask our AI Support Assistant above for instant answers, or submit a booking inquiry when you need a specialist.'}
                 </Text>
               </View>
             ) : (
-              (tickets || []).slice(0, 6).map((t) => {
+              (tickets || []).slice(0, 6).map((ticketItem) => {
+                const rawStatus = String(ticketItem.status || 'OPEN').toUpperCase();
+                const viTicketStatus =
+                  rawStatus === 'RESOLVED'
+                    ? 'ĐÃ GIẢI QUYẾT'
+                    : rawStatus === 'IN_PROGRESS'
+                    ? 'ĐANG XỬ LÝ'
+                    : rawStatus === 'CLOSED'
+                    ? 'ĐÃ ĐÓNG'
+                    : 'ĐANG MỞ';
                 const badgeText =
-                  t.refundStatus === 'APPROVED'
-                    ? 'REFUND APPROVED'
-                    : (t.status || 'OPEN').replace('_', ' ');
-                const isDone = t.refundStatus === 'APPROVED' || t.status === 'RESOLVED';
+                  ticketItem.refundStatus === 'APPROVED'
+                    ? (language === 'vi' ? 'ĐÃ DUYỆT HOÀN TIỀN' : 'REFUND APPROVED')
+                    : language === 'vi'
+                    ? viTicketStatus
+                    : rawStatus.replace('_', ' ');
+                const isDone = ticketItem.refundStatus === 'APPROVED' || ticketItem.status === 'RESOLVED';
                 return (
                   <TouchableOpacity
-                    key={t.id}
-                    testID={`support-ticket-item-${t.id}`}
+                    key={ticketItem.id}
+                    testID={`support-ticket-item-${ticketItem.id}`}
                     style={[
                       styles.ticketRowItem,
                       {
@@ -621,7 +671,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                       },
                     ]}
                     onPress={() => {
-                      setActiveChatTicketId(t.id);
+                      setActiveChatTicketId(ticketItem.id);
                       setLiveChatVisible(true);
                     }}
                     activeOpacity={0.8}
@@ -629,9 +679,9 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <Text style={[styles.ticketNumText, { color: textColor }]}>
-                          {t.ticketNumber || t.id}
+                          {ticketItem.ticketNumber || ticketItem.id}
                         </Text>
-                        {t.bookingRef ? (
+                        {ticketItem.bookingRef ? (
                           <View
                             style={[
                               styles.pnrMiniBadge,
@@ -639,7 +689,7 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                             ]}
                           >
                             <Text style={[styles.pnrMiniBadgeText, { color: textColor }]}>
-                              {t.bookingRef}
+                              {ticketItem.bookingRef}
                             </Text>
                           </View>
                         ) : null}
@@ -664,11 +714,11 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
                         </View>
                       </View>
                       <Text style={[styles.ticketSubjectText, { color: textColor }]} numberOfLines={1}>
-                        {t.subject}
+                        {ticketItem.subject}
                       </Text>
-                      {t.assignedAgent ? (
+                      {ticketItem.assignedAgent ? (
                         <Text style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>
-                          Specialist: {t.assignedAgent}
+                          {language === 'vi' ? 'Chuyên viên' : 'Specialist'}: {ticketItem.assignedAgent}
                         </Text>
                       ) : null}
                     </View>
@@ -682,12 +732,16 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
 
         {/* 3. Smart Escalation Card (Guided via AI Support first to prevent queue overload) */}
         <View style={[styles.escalationCard, { backgroundColor: cardBg, borderColor }]}>
-          <Text style={[styles.escalationEyebrow, { color: textMuted }]}>UNRESOLVED ISSUE?</Text>
+          <Text style={[styles.escalationEyebrow, { color: textMuted }]}>
+            {language === 'vi' ? 'VẤN ĐỀ CHƯA ĐƯỢC GIẢI ĐÁP?' : 'UNRESOLVED ISSUE?'}
+          </Text>
           <Text style={[styles.escalationTitle, { color: textColor }]}>
-            Couldn&apos;t find what you&apos;re looking for?
+            {language === 'vi' ? 'Chưa tìm thấy câu trả lời bạn cần?' : "Couldn't find what you're looking for?"}
           </Text>
           <Text style={[styles.escalationSubtitle, { color: textMuted }]}>
-            Start with our AI Support Assistant for instant troubleshooting — if a human specialist is required, your conversation transfers seamlessly.
+            {language === 'vi'
+              ? 'Bắt đầu với Trợ lý AI để xử lý nhanh — nếu cần nhân viên hỗ trợ, cuộc trò chuyện sẽ được chuyển tiếp liền mạch.'
+              : 'Start with our AI Support Assistant for instant troubleshooting — if a human specialist is required, your conversation transfers seamlessly.'}
           </Text>
 
           <TouchableOpacity
@@ -698,8 +752,8 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
           >
             <Text style={[styles.escalateBtnText, { color: isDark ? '#0E1B2C' : '#FFFFFF' }]}>
               {openActiveTicket
-                ? 'Resume Live Support Chat'
-                : 'Start AI Triage & Live Support'}
+                ? (language === 'vi' ? 'Tiếp tục chat hỗ trợ trực tuyến' : 'Resume Live Support Chat')
+                : (language === 'vi' ? 'Hỏi AI & Kết nối hỗ trợ viên' : 'Start AI Triage & Live Support')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -712,7 +766,10 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
             if (onOpenTicketSupport) {
               onOpenTicketSupport();
             } else {
-              Alert.alert('Ticket Support', 'Opening ticket change and refund center');
+              Alert.alert(
+                language === 'vi' ? 'Hỗ trợ vé' : 'Ticket Support',
+                language === 'vi' ? 'Đang mở trung tâm đổi và hoàn vé' : 'Opening ticket change and refund center'
+              );
             }
           }}
           activeOpacity={0.8}
@@ -727,17 +784,19 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.ticketSupportTitle, { color: textColor }]}>
-              Ticket Support &amp; Refunds Center
+              {language === 'vi' ? 'Trung tâm hỗ trợ & hoàn vé' : 'Ticket Support & Refunds Center'}
             </Text>
             <Text style={[styles.ticketSupportSub, { color: textMuted }]}>
-              Request itinerary changes, refunds or emergency help
+              {language === 'vi' ? 'Yêu cầu đổi lịch trình, hoàn tiền hoặc hỗ trợ khẩn cấp' : 'Request itinerary changes, refunds or emergency help'}
             </Text>
           </View>
           <ChevronRightIcon size={18} color={textMuted} />
         </TouchableOpacity>
 
         {/* 5. Direct Channels */}
-        <Text style={[styles.sectionTitle, { color: textMuted }]}>DIRECT SUPPORT CHANNELS</Text>
+        <Text style={[styles.sectionTitle, { color: textMuted }]}>
+          {language === 'vi' ? 'KÊNH HỖ TRỢ TRỰC TIẾP' : 'DIRECT SUPPORT CHANNELS'}
+        </Text>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
           <TouchableOpacity
             testID="btn-support-chat"
@@ -754,9 +813,11 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
               <SupportIcon size={20} color={textColor} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.channelTitle, { color: textColor }]}>24/7 Live Chat</Text>
+              <Text style={[styles.channelTitle, { color: textColor }]}>
+                {language === 'vi' ? 'Trò chuyện trực tuyến 24/7' : '24/7 Live Chat'}
+              </Text>
               <Text style={[styles.channelSub, { color: textMuted }]}>
-                Instant AI guide + human handoff for complex cases
+                {language === 'vi' ? 'Hướng dẫn AI tức thì + chuyển chuyên viên với ca phức tạp' : 'Instant AI guide + human handoff for complex cases'}
               </Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
@@ -765,7 +826,12 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
           <TouchableOpacity
             testID="btn-support-hotline"
             style={styles.channelRow}
-            onPress={() => handleChannelPress('Hotline Support', 'Calling 24/7 Helpline: 1900 6868')}
+            onPress={() =>
+              handleChannelPress(
+                language === 'vi' ? 'Tổng đài Hotline' : 'Hotline Support',
+                language === 'vi' ? 'Đang gọi đường dây nóng 24/7: 1900 6868' : 'Calling 24/7 Helpline: 1900 6868'
+              )
+            }
             activeOpacity={0.7}
           >
             <View
@@ -777,7 +843,9 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
               <LucideIcon name="phone" size={16} color={textColor} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.channelTitle, { color: textColor }]}>Hotline Support</Text>
+              <Text style={[styles.channelTitle, { color: textColor }]}>
+                {language === 'vi' ? 'Tổng đài hỗ trợ' : 'Hotline Support'}
+              </Text>
               <Text style={[styles.channelSub, { color: textColor, fontWeight: '800' }]}>
                 1900 6868
               </Text>
@@ -790,8 +858,10 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
             style={styles.channelRow}
             onPress={() =>
               handleChannelPress(
-                'Email Support',
-                'Send email to support@nomadix.app (Response in 2-4 hrs)'
+                language === 'vi' ? 'Hỗ trợ qua Email' : 'Email Support',
+                language === 'vi'
+                  ? 'Gửi email tới support@nomadix.app (Phản hồi trong 2-4 giờ)'
+                  : 'Send email to support@nomadix.app (Response in 2-4 hrs)'
               )
             }
             activeOpacity={0.7}
@@ -805,7 +875,9 @@ export default function HelpSupportModal({ visible, onClose, onOpenTicketSupport
               <LucideIcon name="mail" size={16} color={textColor} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.channelTitle, { color: textColor }]}>Email Support</Text>
+              <Text style={[styles.channelTitle, { color: textColor }]}>
+                {language === 'vi' ? 'Hỗ trợ qua Email' : 'Email Support'}
+              </Text>
               <Text style={[styles.channelSub, { color: textMuted }]}>support@nomadix.app</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />

@@ -1,6 +1,6 @@
 # NOMADIX — Privacy-First Collaborative Travel Planning, Booking & Post-Booking Platform
 
-**Release `TD-185` · University of Greenwich — BSc (Hons) Computing Final Year Project**
+**Release `TD-186` · University of Greenwich — BSc (Hons) Computing Final Year Project**
 
 Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web App · Omnichannel Back-Office**) uniting Privacy-First collaborative itinerary planning, a **Multi-Pass Perfectionist AI Travel Concierge**, Explore **`Plans | Locate`** landmark discovery, real-time **Duffel NDC** flight & **Nuitée** hotel commerce, **VNPay 2.1.0 + Tokenized Card** payments, automated **Post-Booking** refunds/date-changes, and omnichannel Customer Operations.
 
@@ -16,7 +16,7 @@ Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web Ap
 
 ---
 
-## Release Evolution (`TD-165` → `TD-185`)
+## Release Evolution (`TD-165` → `TD-186`)
 
 | Release | Key Engineering Deliverables |
 | :--- | :--- |
@@ -26,6 +26,7 @@ Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web Ap
 | **`TD-170` – `TD-171`** | **Perfectionist AI Planner** (`maxOutputTokens: 16k–24k`, `thinkingBudget: 6k–8k`, `45km` geo-fencing, 15-rule hard-constraint Critic up to 4 auto-repair passes, Concierge `Survival Kit` + rainy-day indoor backups, async polling jobs) + **100% Green GitHub Actions CI (`Server` + `Mobile` + `Web`)** |
 | **`TD-184`** | **Google Places Config + SVG Map De-Overlap + Complete `VI ↔ EN` Bilingual UI** — Declared `GOOGLE_PLACES_API_KEY` on `nomadix-api` in `render.yaml` with Curated Hanoi `429` fallback, upgraded Web `MapboxRouteMap` SVG fallback (`400x240`) with collision-free pin & label placement + leader lines, and synchronized 1:1 `VI ↔ EN` translations (374 keys) across Web & Mobile primary, Explore (`Plans \| Locate`), and secondary flows |
 | **`TD-185`** | **Dining Stop Checkboxes, Per-Stop Reference Costs, `OWNER`/`USER` RBAC, Real-Time Cross-Account Stop Sync & Locate Preview Photos** — Added Mobile tick checkboxes on all dining/meal stops (`Breakfast`/`Lunch`/`Dinner`), populated and displayed active-currency reference `estimatedCost` (`Free` when zero) across every sightseeing, dining, and stay stop card on Web & Mobile, replaced `EDITOR`/`VIEWER` with simplified **`OWNER` vs `USER`** RBAC (`OWNER`-only stop completion ticks & itinerary edits; `USER` can upload check-in photos, log/settle squad expenses & toggle packing items explicitly assigned to their account), fixed `PATCH /itineraries/:id` + added `PATCH /itineraries/:id/stops/:stopId/toggle` with serialized locking & verified `trip:updated` room membership, and guaranteed curated + `onError`-resilient Locate place preview photos across Backend, Web & Mobile |
+| **`TD-186`** | **Full `EN`/`VI` Bilingual Parity & Zero English UI/AI Leakage** — Synchronized **881 EN/VI translation keys** across Web & Mobile (`home.explorer` + all auth/booking/planner/profile/map/calendar flows), added timezone-safe local `YYYY-MM-DD` date handling, localized all **7 Support KB categories & 21 detailed guides** across Backend, Web & Mobile offline caches, translated backend auth errors, refund/post-booking push alerts & Expo Push payloads, and forwarded `language` end-to-end through Firebase Verification Emails (`X-Firebase-Locale`), SMS OTP, AI Support Chat, Multi-Agent AI Planner (`Discovery`/`Scout`/`RouteOptimizer`/`Weather`/`PlannerJob`), and `OPTIMIZE_DAY` edits |
 
 ---
 
@@ -174,11 +175,11 @@ cd web && npx tsc --noEmit && npx vitest run && npm run build
 cd client && npx jest --maxWorkers=2 --no-coverage --forceExit
 ```
 
-| Test Layer | Runner | Verified `TD-185` Baseline |
+| Test Layer | Runner | Verified `TD-186` Baseline |
 | :--- | :--- | :--- |
-| **Backend (`server/`)** | Jest (`npx jest --maxWorkers=2 --no-coverage --forceExit`) | **132/132 CI Suites (446/446 Tests PASS)** *(136 total incl. 4 live DB/Duffel suites)* — Security, 15-Rule AI Planner, `OWNER`/`USER` RBAC + Real-Time Sync, Locate Preview Enrichment, Post-Booking Flow A/B/C, VNPay Refund, Ledger & Doc Integrity |
-| **Web (`web/`)** | Vitest + `tsc` + Vite Build | **31/31 Test Files (118/118 Tests PASS)** · 0 TS Errors · `vite build` Clean (`2.42s`) |
-| **Mobile (`client/`)** | Jest (React Native preset) | **236/236 Suites (857/857 Tests PASS)** — 100% Green Full Suite (Dining Stop Ticks, Reference Costs, `OWNER`/`USER` RBAC, `Plans \| Locate`, AI Planner, Post-Booking, Profile & Check-ins) |
+| **Backend (`server/`)** | Jest (`npx jest --runInBand --no-coverage --forceExit`) | **133/133 CI Suites (449/449 Tests PASS)** *(137 total incl. live DB/Duffel suites)* — Security, 15-Rule Bilingual AI Planner, `OWNER`/`USER` RBAC + Real-Time Sync, 7-Category 21-Guide Bilingual KB/AI Support, Firebase/SMS Locale, Locate Preview Enrichment, Post-Booking Flow A/B/C, VNPay Refund, Ledger & Doc Integrity |
+| **Web (`web/`)** | Vitest + `tsc` + Vite Build | **32/32 Test Files (122/122 Tests PASS)** · 0 TS Errors · `vite build` Clean |
+| **Mobile (`client/`)** | Jest (React Native preset) | **237/237 Suites (860/860 Tests PASS)** — 100% Green Full Suite (Strict Zero-English VI UI Audit, 881-Key EN/VI Parity, Timezone-Safe Calendar, Dining Stop Ticks, Reference Costs, `OWNER`/`USER` RBAC, `Plans \| Locate`, AI Planner, Post-Booking, Profile & Check-ins) |
 
 ---
 

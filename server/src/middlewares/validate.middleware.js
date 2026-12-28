@@ -24,6 +24,7 @@ const emailVerificationSchema = Joi.object({
     'string.email': 'Invalid email format',
     'any.required': 'Email is required',
   }),
+  language: Joi.string().valid('en', 'vi').optional(),
 });
 
 const sendOtpSchema = Joi.object({
@@ -31,6 +32,7 @@ const sendOtpSchema = Joi.object({
     'any.required': 'Identifier (email or phone) is required',
   }),
   type: Joi.string().valid('email', 'phone').default('email'),
+  language: Joi.string().valid('en', 'vi').optional(),
 });
 
 const verifyOtpSchema = Joi.object({
@@ -83,6 +85,7 @@ const forgotPasswordRequestSchema = Joi.object({
   phoneNumber: Joi.string().min(8).max(25).required().messages({
     'any.required': 'Phone number is required',
   }),
+  language: Joi.string().valid('en', 'vi').optional(),
 });
 
 const forgotPasswordVerifySchema = Joi.object({

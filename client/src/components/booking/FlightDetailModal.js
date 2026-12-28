@@ -9,9 +9,11 @@ import {
   Image,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT, translateCabinClass, formatDurationLocalized } from '../../stores/language.store';
 import colors from '../../theme/colors';
 
 const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) => {
+  const { t, language } = useT();
   const { colors: themeColors } = useThemeStore();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
   const [imgErr, setImgErr] = useState(false);
@@ -26,9 +28,13 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
   const cabinClass = flight.cabinMarketingName || flight.cabinClass || 'Economy';
   const carrierCode = (flight.airlineCode || flight.flightNumber?.slice(0, 2) || 'VN').toUpperCase();
   const logoUri = flight.airlineLogo || `https://images.kiwi.com/airlines/64x64/${carrierCode}.png`;
-  const originAirport = flight.originAirportName || `${flight.origin} - International Airport`;
-  const destAirport = flight.destinationAirportName || `${flight.destination} - International Airport`;
-  const baggageSummary = flight.baggageSummary || (carrierCode === 'VN' ? '1 checked bag (23kg) • 1 carry-on (12kg)' : '1 carry-on (7kg)');
+  const originAirport = flight.originAirportName || (language === 'vi' ? `${flight.origin} - Sân bay Quốc tế` : `${flight.origin} - International Airport`);
+  const destAirport = flight.destinationAirportName || (language === 'vi' ? `${flight.destination} - Sân bay Quốc tế` : `${flight.destination} - International Airport`);
+  const baggageSummary =
+    flight.baggageSummary ||
+    (carrierCode === 'VN'
+      ? (language === 'vi' ? '1 kiện ký gửi (23kg) • 1 hành lý xách tay (12kg)' : '1 checked bag (23kg) • 1 carry-on (12kg)')
+      : (language === 'vi' ? '1 hành lý xách tay (7kg)' : '1 carry-on (7kg)'));
 
   // Format times
   const depTime = flight.departureTime ? flight.departureTime.slice(11, 16) : '07:00';
@@ -61,11 +67,15 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
               <View style={{ flex: 1 }}>
                 <View style={[styles.typeBadge, isDirect ? styles.directBadge : styles.transitBadge]}>
                   <Text style={[styles.typeBadgeText, isDirect ? styles.directText : styles.transitText]}>
-                    {isDirect ? 'Direct' : `${flight.stops} stop${flight.stops > 1 ? 's' : ''} (Connecting)`}
+                    {isDirect
+                      ? t('flights.direct')
+                      : (language === 'vi'
+                          ? `${flight.stops} điểm dừng (Quá cảnh)`
+                          : `${flight.stops} stop${flight.stops > 1 ? 's' : ''} (Connecting)`)}
                   </Text>
                 </View>
                 <Text style={styles.airlineTitle}>{flight.airlineName} • {flight.flightNumber}</Text>
-                <Text style={styles.aircraftSub}>{aircraft} • {cabinClass}</Text>
+                <Text style={styles.aircraftSub}>{aircraft} • {translateCabinClass(cabinClass, t)}</Text>
               </View>
             </View>
             <TouchableOpacity
@@ -85,7 +95,7 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
                 <View style={styles.timelineInfo}>
                   <View style={styles.timeRow}>
                     <Text style={styles.timeMain}>{depTime}</Text>
-                    <Text style={styles.dateSub}>15 Th10, 2026</Text>
+                    <Text style={styles.dateSub}>{language === 'vi' ? '15 Th10, 2026' : '15 Oct, 2026'}</Text>
                   </View>
                   <Text style={styles.airportName}>{originAirport} ({flight.origin})</Text>
                 </View>
@@ -94,9 +104,16 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
               {/* Transit alert if stops > 0 */}
               {!isDirect && (
                 <View style={styles.transitBox}>
-                  <Text style={styles.transitTitle}>⚠️ Layover {flight.stops} stop{flight.stops > 1 ? 's' : ''} ({flight.durationMinutes || 275}m)</Text>
+                  <Text style={styles.transitTitle}>
+                    ⚠️ {language === 'vi'
+                      ? `Quá cảnh ${flight.stops} chặng (${formatDurationLocalized(flight.durationMinutes || 275, language)})`
+                      : `Layover ${flight.stops} stop${flight.stops > 1 ? 's' : ''} (${flight.durationMinutes || 275}m)`}
+                  </Text>
                   <Text style={styles.transitSub}>
-                    {flight.baggageTransfer || (flight.baggageTransferType === 'manual' ? '⚠️ Passengers must self-transfer baggage at layover' : '🔄 Checked baggage transferred automatically')}
+                    {flight.baggageTransfer ||
+                      (flight.baggageTransferType === 'manual'
+                        ? (language === 'vi' ? '⚠️ Hành khách cần tự lấy & làm thủ tục hành lý lại khi quá cảnh' : '⚠️ Passengers must self-transfer baggage at layover')
+                        : (language === 'vi' ? '🔄 Hành lý ký gửi được chuyển thẳng tự động' : '🔄 Checked baggage transferred automatically'))}
                   </Text>
                 </View>
               )}
@@ -106,7 +123,7 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
                 <View style={styles.timelineInfo}>
                   <View style={styles.timeRow}>
                     <Text style={styles.timeMain}>{arrTime}</Text>
-                    <Text style={styles.dateSub}>15 Oct, 2026</Text>
+                    <Text style={styles.dateSub}>{language === 'vi' ? '15 Th10, 2026' : '15 Oct, 2026'}</Text>
                   </View>
                   <Text style={styles.airportName}>{destAirport} ({flight.destination})</Text>
                 </View>
@@ -115,10 +132,12 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
 
             {/* Rich Metadata: Baggage allowance and CO2 emissions */}
             <View style={styles.metaCard}>
-              <Text style={styles.metaCardTitle}>Baggage & Included Services</Text>
+              <Text style={styles.metaCardTitle}>{t('flights.baggageServices')}</Text>
               <Text style={styles.metaCardSub}>🧳 {baggageSummary}</Text>
               {flight.emissionsKg && (
-                <Text style={styles.emissionsText}>🌱 Estimated emissions: {flight.emissionsKg} kg CO₂ / passenger</Text>
+                <Text style={styles.emissionsText}>
+                  🌱 {language === 'vi' ? `Ước tính phát thải: ${flight.emissionsKg} kg CO₂ / hành khách` : `Estimated emissions: ${flight.emissionsKg} kg CO₂ / passenger`}
+                </Text>
               )}
             </View>
           </ScrollView>
@@ -126,7 +145,7 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
           {/* Footer with Price and Book Button */}
           <View style={styles.footer}>
             <View>
-              <Text style={styles.priceLabel}>Sandbox Fare</Text>
+              <Text style={styles.priceLabel}>{t('flights.sandboxFare')}</Text>
               <Text style={styles.priceValue}>{formattedPrice}</Text>
             </View>
             <TouchableOpacity
@@ -134,7 +153,7 @@ const FlightDetailModal = ({ visible, flight, onClose, onBookSandbox, onBook }) 
               activeOpacity={0.8}
               onPress={() => (onBookSandbox || onBook)?.(flight)}
             >
-              <Text style={styles.bookBtnText}>Book Sandbox Ticket</Text>
+              <Text style={styles.bookBtnText}>{t('flights.bookSandboxTicket')}</Text>
             </TouchableOpacity>
           </View>
         </View>

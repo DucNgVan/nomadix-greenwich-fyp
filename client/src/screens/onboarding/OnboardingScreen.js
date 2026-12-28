@@ -8,6 +8,7 @@ import {
   Image,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -59,10 +60,54 @@ export const ONBOARDING_SLIDES = [
   },
 ];
 
+export const ONBOARDING_SLIDES_VI = [
+  {
+    step: '1 Đặt chỗ',
+    title: 'Vé máy bay & khách sạn trong một chạm',
+    subtitle: 'So sánh giá vé, chọn chỗ ngồi và đặt khách sạn — tất cả trong một trải nghiệm mượt mà.',
+    imageUri: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?q=80&w=800&auto=format&fit=crop',
+    bgColor: '#DDE9FC',
+    chips: [
+      { text: '🛫 SGN → DAD', position: 'topRight' },
+      { text: '🏨 3 đêm · 4.9★', position: 'bottomLeft' },
+    ],
+    buttonText: 'Tiếp tục →',
+    graphicType: 'book',
+  },
+  {
+    step: '2 Lịch trình',
+    title: 'Cùng nhau lên kế hoạch chuyến đi',
+    subtitle: 'Mọi thành viên cùng xem một lịch trình trực tuyến. Mời bạn bè đồng hành thật dễ dàng.',
+    imageUri: 'https://images.unsplash.com/photo-1555921015-5532091f6026?q=80&w=800&auto=format&fit=crop',
+    bgColor: '#FFEADC',
+    chips: [
+      { text: '📍 Bãi biển Mỹ Khê', position: 'bottomLeft' },
+      { text: '+ Mời bạn', position: 'bottomRight' },
+    ],
+    buttonText: 'Tiếp tục →',
+    graphicType: 'plan',
+  },
+  {
+    step: '3 Chia tiền',
+    title: 'Chia chi phí nhóm thông minh',
+    subtitle: 'Chỉ cần nhập hóa đơn một lần. Nomadix tự động tính ai trả cho ai với số lần chuyển ít nhất.',
+    imageUri: 'https://images.unsplash.com/photo-1544644181-1484b3fdfc62?q=80&w=800&auto=format&fit=crop',
+    bgColor: '#DBEEFD',
+    chips: [
+      { text: '✨ 2 giao dịch, thay vì 6', position: 'topLeft' },
+      { text: 'An trả Đức · 800k ₫', position: 'bottomRight' },
+    ],
+    buttonText: 'Bắt đầu ngay →',
+    graphicType: 'split',
+  },
+];
+
 export default function OnboardingScreen({ onComplete, onSkip, onLogin }) {
+  const { language } = useT();
   const [currentIndex, setCurrentIndex] = useState(0);
   const { mode, colors: themeColors } = useThemeStore();
-  const currentSlide = ONBOARDING_SLIDES[currentIndex];
+  const slides = language === 'vi' ? ONBOARDING_SLIDES_VI : ONBOARDING_SLIDES;
+  const currentSlide = slides[currentIndex];
 
   const handleNext = () => {
     if (currentIndex < ONBOARDING_SLIDES.length - 1) {
@@ -118,7 +163,7 @@ export default function OnboardingScreen({ onComplete, onSkip, onLogin }) {
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Text style={[styles.skipButtonText, { color: mode === 'dark' ? '#FFFFFF' : '#0F172A' }]}>
-            Log In
+            {language === 'vi' ? 'Đăng nhập' : 'Log In'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -217,7 +262,7 @@ export default function OnboardingScreen({ onComplete, onSkip, onLogin }) {
                       <Text style={styles.avatarLetter}>A</Text>
                     </View>
                   </View>
-                  <Text style={styles.squadLabel}>Squad of 3</Text>
+                  <Text style={styles.squadLabel}>{language === 'vi' ? 'Nhóm 3 người' : 'Squad of 3'}</Text>
                 </View>
               </View>
             )}

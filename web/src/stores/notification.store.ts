@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
 import { hasValidPrivateSession } from './auth.store';
+import { useLanguageStore } from './language.store';
 
 export interface NotificationItem {
   id: string;
@@ -21,27 +22,32 @@ export interface PendingNavTarget {
   ticketId?: string | null;
 }
 
-function formatRelative(iso?: string): string {
-  if (!iso) return 'Just now';
+export function formatRelative(iso?: string, lang?: 'en' | 'vi'): string {
+  const isVi = (lang || useLanguageStore.getState().language) === 'vi';
+  if (!iso) return isVi ? 'Vừa xong' : 'Just now';
   const ms = Date.now() - new Date(iso).getTime();
-  if (Number.isNaN(ms) || ms < 45_000) return 'Just now';
+  if (Number.isNaN(ms) || ms < 45_000) return isVi ? 'Vừa xong' : 'Just now';
   const mins = Math.floor(ms / 60_000);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return isVi ? `${mins} phút trước` : `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return isVi ? `${hrs} giờ trước` : `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return isVi ? `${days} ngày trước` : `${days}d ago`;
 }
 
 function normalize(raw: Partial<NotificationItem> = {}): NotificationItem {
+  const lang = useLanguageStore.getState().language;
+  const isVi = lang === 'vi';
+  const createdAt = raw.createdAt || new Date().toISOString();
   return {
     id: raw.id || `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     type: String(raw.type || 'INFO').toUpperCase(),
-    title: raw.title || 'Notification',
+    title: raw.title || (isVi ? 'Thông báo' : 'Notification'),
     message: raw.message || '',
     read: Boolean(raw.read),
     metadata: raw.metadata || {},
-    createdAt: raw.createdAt || new Date().toISOString(),
-    timestamp: raw.timestamp || formatRelative(raw.createdAt),
+    createdAt,
+    timestamp: raw.timestamp || formatRelative(createdAt, lang),
   };
 }
 
@@ -114,12 +120,22 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   handleIncomingNotification: (payload) => {
     if (!payload || (!payload.title && !payload.message)) return null;
-    return get().addNotification({ ...payload, read: false, timestamp: 'Just now' }, true);
+    const isVi = useLanguageStore.getState().language === 'vi';
+    return get().addNotification(
+      { ...payload, read: false, timestamp: isVi ? 'Vừa xong' : 'Just now' },
+      true
+    );
   },
 
   createNotification: (payload) => {
+    const isVi = useLanguageStore.getState().language === 'vi';
     const optimistic = get().addNotification(
-      { ...payload, id: payload.id || `local-${Date.now()}`, read: false, timestamp: 'Just now' },
+      {
+        ...payload,
+        id: payload.id || `local-${Date.now()}`,
+        read: false,
+        timestamp: isVi ? 'Vừa xong' : 'Just now',
+      },
       true
     );
     apiClient

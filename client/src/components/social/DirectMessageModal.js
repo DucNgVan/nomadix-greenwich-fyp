@@ -15,20 +15,21 @@ import {
 import { useThemeStore } from '../../stores/theme.store';
 import { useSocialStore } from '../../stores/social.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { useT } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 import ReportSafetyModal from './ReportSafetyModal';
 import TravelerProfileModal from '../common/TravelerProfileModal';
 
-function formatRelativeTime(isoString) {
-  if (!isoString) return 'now';
+function formatRelativeTime(isoString, tFn) {
+  if (!isoString) return tFn ? tFn('dm.now') : 'now';
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000));
-  if (diffSec < 60) return 'now';
+  if (diffSec < 60) return tFn ? tFn('dm.now') : 'now';
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m`;
+  if (mins < 60) return `${mins}${tFn ? tFn('dm.minShort') : 'm'}`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
+  if (hrs < 24) return `${hrs}${tFn ? tFn('dm.hrShort') : 'h'}`;
   const days = Math.floor(hrs / 24);
-  return `${days}d`;
+  return `${days}${tFn ? tFn('dm.dayShort') : 'd'}`;
 }
 
 function getInitials(name) {
@@ -41,6 +42,7 @@ function getInitials(name) {
 }
 
 export default function DirectMessageModal({ visible = true, onClose, embedded = false }) {
+  const { t, language } = useT();
   const { mode } = useThemeStore();
   const { user } = useAuthStore();
   const conversations = useSocialStore((s) => s.conversations);
@@ -262,11 +264,11 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
 
   const handleCreateGroup = () => {
     if (selectedGroupIds.length < 2) {
-      setGroupError('Select at least 2 friends to create a group chat.');
+      setGroupError(t('dm.errMinFriends'));
       return;
     }
     const createdId = createGroupConversation({
-      title: groupTitle.trim() || 'Trip Squad Group',
+      title: groupTitle.trim() || t('dm.defaultGroupTitle'),
       memberIds: selectedGroupIds,
       currentUserId,
     });
@@ -284,13 +286,13 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
       type: 'TEXT',
       content: draft.trim(),
       senderId: currentUserId,
-      senderName: user?.fullName || 'Explorer',
+      senderName: user?.fullName || t('dm.explorer'),
     });
     if (typeof emitTypingStatus === 'function') {
       emitTypingStatus({
         conversationId: openConv.id,
         isTyping: false,
-        userName: user?.fullName || 'Explorer',
+        userName: user?.fullName || t('dm.explorer'),
       });
     }
     setDraft('');
@@ -301,15 +303,15 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
     if (!openConv) return;
     sendMessage(openConv.id, {
       type: 'LOCATION_CARD',
-      content: 'Shared my current GPS location.',
+      content: t('dm.sharedMyGps'),
       attachment: {
-        placeName: 'Current GPS Location',
-        city: 'Vietnam',
+        placeName: t('dm.currentGpsLoc'),
+        city: t('dm.countryDefault'),
         lat: userLocation.lat,
         lng: userLocation.lng,
       },
       senderId: currentUserId,
-      senderName: user?.fullName || 'Explorer',
+      senderName: user?.fullName || t('dm.explorer'),
     });
   };
 
@@ -401,7 +403,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
               <TouchableOpacity
                 testID="dm-back-to-inbox-btn"
                 accessibilityRole="button"
-                accessibilityLabel="Back to conversations"
+                accessibilityLabel={t('dm.backInboxAria')}
                 onPress={handleBackToInbox}
                 style={[styles.backBtn, { borderColor, backgroundColor: surfaceBg }]}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -415,7 +417,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                     {openConv.title}
                   </Text>
                   <Text style={[styles.threadSub, { color: textMuted }]}>
-                    {`Group · ${(openConv.participants || []).length} members`}
+                    {t('dm.groupMembers', { count: (openConv.participants || []).length })}
                   </Text>
                 </View>
               ) : (
@@ -428,7 +430,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                     const peerMeta = (openConv.participantProfiles || []).find((p) => p && String(p.id) !== String(currentUserId)) || {};
                     setSelectedPeerProfile({
                       id: otherId,
-                      displayName: openConv.title || peerMeta.fullName || 'Traveler',
+                      displayName: openConv.title || peerMeta.fullName || t('squadChat.traveler'),
                       avatarUrl: peerMeta.avatarUrl || null,
                       role: 'traveler',
                     });
@@ -438,7 +440,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                     {openConv.title}
                   </Text>
                   <Text style={[styles.threadSub, { color: textMuted }]}>
-                    Friend · Active now
+                    {t('dm.friendActive')}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -447,7 +449,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                 <TouchableOpacity
                   testID="dm-thread-safety-btn"
                   accessibilityRole="button"
-                  accessibilityLabel="Report or block conversation"
+                  accessibilityLabel={t('dm.reportBlockAria')}
                   onPress={() => {
                     const otherId = (openConv.participants || []).find((id) => id !== currentUserId) || null;
                     setReportTarget({
@@ -471,13 +473,13 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                       setActiveConversation(null);
                     }}
                   >
-                    <Text style={styles.leaveGroupText}>Leave</Text>
+                    <Text style={styles.leaveGroupText}>{t('social.leaveGroup')}</Text>
                   </TouchableOpacity>
                 ) : !embedded ? (
                   <TouchableOpacity
                     testID="dm-close-btn"
                     accessibilityRole="button"
-                    accessibilityLabel="Close messages"
+                    accessibilityLabel={t('dm.closeMsgsAria')}
                     onPress={onClose}
                     style={[styles.closeBtn, { borderColor, backgroundColor: surfaceBg }]}
                   >
@@ -497,10 +499,10 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
               {(openConv.messages || []).length === 0 ? (
                 <View style={styles.emptyChatBox}>
                   <Text style={[styles.emptyChatTitle, { color: textColor }]}>
-                    Start chatting with {openConv.title}
+                    {t('dm.startChatWith', { title: openConv.title })}
                   </Text>
                   <Text style={[styles.emptyChatSub, { color: textMuted }]}>
-                    Send a message or share a live GPS pin below.
+                    {t('dm.emptyChatHint')}
                   </Text>
                 </View>
               ) : (
@@ -533,7 +535,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                             <Text style={styles.locationCardTitle}>{msg.attachment.placeName}</Text>
                           </View>
                           <Text style={styles.locationCardSub}>
-                            {msg.attachment.city || 'Location'} · GPS Pin
+                            {msg.attachment.city || t('dm.location')} · {t('dm.gpsPin')}
                           </Text>
                         </View>
                       )}
@@ -551,13 +553,13 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                             { color: seenByOther ? '#38BDF8' : '#94A3B8' },
                           ]}
                         >
-                          {m.deliveryStatus === 'FAILED'
-                            ? '! Failed'
-                            : m.deliveryStatus === 'SENDING'
-                            ? 'Sending...'
+                          {msg.deliveryStatus === 'FAILED'
+                            ? t('dm.failed')
+                            : msg.deliveryStatus === 'SENDING'
+                            ? t('dm.sending')
                             : seenByOther
-                            ? '✓✓ Read'
-                            : '✓ Sent'}
+                            ? t('dm.readReceipt')
+                            : t('dm.sentReceipt')}
                         </Text>
                       )}
                     </View>
@@ -570,12 +572,12 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                 if (remoteTyping && remoteTyping.isTyping && remoteTyping.userId !== currentUserId) {
                   return (
                     <Text style={[styles.typingText, { color: textMuted }]}>
-                      {remoteTyping.userName || 'Traveler'} is typing...
+                      {remoteTyping.userName || t('squadChat.traveler')} {t('dm.isTypingSuffix')}
                     </Text>
                   );
                 }
                 if (isTyping) {
-                  return <Text style={[styles.typingText, { color: textMuted }]}>Typing...</Text>;
+                  return <Text style={[styles.typingText, { color: textMuted }]}>{t('social.typing')}</Text>;
                 }
                 return null;
               })()}
@@ -594,7 +596,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                 }}
               >
                 <Text style={{ color: '#B91C1C', fontSize: 12, fontWeight: '700' }}>
-                  {chatError} (Tap to dismiss)
+                  {chatError} {t('dm.tapDismiss')}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -619,11 +621,11 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                     emitTypingStatus({
                       conversationId: openConv.id,
                       isTyping: nowTyping,
-                      userName: user?.fullName || 'Explorer',
+                      userName: user?.fullName || t('dm.explorer'),
                     });
                   }
                 }}
-                placeholder="Write a message..."
+                placeholder={t('dm.writeMsgPlaceholder')}
                 placeholderTextColor={textMuted}
                 style={[styles.input, { color: textColor, backgroundColor: surfaceBg, borderColor }]}
                 returnKeyType="send"
@@ -648,16 +650,16 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
             {/* Top Header */}
             <View style={[styles.header, { borderBottomColor: borderColor, backgroundColor: bg }]}>
               <View>
-                <Text style={[styles.headerTitle, { color: textColor }]}>Chats</Text>
+                <Text style={[styles.headerTitle, { color: textColor }]}>{t('social.chatsTitle')}</Text>
                 <Text style={[styles.headerSub, { color: textMuted }]}>
-                  Friends-only direct & squad messaging
+                  {t('social.friendsOnlySub')}
                 </Text>
               </View>
               {!embedded && (
                 <TouchableOpacity
                   testID="dm-close-btn"
                   accessibilityRole="button"
-                  accessibilityLabel="Close messages"
+                  accessibilityLabel={t('dm.closeMsgsAria')}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   onPress={onClose}
                   style={[styles.closeBtn, { borderColor, backgroundColor: surfaceBg }]}
@@ -670,13 +672,13 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
             {/* Segmented Pill Tabs: Chats | Friends | + New Group */}
             <View style={[styles.tabBar, { backgroundColor: bg, borderBottomColor: borderColor }]}>
               {[
-                { id: 'chats', label: `Chats (${validConversations.length})`, testID: 'dm-tab-chats' },
+                { id: 'chats', label: `${t('social.chatsTitle')} (${validConversations.length})`, testID: 'dm-tab-chats' },
                 {
                   id: 'friends',
-                  label: `Friends${incomingRequests.length > 0 ? ` (${incomingRequests.length})` : ''}`,
+                  label: `${t('dm.friendsTab')}${incomingRequests.length > 0 ? ` (${incomingRequests.length})` : ''}`,
                   testID: 'dm-tab-friends',
                 },
-                { id: 'group', label: '+ New Group', testID: 'dm-tab-group' },
+                { id: 'group', label: t('dm.newGroupTab'), testID: 'dm-tab-group' },
               ].map((tab) => {
                 const active = activeTab === tab.id;
                 return (
@@ -713,7 +715,9 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                     placeholder={
-                      activeTab === 'chats' ? 'Search conversations...' : 'Search travelers or friends...'
+                      activeTab === 'chats'
+                        ? t('dm.searchConvsPlaceholder')
+                        : t('dm.searchTravelersPlaceholder')
                     }
                     placeholderTextColor={textMuted}
                     style={[styles.searchInput, { color: textColor }]}
@@ -745,10 +749,10 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                       <LucideIcon name="message-circle" size={26} color={textMuted} />
                     </View>
                     <Text style={[styles.emptyChatTitle, { color: textColor }]}>
-                      No conversations yet
+                      {t('social.noConversations')}
                     </Text>
                     <Text style={[styles.emptyChatSub, { color: textMuted }]}>
-                      Connect with travelers in the Friends tab first. Once accepted, tap Chat to start messaging.
+                      {t('dm.noConvsHint')}
                     </Text>
                   </View>
                 ) : (
@@ -760,16 +764,17 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                     const seenByOther =
                       lastFromMe && (lastMsg.readBy || []).some((id) => id !== currentUserId);
                     const relTime = formatRelativeTime(
-                      lastMsg?.createdAt || conv.lastMessageAt || conv.createdAt
+                      lastMsg?.createdAt || conv.lastMessageAt || conv.createdAt,
+                      t
                     );
 
-                    let previewText = 'Start a conversation';
+                    let previewText = t('dm.startConv');
                     if (lastMsg) {
                       const rawBody =
                         lastMsg.type === 'LOCATION_CARD'
-                          ? 'Sent a location pin.'
-                          : lastMsg.content || 'Sent an attachment.';
-                      previewText = lastFromMe ? `You: ${rawBody}` : rawBody;
+                          ? t('dm.sentPinPreview')
+                          : lastMsg.content || t('dm.sentAttachmentPreview');
+                      previewText = lastFromMe ? `${t('squadChat.you')}: ${rawBody}` : rawBody;
                     }
 
                     return (
@@ -777,7 +782,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                         key={conv.id}
                         testID={`dm-conv-row-${conv.id}`}
                         accessibilityRole="button"
-                        accessibilityLabel={`Conversation with ${conv.title}`}
+                        accessibilityLabel={t('dm.convWithAria', { title: conv.title })}
                         style={styles.inboxRow}
                         onPress={() => handleOpenInboxRow(conv)}
                         activeOpacity={0.72}
@@ -847,7 +852,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                 {incomingRequests.length > 0 && (
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: textMuted }]}>
-                      INCOMING FRIEND REQUESTS ({incomingRequests.length})
+                      {t('dm.incomingRequestsUpper')} ({incomingRequests.length})
                     </Text>
                     {incomingRequests.map((req) => {
                       const displayName = req.requesterName || req.requesterEmail || 'Traveler';
@@ -889,14 +894,18 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                               style={[styles.actionSmallBtn, { backgroundColor: accentBg }]}
                               onPress={() => acceptFriendRequest(req.requesterId)}
                             >
-                              <Text style={[styles.actionSmallText, { color: accentText }]}>Accept</Text>
+                              <Text style={[styles.actionSmallText, { color: accentText }]}>
+                                {t('dm.accept')}
+                              </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                               testID={`dm-decline-friend-${req.requesterId}`}
                               style={[styles.actionSmallBtn, { backgroundColor: bg, borderWidth: 1, borderColor }]}
                               onPress={() => declineFriendRequest(req.requesterId)}
                             >
-                              <Text style={[styles.actionSmallText, { color: textMuted }]}>Decline</Text>
+                              <Text style={[styles.actionSmallText, { color: textMuted }]}>
+                                {t('dm.decline')}
+                              </Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -908,11 +917,11 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                 {/* Accepted Friends (ONLY group allowed to open Chat!) */}
                 <View style={styles.sectionBlock}>
                   <Text style={[styles.sectionTitle, { color: textMuted }]}>
-                    FRIENDS ({friendsList.length})
+                    {t('dm.friendsUpper')} ({friendsList.length})
                   </Text>
                   {friendsList.length === 0 ? (
                     <Text style={[styles.emptyHint, { color: textMuted }]}>
-                      No friends yet. Send a friend request below — once accepted, you can chat anytime.
+                      {t('dm.noFriendsHint')}
                     </Text>
                   ) : (
                     friendsList.map((u) => (
@@ -942,7 +951,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                               {u.fullName || u.email}
                             </Text>
                             <Text style={[styles.contactSub, { color: textMuted }]} numberOfLines={1}>
-                              Friend · Connected
+                              {t('dm.friendConnected')}
                             </Text>
                           </View>
                         </TouchableOpacity>
@@ -952,14 +961,18 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                             style={[styles.actionSmallBtn, { backgroundColor: accentBg }]}
                             onPress={() => handleOpenFriendChat(u)}
                           >
-                            <Text style={[styles.actionSmallText, { color: accentText }]}>Chat</Text>
+                            <Text style={[styles.actionSmallText, { color: accentText }]}>
+                              {t('dm.chatBtn')}
+                            </Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             testID={`dm-unfriend-${u.id}`}
                             style={[styles.actionSmallBtn, { backgroundColor: bg, borderWidth: 1, borderColor }]}
                             onPress={() => cancelOrRemoveFriend(u.id)}
                           >
-                            <Text style={[styles.actionSmallText, { color: textMuted }]}>Remove</Text>
+                            <Text style={[styles.actionSmallText, { color: textMuted }]}>
+                              {t('dm.removeBtn')}
+                            </Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -971,7 +984,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                 {pendingSentList.length > 0 && (
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: textMuted }]}>
-                      SENT REQUESTS ({pendingSentList.length})
+                      {t('dm.sentRequestsUpper')} ({pendingSentList.length})
                     </Text>
                     {pendingSentList.map((u) => (
                       <View
@@ -1000,7 +1013,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                               {u.fullName || u.email}
                             </Text>
                             <Text style={[styles.contactSub, { color: textMuted }]} numberOfLines={1}>
-                              Requested
+                              {t('dm.requested')}
                             </Text>
                           </View>
                         </TouchableOpacity>
@@ -1009,7 +1022,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                           style={[styles.actionSmallBtn, { backgroundColor: bg, borderWidth: 1, borderColor }]}
                           onPress={() => cancelOrRemoveFriend(u.id)}
                         >
-                          <Text style={[styles.actionSmallText, { color: textMuted }]}>Cancel</Text>
+                          <Text style={[styles.actionSmallText, { color: textMuted }]}>{t('otp.cancel')}</Text>
                         </TouchableOpacity>
                       </View>
                     ))}
@@ -1019,11 +1032,11 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                 {/* Discover Travelers (STRICTLY Add Friend ONLY — NO direct Chat button) */}
                 <View style={styles.sectionBlock}>
                   <Text style={[styles.sectionTitle, { color: textMuted }]}>
-                    DISCOVER TRAVELERS ({discoverList.length})
+                    {t('dm.discoverUpper')} ({discoverList.length})
                   </Text>
                   {discoverList.length === 0 ? (
                     <Text style={[styles.emptyHint, { color: textMuted }]}>
-                      No new travelers found.
+                      {t('dm.noNewTravelers')}
                     </Text>
                   ) : (
                     discoverList.map((u) => (
@@ -1053,7 +1066,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                               {u.fullName || u.email}
                             </Text>
                             <Text style={[styles.contactSub, { color: textMuted }]} numberOfLines={1}>
-                              Nomadix Traveler · Tap to connect
+                              {t('dm.tapToConnect')}
                             </Text>
                           </View>
                         </TouchableOpacity>
@@ -1063,7 +1076,9 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                             style={[styles.actionSmallBtn, { backgroundColor: accentBg }]}
                             onPress={() => sendFriendRequest(u.id)}
                           >
-                            <Text style={[styles.actionSmallText, { color: accentText }]}>+ Add Friend</Text>
+                            <Text style={[styles.actionSmallText, { color: accentText }]}>
+                              {t('dm.addFriendBtn')}
+                            </Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             testID={`dm-report-user-${u.id}`}
@@ -1077,7 +1092,9 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                               })
                             }
                           >
-                            <Text style={[styles.actionSmallText, { color: '#F59E0B' }]}>Report</Text>
+                            <Text style={[styles.actionSmallText, { color: '#F59E0B' }]}>
+                              {t('dm.reportBtn')}
+                            </Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -1090,7 +1107,9 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
             {/* TAB 3: NEW GROUP CHAT (Accepted Friends Only — Min 2 Friends) */}
             {activeTab === 'group' && (
               <ScrollView style={styles.messagesScroll} contentContainerStyle={styles.friendsContent}>
-                <Text style={[styles.sectionTitle, { color: textMuted }]}>GROUP NAME</Text>
+                <Text style={[styles.sectionTitle, { color: textMuted }]}>
+                  {t('dm.groupNameUpper')}
+                </Text>
                 <TextInput
                   testID="dm-group-title-input"
                   style={[
@@ -1099,17 +1118,17 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                   ]}
                   value={groupTitle}
                   onChangeText={setGroupTitle}
-                  placeholder="e.g. Da Nang Summer Crew"
+                  placeholder={t('dm.groupPlaceholder')}
                   placeholderTextColor={textMuted}
                 />
 
                 <Text style={[styles.sectionTitle, { color: textMuted, marginTop: 14 }]}>
-                  SELECT FRIENDS (MIN 2 FRIENDS · {selectedGroupIds.length} SELECTED)
+                  {t('dm.selectFriendsUpper', { count: selectedGroupIds.length })}
                 </Text>
 
                 {allFriends.length < 2 ? (
                   <Text style={[styles.emptyHint, { color: textMuted }]}>
-                    You need at least 2 accepted friends to create a group chat. Add friends in the Friends tab first.
+                    {t('dm.needFriendsForGroup')}
                   </Text>
                 ) : (
                   allFriends.map((u) => {
@@ -1164,7 +1183,7 @@ export default function DirectMessageModal({ visible = true, onClose, embedded =
                   onPress={handleCreateGroup}
                 >
                   <Text style={[styles.createGroupBtnText, { color: accentText }]}>
-                    Create Group Chat ({selectedGroupIds.length + 1} members)
+                    {t('dm.createGroupBtn', { count: selectedGroupIds.length + 1 })}
                   </Text>
                 </TouchableOpacity>
               </ScrollView>

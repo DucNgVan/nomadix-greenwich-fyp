@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 import CalendarPickerModal from '../common/CalendarPickerModal';
 import { colors } from '../../theme/colors';
@@ -19,29 +20,30 @@ import { colors } from '../../theme/colors';
 const { height } = Dimensions.get('window');
 
 const POPULAR_CITIES = [
-  { id: 'paris', name: 'Paris', country: 'France', fullName: 'Paris, France' },
-  { id: 'tokyo', name: 'Tokyo', country: 'Japan', fullName: 'Tokyo, Japan' },
-  { id: 'newyork', name: 'New York', country: 'USA', fullName: 'New York, USA' },
-  { id: 'london', name: 'London', country: 'UK', fullName: 'London, UK' },
-  { id: 'rome', name: 'Rome', country: 'Italy', fullName: 'Rome, Italy' },
-  { id: 'danang', name: 'Da Nang', country: 'Vietnam', fullName: 'Da Nang, Vietnam' },
-  { id: 'hoian', name: 'Hoi An', country: 'Vietnam', fullName: 'Hoi An, Vietnam' },
-  { id: 'hanoi', name: 'Hanoi', country: 'Vietnam', fullName: 'Hanoi, Vietnam' },
+  { id: 'paris', name: 'Paris', country: 'France', fullName: 'Paris, France', fullNameVi: 'Paris, Pháp' },
+  { id: 'tokyo', name: 'Tokyo', country: 'Japan', fullName: 'Tokyo, Japan', fullNameVi: 'Tokyo, Nhật Bản' },
+  { id: 'newyork', name: 'New York', country: 'USA', fullName: 'New York, USA', fullNameVi: 'New York, Hoa Kỳ' },
+  { id: 'london', name: 'London', country: 'UK', fullName: 'London, UK', fullNameVi: 'London, Vương quốc Anh' },
+  { id: 'rome', name: 'Rome', country: 'Italy', fullName: 'Rome, Italy', fullNameVi: 'Rome, Ý' },
+  { id: 'danang', name: 'Da Nang', country: 'Vietnam', fullName: 'Da Nang, Vietnam', fullNameVi: 'Đà Nẵng, Việt Nam' },
+  { id: 'hoian', name: 'Hoi An', country: 'Vietnam', fullName: 'Hoi An, Vietnam', fullNameVi: 'Hội An, Việt Nam' },
+  { id: 'hanoi', name: 'Hanoi', country: 'Vietnam', fullName: 'Hanoi, Vietnam', fullNameVi: 'Hà Nội, Việt Nam' },
 ];
 
 const INTERESTS = [
-  { id: 'history', label: 'History', icon: 'landmark' },
-  { id: 'nature', label: 'Nature', icon: 'tree' },
-  { id: 'architecture', label: 'Architecture', icon: 'building' },
-  { id: 'shopping', label: 'Shopping', icon: 'shopping-bag' },
-  { id: 'art', label: 'Art', icon: 'palette' },
-  { id: 'beaches', label: 'Beaches', icon: 'umbrella' },
-  { id: 'adventure', label: 'Adventure', icon: 'compass' },
-  { id: 'local-culture', label: 'Local Culture', icon: 'users' },
+  { id: 'history', label: 'History', labelVi: 'Lịch sử', icon: 'landmark' },
+  { id: 'nature', label: 'Nature', labelVi: 'Thiên nhiên', icon: 'tree' },
+  { id: 'architecture', label: 'Architecture', labelVi: 'Kiến trúc', icon: 'building' },
+  { id: 'shopping', label: 'Shopping', labelVi: 'Mua sắm', icon: 'shopping-bag' },
+  { id: 'art', label: 'Art', labelVi: 'Nghệ thuật', icon: 'palette' },
+  { id: 'beaches', label: 'Beaches', labelVi: 'Biển đảo', icon: 'umbrella' },
+  { id: 'adventure', label: 'Adventure', labelVi: 'Khám phá', icon: 'compass' },
+  { id: 'local-culture', label: 'Local Culture', labelVi: 'Văn hóa bản địa', icon: 'users' },
 ];
 
 export default function NewTripModal({ visible, onClose, onCreateTrip }) {
   const { colors: themeColors, mode } = useThemeStore();
+  const { language } = useT();
   const isDark = mode === 'dark';
 
   const [selectedCity, setSelectedCity] = useState(null);
@@ -74,13 +76,18 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
     setErrorBanner('');
   };
 
-  const filteredCities = POPULAR_CITIES.filter((c) =>
-    c.fullName.toLowerCase().includes(citySearchQuery.trim().toLowerCase())
-  );
+  const filteredCities = POPULAR_CITIES.filter((c) => {
+    const q = citySearchQuery.trim().toLowerCase();
+    return c.fullName.toLowerCase().includes(q) || c.fullNameVi.toLowerCase().includes(q);
+  });
 
   const handleSubmit = () => {
     if (!selectedCity) {
-      setErrorBanner('Please select destination city');
+      setErrorBanner(
+        language === 'vi'
+          ? 'Vui lòng chọn thành phố điểm đến'
+          : 'Please select destination city'
+      );
       return;
     }
     const days = parseInt(daysCount, 10) || 3;
@@ -151,7 +158,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
               { color: isDark ? '#FFFFFF' : '#0F172A' },
             ]}
           >
-            New Trip
+            {language === 'vi' ? 'Chuyến đi mới' : 'New Trip'}
           </Text>
           <View style={{ width: 40 }} />
         </View>
@@ -163,7 +170,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
         >
           {/* Destination Selector */}
           <Text style={[styles.fieldLabel, { color: themeColors.textMuted }]}>
-            WHERE TO?
+            {language === 'vi' ? 'ĐI ĐÂU?' : 'WHERE TO?'}
           </Text>
           <TouchableOpacity
             testID="newtrip-destination-picker"
@@ -190,7 +197,13 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                   },
                 ]}
               >
-                {selectedCity ? selectedCity.fullName : 'Where to?'}
+                {selectedCity
+                  ? language === 'vi'
+                    ? selectedCity.fullNameVi
+                    : selectedCity.fullName
+                  : language === 'vi'
+                  ? 'Bạn muốn đi đâu?'
+                  : 'Where to?'}
               </Text>
             </View>
             <LucideIcon
@@ -207,7 +220,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
               { color: themeColors.textMuted, marginTop: 18 },
             ]}
           >
-            NUMBER OF DAYS
+            {language === 'vi' ? 'SỐ NGÀY ĐI' : 'NUMBER OF DAYS'}
           </Text>
           <View
             style={[
@@ -225,7 +238,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                 styles.textInputStyle,
                 { color: isDark ? '#FFFFFF' : '#0F172A' },
               ]}
-              placeholder="e.g. 5 days"
+              placeholder={language === 'vi' ? 'VD: 5 ngày' : 'e.g. 5 days'}
               placeholderTextColor={themeColors.textMuted}
               value={daysCount}
               onChangeText={setDaysCount}
@@ -240,7 +253,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
               { color: themeColors.textMuted, marginTop: 18 },
             ]}
           >
-            START DATE
+            {language === 'vi' ? 'NGÀY KHỞI HÀNH' : 'START DATE'}
           </Text>
           <TouchableOpacity
             testID="newtrip-start-date-picker"
@@ -266,7 +279,11 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                   },
                 ]}
               >
-                {startDate ? startDate : 'Optional — pick a date'}
+                {startDate
+                  ? startDate
+                  : language === 'vi'
+                  ? 'Không bắt buộc — chọn ngày'
+                  : 'Optional — pick a date'}
               </Text>
             </View>
             <LucideIcon
@@ -283,7 +300,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
               { color: themeColors.textMuted, marginTop: 18 },
             ]}
           >
-            SCHEDULE
+            {language === 'vi' ? 'KHUNG GIỜ HOẠT ĐỘNG' : 'SCHEDULE'}
           </Text>
           <View style={styles.scheduleRow}>
             <View
@@ -312,7 +329,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
             <Text
               style={[styles.scheduleToText, { color: themeColors.textMuted }]}
             >
-              to
+              {language === 'vi' ? 'đến' : 'to'}
             </Text>
 
             <View
@@ -346,7 +363,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
               { color: themeColors.textMuted, marginTop: 18 },
             ]}
           >
-            WHAT ARE YOU INTO?
+            {language === 'vi' ? 'BẠN THÍCH TRẢI NGHIỆM GÌ?' : 'WHAT ARE YOU INTO?'}
           </Text>
           <View style={styles.interestsWrap}>
             {INTERESTS.map((item) => {
@@ -385,7 +402,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                       },
                     ]}
                   >
-                    {item.label}
+                    {language === 'vi' ? item.labelVi : item.label}
                   </Text>
                 </TouchableOpacity>
               );
@@ -399,7 +416,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
               { color: themeColors.textMuted, marginTop: 18 },
             ]}
           >
-            PLACE OF STAY
+            {language === 'vi' ? 'NƠI LƯU TRÚ' : 'PLACE OF STAY'}
           </Text>
           <View
             style={[
@@ -417,14 +434,20 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                 styles.textInputStyle,
                 { color: isDark ? '#FFFFFF' : '#0F172A' },
               ]}
-              placeholder="e.g. Khai Tri Hotel or apartment address"
+              placeholder={
+                language === 'vi'
+                  ? 'VD: Khách sạn Khải Trí hoặc địa chỉ căn hộ'
+                  : 'e.g. Khai Tri Hotel or apartment address'
+              }
               placeholderTextColor={themeColors.textMuted}
               value={stayAddress}
               onChangeText={setStayAddress}
             />
           </View>
           <Text style={[styles.fieldHint, { color: themeColors.textMuted }]}>
-            Your daily starting point for travel.
+            {language === 'vi'
+              ? 'Điểm xuất phát mỗi ngày trong lịch trình.'
+              : 'Your daily starting point for travel.'}
           </Text>
 
           {errorBanner ? (
@@ -439,7 +462,9 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
             activeOpacity={0.88}
           >
             <LucideIcon name="sparkles" size={18} color="#FFFFFF" />
-            <Text style={styles.createTripBtnText}>Create Trip</Text>
+            <Text style={styles.createTripBtnText}>
+              {language === 'vi' ? 'Tạo chuyến đi' : 'Create Trip'}
+            </Text>
           </TouchableOpacity>
         </ScrollView>
 
@@ -473,7 +498,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                     { color: isDark ? '#FFFFFF' : '#0F172A' },
                   ]}
                 >
-                  Select City
+                  {language === 'vi' ? 'Chọn thành phố' : 'Select City'}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setCitySheetVisible(false)}
@@ -508,7 +533,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                     styles.citySearchInput,
                     { color: isDark ? '#FFFFFF' : '#0F172A' },
                   ]}
-                  placeholder="Search cities..."
+                  placeholder={language === 'vi' ? 'Tìm kiếm thành phố...' : 'Search cities...'}
                   placeholderTextColor={themeColors.textMuted}
                   value={citySearchQuery}
                   onChangeText={setCitySearchQuery}
@@ -531,7 +556,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                         styles.sheetTabPillTextActive,
                     ]}
                   >
-                    ⏱ Recent
+                    {language === 'vi' ? '⏱ Gần đây' : '⏱ Recent'}
                   </Text>
                 </TouchableOpacity>
 
@@ -549,7 +574,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                         styles.sheetTabPillTextActive,
                     ]}
                   >
-                    ⭐ Popular
+                    {language === 'vi' ? '⭐ Phổ biến' : '⭐ Popular'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -560,7 +585,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                   { color: themeColors.textMuted },
                 ]}
               >
-                POPULAR DESTINATIONS
+                {language === 'vi' ? 'ĐIỂM ĐẾN PHỔ BIẾN' : 'POPULAR DESTINATIONS'}
               </Text>
 
               <ScrollView
@@ -588,7 +613,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
                           { color: isDark ? '#FFFFFF' : '#0F172A' },
                         ]}
                       >
-                        {city.fullName}
+                        {language === 'vi' ? city.fullNameVi : city.fullName}
                       </Text>
                     </View>
                     <LucideIcon
@@ -612,7 +637,7 @@ export default function NewTripModal({ visible, onClose, onCreateTrip }) {
             setErrorBanner('');
           }}
           onClose={() => setIsDatePickerVisible(false)}
-          title="Select Start Date"
+          title={language === 'vi' ? 'Chọn ngày khởi hành' : 'Select Start Date'}
           minDate={new Date().toISOString().split('T')[0]}
           testID="newtrip-calendar-modal"
         />

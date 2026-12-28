@@ -16,12 +16,18 @@ import { useMemoryStore } from '../../stores/memory.store';
 import { usePlacesStore } from '../../stores/places.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT, translateCategoryBadge } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 
-const MEMORY_CATEGORIES = ['Sights', 'Drinks', 'Restaurant'];
+const MEMORY_CATEGORIES = [
+  { id: 'Sights', labelVi: 'Danh lam' },
+  { id: 'Drinks', labelVi: 'Đồ uống' },
+  { id: 'Restaurant', labelVi: 'Nhà hàng' },
+];
 
 export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
   const { mode } = useThemeStore();
+  const { t, language } = useT();
   const isDark = mode === 'dark';
   const authUser = useAuthStore((s) => s.user);
   const tripId = trip?.id || trip?._id || 'default-trip';
@@ -51,7 +57,12 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm && perm.status !== 'granted' && !perm.granted) {
-        Alert.alert('Location Permission', 'Please enable GPS permission to tag real locations.');
+        Alert.alert(
+          language === 'vi' ? 'Quyền vị trí' : 'Location Permission',
+          language === 'vi'
+            ? 'Vui lòng cấp quyền GPS để gắn tọa độ địa điểm thực.'
+            : 'Please enable GPS permission to tag real locations.'
+        );
         setIsFetchingGps(false);
         return null;
       }
@@ -61,7 +72,8 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
       const lat = Number(pos?.coords?.latitude?.toFixed(4));
       const lng = Number(pos?.coords?.longitude?.toFixed(4));
 
-      let locationName = trip?.destinationCity || 'Current GPS Location';
+      let locationName =
+        trip?.destinationCity || (language === 'vi' ? 'Vị trí GPS hiện tại' : 'Current GPS Location');
       let address = `${lat}, ${lng}`;
       try {
         const geos = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
@@ -87,7 +99,12 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (perm && perm.status !== 'granted' && !perm.granted) {
-        Alert.alert('Camera Permission', 'Please allow camera access to capture travel memories.');
+        Alert.alert(
+          language === 'vi' ? 'Quyền Camera' : 'Camera Permission',
+          language === 'vi'
+            ? 'Vui lòng cho phép truy cập camera để chụp ảnh kỷ niệm.'
+            : 'Please allow camera access to capture travel memories.'
+        );
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
@@ -106,7 +123,12 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (perm && perm.status !== 'granted' && !perm.granted) {
-        Alert.alert('Photos Permission', 'Please allow photo library access to pick images.');
+        Alert.alert(
+          language === 'vi' ? 'Quyền Thư viện ảnh' : 'Photos Permission',
+          language === 'vi'
+            ? 'Vui lòng cho phép truy cập thư viện ảnh để chọn hình.'
+            : 'Please allow photo library access to pick images.'
+        );
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -124,13 +146,13 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
   const handleSaveMemory = async () => {
     if (!photoUri && !note.trim() && !photoTitle.trim()) return;
     const loc = gpsLocation || {
-      locationName: trip?.destinationCity || 'Vietnam',
+      locationName: trip?.destinationCity || (language === 'vi' ? 'Việt Nam' : 'Vietnam'),
       address: trip?.destinationCity || '',
       lat: null,
       lng: null,
     };
 
-    const authorName = authUser?.fullName || authUser?.email || 'You';
+    const authorName = authUser?.fullName || authUser?.email || (language === 'vi' ? 'Bạn' : 'You');
 
     await addMemory(tripId, {
       authorId: authUser?.id || 'u-me',
@@ -157,7 +179,7 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
         address: loc.address,
         lat: loc.lat,
         lng: loc.lng,
-        authorName: 'Anonymous Verified Traveler',
+        authorName: language === 'vi' ? 'Du khách ẩn danh đã xác thực' : 'Anonymous Verified Traveler',
       });
     }
 
@@ -168,7 +190,11 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
     setAllowAnonymousPoiPhoto(false);
     setSaveMessage(
       allowAnonymousPoiPhoto
-        ? 'Private memory saved + anonymous POI photo verified for map & AI.'
+        ? language === 'vi'
+          ? 'Đã lưu kỷ niệm riêng tư + xác thực ảnh địa điểm ẩn danh cho bản đồ & AI.'
+          : 'Private memory saved + anonymous POI photo verified for map & AI.'
+        : language === 'vi'
+        ? 'Đã lưu kỷ niệm riêng tư (Chỉ nhóm).'
         : 'Private memory saved (Squad Only).'
     );
     setTimeout(() => setSaveMessage(''), 2500);
@@ -218,9 +244,13 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
           </View>
         </View>
 
-        <Text style={styles.heroCaptureTitle}>Add photos for this memory</Text>
+        <Text style={styles.heroCaptureTitle}>
+          {language === 'vi' ? 'Thêm ảnh cho kỷ niệm này' : 'Add photos for this memory'}
+        </Text>
         <Text style={styles.heroCaptureSubtitle}>
-          Capture now or pick from library. Each photo has its own title, description, and real GPS spot.
+          {language === 'vi'
+            ? 'Chụp ngay hoặc chọn từ thư viện. Mỗi ảnh có tiêu đề, mô tả và vị trí GPS thực.'
+            : 'Capture now or pick from library. Each photo has its own title, description, and real GPS spot.'}
         </Text>
 
         <TouchableOpacity
@@ -235,7 +265,13 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
             <LucideIcon name="map-pin" size={13} color="#34D399" />
           )}
           <Text style={styles.heroGpsPillText}>
-            {gpsLocation ? 'Refresh GPS Location' : 'Tag Real GPS Location'}
+            {gpsLocation
+              ? language === 'vi'
+                ? 'Cập nhật vị trí GPS'
+                : 'Refresh GPS Location'
+              : language === 'vi'
+              ? 'Gắn vị trí GPS thực'
+              : 'Tag Real GPS Location'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -295,7 +331,11 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
               color: textColor,
             },
           ]}
-          placeholder="Title for this photo (e.g. Sunset at Sơn Trà Marina)..."
+          placeholder={
+            language === 'vi'
+              ? 'Tiêu đề ảnh (VD: Hoàng hôn ở Sơn Trà Marina)...'
+              : 'Title for this photo (e.g. Sunset at Sơn Trà Marina)...'
+          }
           placeholderTextColor={mutedColor}
           value={photoTitle}
           onChangeText={setPhotoTitle}
@@ -312,7 +352,11 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
               color: textColor,
             },
           ]}
-          placeholder="Write a description or note about this moment, food, or view..."
+          placeholder={
+            language === 'vi'
+              ? 'Viết mô tả hoặc ghi chú về khoảnh khắc, món ăn, cảnh đẹp này...'
+              : 'Write a description or note about this moment, food, or view...'
+          }
           placeholderTextColor={mutedColor}
           value={note}
           onChangeText={setNote}
@@ -322,11 +366,11 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
         {/* Category Pills: Sights | Drinks | Restaurant (OnDetour Tier 3 taxonomy) */}
         <View style={styles.categoryRow}>
           {MEMORY_CATEGORIES.map((cat) => {
-            const active = category === cat;
+            const active = category === cat.id;
             return (
               <TouchableOpacity
-                key={cat}
-                testID={`memory-category-${cat}`}
+                key={cat.id}
+                testID={`memory-category-${cat.id}`}
                 style={[
                   styles.categoryPill,
                   {
@@ -334,7 +378,7 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
                     borderColor: active ? accentBg : borderColor,
                   },
                 ]}
-                onPress={() => setCategory(cat)}
+                onPress={() => setCategory(cat.id)}
                 activeOpacity={0.8}
               >
                 <Text
@@ -343,7 +387,7 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
                     { color: active ? accentText : textColor },
                   ]}
                 >
-                  {cat}
+                  {language === 'vi' ? cat.labelVi : cat.id}
                 </Text>
               </TouchableOpacity>
             );
@@ -371,7 +415,9 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
                 {allowAnonymousPoiPhoto && <Text style={styles.ugcCheckmark}>✓</Text>}
               </View>
               <Text style={[styles.ugcToggleLabel, { color: mutedColor }]}>
-                Allow anonymous place photo (GPS + timestamp) for live map &amp; AI
+                {language === 'vi'
+                  ? 'Cho phép ảnh địa điểm ẩn danh (GPS + thời gian) hỗ trợ bản đồ & AI'
+                  : 'Allow anonymous place photo (GPS + timestamp) for live map & AI'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -394,7 +440,7 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
                 { color: canSave ? accentText : mutedColor },
               ]}
             >
-              Save Memory
+              {language === 'vi' ? 'Lưu kỷ niệm' : 'Save Memory'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -407,7 +453,9 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
       {/* Saved Trip Memories Journal + Privacy & Web Recap Link CTA */}
       <View style={[styles.listHeader, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
         <Text style={[styles.listTitle, { color: textColor }]}>
-          Private Group Memories ({memories.length})
+          {language === 'vi'
+            ? `Kỷ niệm riêng tư của nhóm (${memories.length})`
+            : `Private Group Memories (${memories.length})`}
         </Text>
         {typeof onOpenPrivacyModal === 'function' ? (
           <TouchableOpacity
@@ -423,7 +471,7 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
             }}
           >
             <Text style={{ fontSize: 11.5, fontWeight: '800', color: textColor }}>
-              Privacy &amp; Web Recap
+              {language === 'vi' ? 'Quyền riêng tư & Tóm tắt Web' : 'Privacy & Web Recap'}
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -445,16 +493,21 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.memAuthor, { color: textColor }]}>{mem.authorName}</Text>
                 <Text style={[styles.memDate, { color: mutedColor }]}>
-                  {new Date(mem.createdAt || Date.now()).toLocaleDateString('en-GB', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
+                  {new Date(mem.createdAt || Date.now()).toLocaleDateString(
+                    language === 'vi' ? 'vi-VN' : 'en-GB',
+                    {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    }
+                  )}
                 </Text>
               </View>
               {mem.category ? (
                 <View style={[styles.memCategoryBadge, { borderColor }]}>
-                  <Text style={[styles.memCategoryText, { color: textColor }]}>{mem.category}</Text>
+                  <Text style={[styles.memCategoryText, { color: textColor }]}>
+                    {language === 'vi' ? translateCategoryBadge(mem.category, t) : mem.category}
+                  </Text>
                 </View>
               ) : null}
               <TouchableOpacity
@@ -488,9 +541,15 @@ export default function TripMemoriesTab({ trip, onOpenPrivacyModal }) {
                   ]}
                 >
                   {mem.allowAnonymousPoiPhoto
-                    ? 'POI Verified • Revoke'
+                    ? language === 'vi'
+                      ? 'Đã xác thực POI • Thu hồi'
+                      : 'POI Verified • Revoke'
                     : mem.visibility === 'PUBLIC_BLUEPRINT'
-                    ? 'Blueprint • Revoke'
+                    ? language === 'vi'
+                      ? 'Lộ trình công khai • Thu hồi'
+                      : 'Blueprint • Revoke'
+                    : language === 'vi'
+                    ? 'Riêng tư'
                     : 'Private'}
                 </Text>
               </TouchableOpacity>

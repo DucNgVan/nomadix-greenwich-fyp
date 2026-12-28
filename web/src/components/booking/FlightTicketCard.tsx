@@ -3,9 +3,21 @@ import { Briefcase, Plane } from 'lucide-react';
 import { UnifiedFlight } from '../../stores/booking.store';
 import { getCityNameByIata } from '../../data/airports';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 
-export function normalizeEnglishFlightCopy(text?: string | null): string {
+export function normalizeEnglishFlightCopy(
+  text?: string | null,
+  lang: 'en' | 'vi' = 'en'
+): string {
   if (!text || typeof text !== 'string') return '';
+  if (lang === 'vi') {
+    return text
+      .replace(/checked bags?/gi, 'kiện ký gửi')
+      .replace(/checked/gi, 'ký gửi')
+      .replace(/carry-ons?/gi, 'kiện xách tay')
+      .replace(/Self-transfer baggage\s*\(Manual\)/gi, 'Tự chuyển hành lý (Thủ công)')
+      .replace(/Automatic baggage transfer/gi, 'Chuyển hành lý tự động');
+  }
   return text
     .replace(/kiện ký gửi/gi, 'checked bag')
     .replace(/ký gửi/gi, 'checked')
@@ -15,11 +27,11 @@ export function normalizeEnglishFlightCopy(text?: string | null): string {
     .replace(/Chuyển hành lý tự động/gi, 'Automatic baggage transfer');
 }
 
-function formatDuration(mins = 0): string {
+function formatDuration(mins = 0, isVi = false): string {
   const safe = Math.max(0, Number(mins) || 0);
   const h = Math.floor(safe / 60);
   const m = safe % 60;
-  return `${h}h ${m}m`;
+  return isVi ? `${h}g ${m}p` : `${h}h ${m}m`;
 }
 
 function formatClock(iso = ''): string {
@@ -30,13 +42,26 @@ function formatClock(iso = ''): string {
   return d.toISOString().slice(11, 16);
 }
 
-function formatStubDate(iso = ''): string {
-  if (!iso) return 'FLEXIBLE';
+function formatStubDate(iso = '', isVi = false): string {
+  if (!iso) return isVi ? 'LINH HOẠT' : 'FLEXIBLE';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'UPCOMING';
+  if (Number.isNaN(d.getTime())) return isVi ? 'SẮP TỚI' : 'UPCOMING';
+  if (isVi) {
+    const daysVi = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    return `${daysVi[d.getUTCDay()]} ${d.getUTCDate()} TH${d.getUTCMonth() + 1}`;
+  }
   const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+}
+
+function localizeCabinLabel(cabin: string, isVi: boolean): string {
+  const norm = String(cabin || 'ECONOMY').toUpperCase();
+  if (!isVi) return norm;
+  if (norm.includes('FIRST')) return 'HẠNG NHẤT';
+  if (norm.includes('BUSINESS')) return 'THƯƠNG GIA';
+  if (norm.includes('PREMIUM')) return 'PHỔ THÔNG ĐẶC BIỆT';
+  return 'PHỔ THÔNG';
 }
 
 function FlightFareAmount({ amount, currency }: { amount?: number; currency?: string }) {
@@ -53,6 +78,8 @@ interface Props {
 }
 
 export default function FlightTicketCard({ flight, onSelect }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const [logoFailed, setLogoFailed] = useState(false);
 
   const carrierCode = (
@@ -64,24 +91,35 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
   const aircraft = flight.aircraft || 'Airbus A321';
   const isDirect = flight.stops === 0;
   const stopsLabel = isDirect
-    ? 'Direct'
-    : `${flight.stops} stop${flight.stops > 1 ? 's' : ''}${
+    ? isVi
+      ? 'Bay thẳng'
+      : 'Direct'
+    : `${flight.stops} ${isVi ? 'điểm dừng' : `stop${flight.stops > 1 ? 's' : ''}`}${
         flight.layoverAirports?.length ? ` · ${flight.layoverAirports.join(', ')}` : ''
       }`;
-  const stubDate = formatStubDate(flight.departureTime);
+  const stubDate = formatStubDate(flight.departureTime, isVi);
   const originCity = flight.originCity || getCityNameByIata(flight.origin);
   const destCity = flight.destinationCity || getCityNameByIata(flight.destination);
-  const cabin = (flight.cabinClass || 'ECONOMY').toUpperCase();
+  const cabin = localizeCabinLabel(flight.cabinClass || 'ECONOMY', isVi);
   const seatsLeft = Number(flight.seatsLeft || 30);
   const baggage = normalizeEnglishFlightCopy(
-    flight.baggageSummary || '1 checked bag (20kg) • 1 carry-on (7kg)'
+    flight.baggageSummary ||
+      (isVi
+        ? '1 kiện ký gửi (20kg) • 1 kiện xách tay (7kg)'
+        : '1 checked bag (20kg) • 1 carry-on (7kg)'),
+    language
   );
   const transferText = !isDirect
     ? normalizeEnglishFlightCopy(
         flight.baggageTransfer ||
           (flight.baggageTransferType === 'manual'
-            ? 'Self-transfer baggage (Manual)'
-            : 'Automatic baggage transfer')
+            ? isVi
+              ? 'Tự chuyển hành lý (Thủ công)'
+              : 'Self-transfer baggage (Manual)'
+            : isVi
+            ? 'Chuyển hành lý tự động'
+            : 'Automatic baggage transfer'),
+        language
       )
     : '';
 
@@ -146,7 +184,7 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-5">
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                FROM
+                {isVi ? 'ĐIỂM ĐI' : 'FROM'}
               </div>
               <div className="text-2xl sm:text-[28px] font-black tracking-tight leading-none mt-0.5 text-[#0E1B2C] dark:text-white">
                 {flight.origin}
@@ -161,7 +199,7 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
 
             <div className="flex flex-col items-center px-1">
               <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300 mb-1.5">
-                {formatDuration(flight.durationMinutes)}
+                {formatDuration(flight.durationMinutes, isVi)}
               </span>
               <div className="w-full flex items-center gap-2">
                 <div className="flex-1 border-t-2 border-dashed border-slate-300 dark:border-slate-600" />
@@ -172,7 +210,7 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
 
             <div className="text-right">
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                TO
+                {isVi ? 'ĐIỂM ĐẾN' : 'TO'}
               </div>
               <div className="text-2xl sm:text-[28px] font-black tracking-tight leading-none mt-0.5 text-[#0E1B2C] dark:text-white">
                 {flight.destination}
@@ -190,7 +228,7 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
           <div className="pt-3.5 border-t border-[#EEF0EB] dark:border-[#2A2D35] grid grid-cols-3 gap-2">
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                FLIGHT
+                {isVi ? 'CHUYẾN BAY' : 'FLIGHT'}
               </div>
               <div className="font-mono text-xs sm:text-sm font-extrabold text-[#0E1B2C] dark:text-white mt-0.5">
                 {flight.flightNumber}
@@ -198,7 +236,7 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
             </div>
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                CLASS
+                {isVi ? 'HẠNG VÉ' : 'CLASS'}
               </div>
               <div className="text-xs sm:text-sm font-extrabold text-[#0E1B2C] dark:text-white mt-0.5">
                 {cabin}
@@ -206,15 +244,15 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
             </div>
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                SEATS
+                {isVi ? 'SỐ GHẾ' : 'SEATS'}
               </div>
               <div className="text-xs sm:text-sm font-extrabold text-[#0E1B2C] dark:text-white mt-0.5">
-                {seatsLeft} left
+                {isVi ? `Còn ${seatsLeft} chỗ` : `${seatsLeft} left`}
               </div>
             </div>
           </div>
 
-          {/* 100% English Baggage & Transfer Footer */}
+          {/* Localized Baggage & Transfer Footer */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <Briefcase className="w-3.5 h-3.5 text-[#0B7A75] shrink-0" />
@@ -232,12 +270,14 @@ export default function FlightTicketCard({ flight, onSelect }: Props) {
         <div className="col-span-12 sm:col-span-3 p-4 sm:p-5 border-t sm:border-t-0 border-dashed border-[#CBD5E1] dark:border-[#2E333D] flex sm:flex-col items-center justify-between gap-3">
           <div className="sm:text-center">
             <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-              FARE
+              {isVi ? 'GIÁ VÉ' : 'FARE'}
             </div>
             <div className="font-mono text-lg sm:text-[19px] font-black text-[#0E1B2C] dark:text-white mt-1 leading-tight">
               <FlightFareAmount amount={flight.price?.amount} currency={flight.price?.currency || 'VND'} />
             </div>
-            <div className="text-[11px] font-medium text-slate-400 mt-0.5">per person</div>
+            <div className="text-[11px] font-medium text-slate-400 mt-0.5">
+              {isVi ? 'mỗi hành khách' : 'per person'}
+            </div>
           </div>
 
           {/* High-Fidelity SVG Boarding Pass Barcode */}

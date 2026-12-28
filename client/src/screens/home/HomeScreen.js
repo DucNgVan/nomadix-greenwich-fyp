@@ -108,7 +108,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
   const addLocalNotification = useNotificationStore((state) => state.addNotification);
 
   const placesStore = usePlacesStore();
-  const { t } = useT();
+  const { t, language } = useT();
+  const getCurrencyName = (code, fallbackName) => {
+    const key = `currency.${code}`;
+    const translated = t(key);
+    return translated === key ? fallbackName : translated;
+  };
   const locatePlaces = placesStore?.places || [];
   const favoritePlaces = placesStore?.favoritePlaces || [];
   const isLoadingLocate = Boolean(placesStore?.isLoading);
@@ -151,22 +156,26 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
       });
       setForkToast(
         ticketNumber
-          ? `Report sent · Support Ticket ${ticketNumber} created.`
-          : 'Report submitted to Trust & Safety team.'
+          ? t('home.reportSentTicket', { ticket: ticketNumber })
+          : t('home.reportSubmittedTeam')
       );
       setTimeout(() => setForkToast(''), 3800);
       if (typeof addLocalNotification === 'function') {
         addLocalNotification({
           type: 'REPORT',
-          title: ticketNumber ? `Report Submitted · ${ticketNumber}` : 'Report Submitted',
-          message: `We received your report regarding "${target.title || 'Public Trip'}".`,
+          title: ticketNumber
+            ? `${t('home.reportSubmittedTitle')} · ${ticketNumber}`
+            : t('home.reportSubmittedTitle'),
+          message: t('home.reportReceivedMsg', {
+            title: target.title || t('home.publicTrip'),
+          }),
         });
       }
       if (typeof fetchNotifications === 'function') {
         fetchNotifications();
       }
     } catch (_) {
-      setForkToast('Could not submit report right now. Please try again.');
+      setForkToast(t('home.reportFailed'));
       setTimeout(() => setForkToast(''), 3200);
     }
   };
@@ -275,7 +284,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
       tripPace: bp.tripPace || 'BALANCED',
     });
     if (forked?.itinerary) {
-      setForkToast('Forked into a Private trip & remixed with Multi-Agent AI!');
+      setForkToast(t('home.forkedToast'));
       setTimeout(() => setForkToast(''), 3200);
       if (typeof onNavigateTab === 'function') {
         onNavigateTab('plan');
@@ -402,7 +411,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           <TouchableOpacity
             testID="home-bell-btn"
             accessibilityRole="button"
-            accessibilityLabel="Notifications"
+            accessibilityLabel={t('common.notifications')}
             style={[styles.iconButton, { backgroundColor: cardBg, borderColor, position: 'relative' }]}
             onPress={() => setNotifModalVisible(true)}
             activeOpacity={0.75}
@@ -453,7 +462,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             >
               <LucideIcon name="heart" size={11} color="#E11D48" />
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#E11D48' }}>
-                {favoritePlaces.length} saved places
+                {favoritePlaces.length} {t('home.savedPlacesCount')}
               </Text>
             </View>
           </View>
@@ -788,7 +797,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           {searchQuery ? (
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel="Clear search"
+              accessibilityLabel={t('explore.clearSearch')}
               onPress={() => setSearchQuery('')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
@@ -986,9 +995,9 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               const hasSelectedPhotos =
                 bp.privacyLevel === 'PUBLIC_BLUEPRINT_SELECTED_PHOTOS' && validPhotos.length > 0;
               const authorInfo = bp.author || {
-                displayName: 'Verified Nomadix Traveler',
+                displayName: t('home.verifiedTraveler'),
                 level: 1,
-                levelTitle: 'Novice Explorer',
+                levelTitle: t('home.noviceExplorer'),
                 badges: [],
               };
               const authorBadges = Array.isArray(authorInfo.badges) ? authorInfo.badges.slice(0, 2) : [];
@@ -1028,16 +1037,18 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     <TouchableOpacity
                       testID={`blueprint-author-trigger-${bp.id}`}
                       accessibilityRole="button"
-                      accessibilityLabel={`View ${authorInfo.displayName || 'Traveler'} profile`}
+                      accessibilityLabel={t('home.viewProfileAria', {
+                        name: authorInfo.displayName || t('home.explorer'),
+                      })}
                       activeOpacity={0.75}
                       onPress={() =>
                         setActiveTravelerProfile({
                           id: authorInfo.id || null,
-                          displayName: authorInfo.displayName || 'Verified Nomadix Traveler',
+                          displayName: authorInfo.displayName || t('home.verifiedTraveler'),
                           avatarUrl: authorInfo.avatarUrl || null,
                           role: authorInfo.role || 'traveler',
                           level: authorInfo.level || 1,
-                          levelTitle: authorInfo.levelTitle || 'Explorer',
+                          levelTitle: authorInfo.levelTitle || t('home.explorer'),
                           levelFrame: authorInfo.levelFrame || null,
                           xp: authorInfo.xp || 0,
                           tripsCount: authorInfo.tripsCount ?? 1,
@@ -1053,7 +1064,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                         level={authorInfo.level || 1}
                         levelFrame={authorInfo.levelFrame || null}
                         avatarUrl={authorInfo.avatarUrl || null}
-                        name={authorInfo.displayName || 'Traveler'}
+                        name={authorInfo.displayName || t('home.explorer')}
                         isDark={isDark}
                         frameTestID={`blueprint-author-frame-${bp.id}`}
                       />
@@ -1062,10 +1073,10 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                           style={{ fontSize: 13.5, fontWeight: '800', color: textColor }}
                           numberOfLines={1}
                         >
-                          {authorInfo.displayName || 'Verified Nomadix Traveler'}
+                          {authorInfo.displayName || t('home.verifiedTraveler')}
                         </Text>
                         <Text style={{ fontSize: 11, fontWeight: '600', color: textMuted, marginTop: 1 }}>
-                          {authorInfo.levelTitle || 'Explorer'} · Shared Trip
+                          {authorInfo.levelTitle || t('home.explorer')} · {t('home.sharedTrip')}
                         </Text>
                         {authorBadges.length > 0 ? (
                           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 4 }}>
@@ -1115,7 +1126,11 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                       <TouchableOpacity
                         testID={`blueprint-like-btn-${bp.id}`}
                         accessibilityRole="button"
-                        accessibilityLabel={isLikedBp ? 'Unlike blueprint' : 'Like blueprint'}
+                        accessibilityLabel={
+                          isLikedBp
+                            ? t('home.unlikeBlueprintAria')
+                            : t('home.likeBlueprintAria')
+                        }
                         onPress={() => toggleLikeBlueprint?.(bp.id)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         style={{
@@ -1153,7 +1168,11 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                       <TouchableOpacity
                         testID={`blueprint-save-btn-${bp.id}`}
                         accessibilityRole="button"
-                        accessibilityLabel={isSavedBp ? 'Remove saved blueprint' : 'Save blueprint'}
+                        accessibilityLabel={
+                          isSavedBp
+                            ? t('home.unsaveBlueprintAria')
+                            : t('home.saveBlueprintAria')
+                        }
                         onPress={() => toggleSaveBlueprint?.(bp.id)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         style={{
@@ -1193,7 +1212,9 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                       <TouchableOpacity
                         testID={`blueprint-more-btn-${bp.id}`}
                         accessibilityRole="button"
-                        accessibilityLabel={`Report ${bp.title || 'public trip'}`}
+                        accessibilityLabel={t('home.reportItemAria', {
+                          title: bp.title || t('home.publicTrip'),
+                        })}
                         onPress={() =>
                           setReportBlueprintTarget({
                             id: bp.id,
@@ -1235,10 +1256,10 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                               key={ph.id || `${bp.id}-ph-${idx}`}
                               testID={`blueprint-photo-btn-${bp.id}-${idx}`}
                               activeOpacity={0.88}
-                              onPress={() =>
+                                onPress={() =>
                                 setLocationTarget({
-                                  name: caption || bp.destinationCity || 'Location',
-                                  locationName: caption || bp.destinationCity || 'Location',
+                                  name: caption || bp.destinationCity || t('home.locationFallback'),
+                                  locationName: caption || bp.destinationCity || t('home.locationFallback'),
                                   city: bp.destinationCity || '',
                                   country: bp.country || '',
                                   lat: ph.lat ?? null,
@@ -1356,13 +1377,13 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                           letterSpacing: 0.4,
                         }}
                       >
-                        {bp.totalDays || daysList.length || 1}D · {bp.tripPace || 'BALANCED'}
+                        {bp.totalDays || daysList.length || 1}{language === 'vi' ? 'N' : 'D'} · {bp.tripPace || 'BALANCED'}
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <LucideIcon name="map-pin" size={12} color={textMuted} />
                       <Text style={{ fontSize: 12, fontWeight: '700', color: textMuted }}>
-                        {bp.destinationCity} · {bp.stopCount || 0} stops
+                        {bp.destinationCity} · {bp.stopCount || 0} {t('plan.stops')}
                       </Text>
                     </View>
                   </View>
@@ -1389,7 +1410,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                       >
                         <LucideIcon name="wallet" size={11} color="#2563EB" />
                         <Text style={{ fontSize: 11, fontWeight: '700', color: '#2563EB' }}>
-                          Verified Spend · {bp.budgetRangeLabel}
+                          {t('home.verifiedSpend')} · {bp.budgetRangeLabel}
                         </Text>
                       </View>
                     ) : (
@@ -1402,13 +1423,13 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                         }}
                       >
                         <Text style={{ fontSize: 11, fontWeight: '700', color: textColor }}>
-                          {bp.budgetRangeLabel || 'Flexible Budget'}
+                          {bp.budgetRangeLabel || t('home.flexibleBudget')}
                         </Text>
                       </View>
                     )}
 
                     <Text style={{ fontSize: 11.5, fontWeight: '600', color: textMuted }}>
-                      {bp.forkCount || 0} forks
+                      {bp.forkCount || 0} {t('home.forksLabel')}
                     </Text>
                   </View>
 
@@ -1439,7 +1460,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                         </Text>
                       ))}
                       <Text style={{ fontSize: 10.5, color: textMuted }}>
-                        · Anonymized ref
+                        · {t('home.anonRef')}
                       </Text>
                     </View>
                   ) : null}
@@ -1466,7 +1487,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                       <LucideIcon name="map" size={14} color={textColor} />
                       <Text style={{ fontSize: 12.5, fontWeight: '700', color: textColor }}>
-                        {isExpanded ? 'Hide Route Preview' : 'Preview Day-by-Day Route'}
+                        {isExpanded ? t('home.hideRoutePreview') : t('explore.previewRoute')}
                       </Text>
                     </View>
                     <LucideIcon
@@ -1490,13 +1511,13 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     >
                       {daysList.length === 0 ? (
                         <Text style={{ fontSize: 12, color: textMuted }}>
-                          Route skeleton ready to remix with Multi-Agent AI.
+                          {t('home.routeSkeletonReady')}
                         </Text>
                       ) : (
                         daysList.map((d, dIdx) => (
                           <View key={d.dayNumber || dIdx} style={{ gap: 5 }}>
                             <Text style={{ fontSize: 11, fontWeight: '800', color: textMuted, letterSpacing: 0.6 }}>
-                              DAY {d.dayNumber || dIdx + 1}
+                              {t('plan.dayLabel').toUpperCase()} {d.dayNumber || dIdx + 1}
                             </Text>
                             {(d.items || []).map((st, sIdx) => (
                               <View
@@ -1531,7 +1552,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                   <TouchableOpacity
                     testID={`blueprint-fork-remix-btn-${bp.id}`}
                     accessibilityRole="button"
-                    accessibilityLabel={`Use this plan ${bp.title}`}
+                    accessibilityLabel={t('home.useThisPlanAria', { title: bp.title || '' })}
                     disabled={isForkingBlueprint}
                     onPress={() => handleForkBlueprint(bp)}
                     activeOpacity={0.85}
@@ -1547,7 +1568,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                   >
                     <LucideIcon name="copy" size={15} color={isDark ? '#0E1B2C' : '#FFFFFF'} />
                     <Text style={{ fontSize: 13.5, fontWeight: '800', color: isDark ? '#0E1B2C' : '#FFFFFF' }}>
-                      {isForkingBlueprint ? 'Preparing your plan...' : 'Use This Plan'}
+                      {isForkingBlueprint ? t('home.preparingPlan') : t('account.useThisPlan')}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1575,7 +1596,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             <View style={styles.heroOverlay}>
               <View style={styles.heroTopActions}>
                 <View style={styles.recentBadge}>
-                  <Text style={styles.recentBadgeText}>RECENT</Text>
+                  <Text style={styles.recentBadgeText}>{t('home.recentUpper')}</Text>
                 </View>
 
                 <View style={styles.heroActionPills}>
@@ -1584,26 +1605,33 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     activeOpacity={0.7}
                     onPress={() => onNavigateTab && onNavigateTab('plan')}
                   >
-                    <Text style={styles.glassPillIcon}>Edit</Text>
+                    <Text style={styles.glassPillIcon}>{t('flights.edit')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
 
               <View style={styles.heroBottomContent}>
-                <Text style={styles.heroTripTitle}>{activeTrip.title || 'Danang Expedition 2026'}</Text>
+                <Text style={styles.heroTripTitle}>
+                  {activeTrip.title || t('home.defaultExpeditionTitle')}
+                </Text>
                 <View style={styles.heroMetadataRow}>
                   <View style={styles.heroMetaPill}>
                     <LucideIcon name="calendar" size={13} color="#FFFFFF" strokeWidth={2.2} />
-                    <Text style={styles.heroMetaText}>{activeTrip.days?.length || 1} days</Text>
+                    <Text style={styles.heroMetaText}>
+                      {activeTrip.days?.length || 1} {t('plan.days')}
+                    </Text>
                   </View>
                   <View style={styles.heroMetaPill}>
                     <Text style={styles.heroMetaText}>
-                      {activeTrip.days?.reduce((sum, d) => sum + (d.items?.length || 0), 0) || 8} destinations
+                      {activeTrip.days?.reduce((sum, d) => sum + (d.items?.length || 0), 0) || 8}{' '}
+                      {t('home.destinationsLabel')}
                     </Text>
                   </View>
                   <View style={styles.heroMetaPill}>
                     <LucideIcon name="users" size={13} color="#FFFFFF" strokeWidth={2.2} />
-                    <Text style={styles.heroMetaText}>{activeTrip.collaborators?.length || 3} travelers</Text>
+                    <Text style={styles.heroMetaText}>
+                      {activeTrip.collaborators?.length || 3} {t('home.travelersLabel')}
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -1621,7 +1649,9 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             <View style={styles.heroOverlay}>
               <View style={styles.heroTopActions}>
                 <View style={[styles.recentBadge, { backgroundColor: '#2E7D5B' }]}>
-                  <Text style={[styles.recentBadgeText, { color: '#FFFFFF' }]}>FEATURED EXPEDITION</Text>
+                  <Text style={[styles.recentBadgeText, { color: '#FFFFFF' }]}>
+                    {t('home.featuredUpper')}
+                  </Text>
                 </View>
 
                 <View style={styles.heroActionPills}>
@@ -1630,24 +1660,28 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     activeOpacity={0.8}
                     onPress={() => onNavigateTab && onNavigateTab('plan')}
                   >
-                    <Text style={[styles.glassPillIcon, { color: '#0E1B2C', fontWeight: '800' }]}>+ Plan This Trip</Text>
+                    <Text style={[styles.glassPillIcon, { color: '#0E1B2C', fontWeight: '800' }]}>
+                      {t('home.planThisTripBtn')}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
 
               <View style={styles.heroBottomContent}>
-                <Text style={styles.heroTripTitle}>Da Nang & Hoi An 2026</Text>
+                <Text style={styles.heroTripTitle}>
+                  {t('home.featuredTripTitle')}
+                </Text>
                 <View style={styles.heroMetadataRow}>
                   <View style={styles.heroMetaPill}>
                     <LucideIcon name="calendar" size={13} color="#FFFFFF" strokeWidth={2.2} />
-                    <Text style={styles.heroMetaText}>3 days</Text>
+                    <Text style={styles.heroMetaText}>3 {t('plan.days')}</Text>
                   </View>
                   <View style={styles.heroMetaPill}>
-                    <Text style={styles.heroMetaText}>8 destinations</Text>
+                    <Text style={styles.heroMetaText}>8 {t('home.destinationsLabel')}</Text>
                   </View>
                   <View style={styles.heroMetaPill}>
                     <LucideIcon name="users" size={13} color="#FFFFFF" strokeWidth={2.2} />
-                    <Text style={styles.heroMetaText}>3 travelers</Text>
+                    <Text style={styles.heroMetaText}>3 {t('home.travelersLabel')}</Text>
                   </View>
                 </View>
               </View>
@@ -1683,7 +1717,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               activeSegment === 'planned' && styles.segmentPillTextActive,
             ]}
           >
-            Planned
+            {t('home.planned')}
           </Text>
         </TouchableOpacity>
 
@@ -1709,7 +1743,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               activeSegment === 'archived' && styles.segmentPillTextActive,
             ]}
           >
-            Archived
+            {t('home.archived')}
           </Text>
         </TouchableOpacity>
 
@@ -1735,7 +1769,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               activeSegment === 'completed' && styles.segmentPillTextActive,
             ]}
           >
-            Completed
+            {t('plan.completed')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -1762,8 +1796,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           <View style={styles.headerStripLeft}>
             <SwapIcon size={15} color="#FFFFFF" />
             <View style={{ marginLeft: 8 }}>
-              <Text style={styles.headerStripTitle}>CURRENCY EXCHANGE</Text>
-              <Text style={styles.headerStripSubtitle}>Real-Time FX Rates</Text>
+              <Text style={styles.headerStripTitle}>
+                {t('home.currencyExchangeUpper')}
+              </Text>
+              <Text style={styles.headerStripSubtitle}>
+                {t('home.realTimeFx')}
+              </Text>
             </View>
           </View>
         </View>
@@ -1789,8 +1827,10 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                 activeOpacity={0.85}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={styles.currencyBoxLabel}>FROM</Text>
-                  <Text style={{ fontSize: 9, color: textMuted, fontWeight: '700' }}>✎ TAP</Text>
+                  <Text style={styles.currencyBoxLabel}>{t('home.fromUpper')}</Text>
+                  <Text style={{ fontSize: 9, color: textMuted, fontWeight: '700' }}>
+                    {t('home.tapHint')}
+                  </Text>
                 </View>
                 <TextInput
                   testID="currency-from-input"
@@ -1831,7 +1871,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                 { backgroundColor: isDark ? '#121316' : '#F8FAFC', borderColor },
               ]}
             >
-              <Text style={styles.currencyBoxLabel}>TO</Text>
+              <Text style={styles.currencyBoxLabel}>{language === 'vi' ? 'SANG' : 'TO'}</Text>
               <Text style={[styles.currencyAmountInput, { color: textColor }]}>
                 {convertedAmount}
               </Text>
@@ -1880,13 +1920,15 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             <View style={styles.headerStripLeft}>
               <Text style={{ fontSize: 16 }}>📍</Text>
               <View style={{ marginLeft: 6 }}>
-                <Text style={styles.headerStripTitle}>TRAVEL RADAR & WEATHER</Text>
+                <Text style={styles.headerStripTitle}>
+                  {t('home.travelRadarUpper')}
+                </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }}>
                   <Text style={[styles.headerStripSubtitle, { fontWeight: '700', color: '#FFFFFF' }]}>
                     {weatherData.city}
                   </Text>
                   <Text style={styles.headerStripSubtitle}>
-                    • GPS Location • Humidity {weatherData.humidity || '65%'}
+                    • {t('home.gpsHumidityPrefix')} {weatherData.humidity || '65%'}
                   </Text>
                 </View>
               </View>
@@ -1959,12 +2001,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           <View style={styles.headerStripLeft}>
             <LucideIcon name="bookmark" size={14} color="#FFFFFF" strokeWidth={2.4} />
             <View style={{ marginLeft: 8 }}>
-              <Text style={styles.headerStripTitle}>COLLECTIONS</Text>
-              <Text style={styles.headerStripSubtitle}>Expedition Archive</Text>
+              <Text style={styles.headerStripTitle}>{t('home.collectionsUpper')}</Text>
+              <Text style={styles.headerStripSubtitle}>{t('home.expeditionArchive')}</Text>
             </View>
           </View>
           <View style={styles.headerStripBadge}>
-            <Text style={styles.headerStripBadgeText}>1 Explored</Text>
+            <Text style={styles.headerStripBadgeText}>{t('home.oneExplored')}</Text>
           </View>
         </View>
 
@@ -1980,7 +2022,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           >
             <View style={styles.collectionTextGroup}>
               <Text style={styles.collectionTitle}>Tokyo 2025</Text>
-              <Text style={styles.collectionSubtitle}>Explored Itinerary</Text>
+              <Text style={styles.collectionSubtitle}>{t('home.exploredItinerary')}</Text>
             </View>
             <View testID="home-explored-badge" style={styles.cleanCountBadge}>
               <Text style={styles.cleanCountBadgeText}>8</Text>
@@ -2013,7 +2055,9 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
           >
             <View style={[styles.currencyModalHeader, { borderBottomColor: borderColor }]}>
               <Text style={[styles.currencyModalTitle, { color: textColor }]}>
-                Select {selectingCurrencyTarget === 'from' ? 'Source (FROM)' : 'Target (TO)'} Currency
+                {selectingCurrencyTarget === 'from'
+                  ? t('home.selectSourceCurrency')
+                  : t('home.selectTargetCurrency')}
               </Text>
               <TouchableOpacity
                 onPress={() => setCurrencyModalVisible(false)}
@@ -2050,7 +2094,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <Text style={[styles.currencyOptionCode, { color: textColor }]}>{c.code}</Text>
                       <Text style={[styles.currencyOptionName, { color: textMuted }]}>
-                        {c.name} ({c.symbol})
+                        {getCurrencyName(c.code, c.name)} ({c.symbol})
                       </Text>
                     </View>
                     {isSelected && (
@@ -2089,10 +2133,10 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             <View style={[styles.currencyModalHeader, { borderBottomColor: borderColor }]}>
               <View>
                 <Text style={[styles.currencyModalTitle, { color: textColor }]}>
-                  Currency Exchange Form
+                  {t('home.exchangeFormTitle')}
                 </Text>
                 <Text style={{ fontSize: 12, color: textMuted, marginTop: 2 }}>
-                  Enter amount & convert in real-time
+                  {t('home.exchangeFormSub')}
                 </Text>
               </View>
               <TouchableOpacity
@@ -2115,7 +2159,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                   setInlinePickerTarget(inlinePickerTarget === 'from' ? null : 'from');
                 }}
               >
-                <Text style={styles.modalCurrencyBtnLabel}>FROM</Text>
+                <Text style={styles.modalCurrencyBtnLabel}>{t('home.fromUpper')}</Text>
                 <Text style={[styles.modalCurrencyBtnCode, { color: textColor }]}>{fromCurrency} ▾</Text>
               </TouchableOpacity>
 
@@ -2138,7 +2182,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                   setInlinePickerTarget(inlinePickerTarget === 'to' ? null : 'to');
                 }}
               >
-                <Text style={styles.modalCurrencyBtnLabel}>TO</Text>
+                <Text style={styles.modalCurrencyBtnLabel}>{t('home.toUpper')}</Text>
                 <Text style={[styles.modalCurrencyBtnCode, { color: textColor }]}>{toCurrency} ▾</Text>
               </TouchableOpacity>
             </View>
@@ -2147,7 +2191,9 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             {inlinePickerTarget && (
               <View testID="inline-currency-selector" style={[styles.inlineCurrencySelector, { borderColor, backgroundColor: isDark ? '#121316' : '#F8FAFC' }]}>
                 <Text style={[styles.inlineSelectorTitle, { color: textMuted }]}>
-                  Select {inlinePickerTarget === 'from' ? 'Source (FROM)' : 'Target (TO)'} Currency:
+                  {inlinePickerTarget === 'from'
+                    ? t('home.selectSourceLabel')
+                    : t('home.selectTargetLabel')}
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.inlineChipsScroll}>
                   {SUPPORTED_CURRENCIES.map((c) => {
@@ -2188,7 +2234,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
 
             {/* Big Amount Input Field */}
             <Text style={[styles.modalFieldLabel, { color: textMuted }]}>
-              ENTER AMOUNT ({fromCurrency})
+              {t('home.enterAmountUpper', { currency: fromCurrency })}
             </Text>
             <View style={[styles.modalBigInputWrap, { backgroundColor: isDark ? '#121316' : '#F8FAFC', borderColor }]}>
               <Text style={[styles.modalInputSymbol, { color: textColor }]}>
@@ -2245,7 +2291,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               ]}
             >
               <Text style={[styles.modalPreviewLabel, { color: isDark ? '#A7F3D0' : '#166534' }]}>
-                YOU WILL RECEIVE APPROXIMATELY
+                {t('home.receiveApproxUpper')}
               </Text>
               <Text style={[styles.modalPreviewAmount, { color: isDark ? '#34D399' : '#15803D' }]}>
                 {modalConvertedAmount} {toCurrency}
@@ -2265,7 +2311,9 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
               }}
               activeOpacity={0.85}
             >
-              <Text style={styles.modalApplyBtnText}>Apply & Convert</Text>
+              <Text style={styles.modalApplyBtnText}>
+                {t('home.applyConvertBtn')}
+              </Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>

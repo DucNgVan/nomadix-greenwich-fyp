@@ -10,15 +10,21 @@ import {
 } from 'react-native';
 import { COUNTRY_CODES, detectCountryFromInput, stripDialCode } from '../../data/countryCodes';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 export default function PhoneNumberInput({
-  label = 'Phone Number',
+  label,
   value = '',
   onChangeText,
-  placeholder = '912 345 678 (or type +84...)',
+  placeholder,
   error = '',
   testID = 'phone-number-text-input',
 }) {
+  const { t, language } = useT();
+  const resolvedLabel = label !== undefined ? label : (language === 'vi' ? 'Số điện thoại' : 'Phone Number');
+  const resolvedPlaceholder = placeholder !== undefined
+    ? placeholder
+    : (language === 'vi' ? '912 345 678 (hoặc nhập +84...)' : '912 345 678 (or type +84...)');
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -103,8 +109,8 @@ export default function PhoneNumberInput({
 
   return (
     <View style={styles.wrapper}>
-      {label ? (
-        <Text style={[styles.label, { color: textColor }]}>{label}</Text>
+      {resolvedLabel ? (
+        <Text style={[styles.label, { color: textColor }]}>{resolvedLabel}</Text>
       ) : null}
 
       <View style={[styles.inputRow, { backgroundColor: bgColor, borderColor }]}>
@@ -128,7 +134,7 @@ export default function PhoneNumberInput({
           style={[styles.textInput, { color: textColor }]}
           value={localInput}
           onChangeText={handleTextChange}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           placeholderTextColor={mutedColor}
           keyboardType="phone-pad"
           autoCapitalize="none"
@@ -153,13 +159,13 @@ export default function PhoneNumberInput({
             >
               <View style={[styles.modalHeader, { borderBottomColor: borderColor }]}>
                 <Text style={[styles.modalTitle, { color: textColor }]}>
-                  Select Country Code
+                  {t('common.selectCountryCode')}
                 </Text>
                 <TouchableOpacity
                   testID="country-modal-close"
                   onPress={() => setPickerVisible(false)}
                 >
-                  <Text style={[styles.closeText, { color: mutedColor }]}>Close</Text>
+                  <Text style={[styles.closeText, { color: mutedColor }]}>{t('common.close')}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -175,7 +181,11 @@ export default function PhoneNumberInput({
                 ]}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Search country or dial code (e.g. Vietnam, +84)..."
+                placeholder={
+                  language === 'vi'
+                    ? 'Tìm quốc gia hoặc mã vùng (VD: Việt Nam, +84)...'
+                    : 'Search country or dial code (e.g. Vietnam, +84)...'
+                }
                 placeholderTextColor={mutedColor}
               />
 

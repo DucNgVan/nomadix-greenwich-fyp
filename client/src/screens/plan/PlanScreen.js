@@ -50,7 +50,7 @@ import AccordionTripWizardModal from '../../components/plan/AccordionTripWizardM
 import MultiAgentLoadingOverlay from '../../components/plan/MultiAgentLoadingOverlay';
 import InPlanQuickBookModal from '../../components/plan/InPlanQuickBookModal';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
-import { translate, useT } from '../../stores/language.store';
+import { translate, useT, translateCategoryBadge } from '../../stores/language.store';
 
 function resolveStopMealType(stop = {}, fallbackClock = '', language = 'en') {
   const canonical = (() => {
@@ -119,8 +119,40 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const [privacySavedToast, setPrivacySavedToast] = useState('');
   const [activeMemberProfile, setActiveMemberProfile] = useState(null);
   const authUser = useAuthStore((s) => s.user);
-  const ownerDisplayName = authUser?.fullName || authUser?.name || authUser?.email || 'Trip Owner (You)';
-  const defaultOwnerAssignee = authUser?.fullName ? `${authUser.fullName} (You)` : 'You';
+  const ownerDisplayName =
+    authUser?.fullName ||
+    authUser?.name ||
+    authUser?.email ||
+    (language === 'vi' ? 'Chủ chuyến (Bạn)' : 'Trip Owner (You)');
+  const defaultOwnerAssignee = authUser?.fullName
+    ? `${authUser.fullName} (${language === 'vi' ? 'Bạn' : 'You'})`
+    : language === 'vi'
+    ? 'Bạn'
+    : 'You';
+  const translatePackingCat = (cat) => {
+    if (language !== 'vi') return cat;
+    const map = {
+      General: 'Chung',
+      Documents: 'Giấy tờ',
+      Personal: 'Cá nhân',
+      Electronics: 'Điện tử',
+      Medical: 'Y tế',
+      Gear: 'Đồ dùng',
+    };
+    return map[cat] || cat;
+  };
+  const translateExpenseCat = (cat) => {
+    if (language !== 'vi') return cat;
+    const map = {
+      'Food & Dining': 'Ăn uống',
+      Transport: 'Di chuyển',
+      Hotel: 'Khách sạn',
+      Activities: 'Hoạt động',
+      Other: 'Khác',
+      Shared: 'Chia chung',
+    };
+    return map[cat] || cat;
+  };
   const isDark = mode === 'dark';
   const styles = React.useMemo(() => getStyles(themeColors, isDark), [themeColors, isDark]);
   const [activeSubTab, setActiveSubTab] = useState('itinerary'); // 'itinerary' | 'map' | 'expense' | 'squad'
@@ -634,9 +666,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       ) {
         return ownerDisplayName;
       }
-      return `Squad Member ${idx + 1}`;
+      return language === 'vi' ? `Thành viên ${idx + 1}` : `Squad Member ${idx + 1}`;
     },
-    [authUser?.id, ownerDisplayName]
+    [authUser?.id, ownerDisplayName, language]
   );
 
   const squadMembers = React.useMemo(() => {
@@ -703,13 +735,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       entries.push({
         key: '__ALL_SQUAD__',
         label: 'All Squad',
-        displayLabel: 'All Squad',
+        displayLabel: language === 'vi' ? 'Cả nhóm' : 'All Squad',
         userId: null,
         testId: 'packing-assignee-chip-All Squad',
       });
     }
     return entries;
-  }, [trip?.collaborators, resolveCollaboratorName, defaultOwnerAssignee, authUser?.id, authUser?.email]);
+  }, [trip?.collaborators, resolveCollaboratorName, defaultOwnerAssignee, authUser?.id, authUser?.email, language]);
 
   useEffect(() => {
     if (trip) {
@@ -766,8 +798,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     if (localExpensesList.length > 0) {
       localExpensesList.forEach((exp) => {
         const pId = exp.payerId || exp.paidBy || 'u1';
-        if (!map.has(pId)) {
-          map.set(pId, { userId: pId, name: exp.payerName || 'Member', paid: 0, share: 0, netBalance: 0 });
+          if (!map.has(pId)) {
+          map.set(pId, {
+            userId: pId,
+            name: exp.payerName || (language === 'vi' ? 'Thành viên' : 'Member'),
+            paid: 0,
+            share: 0,
+            netBalance: 0,
+          });
         }
         const payer = map.get(pId);
         payer.paid += Number(exp.amount || 0);
@@ -777,7 +815,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
             const uid = sp.userId || sp;
             const splitAmt = Number(sp.splitAmount !== undefined ? sp.splitAmount : (sp.amount || 0));
             if (!map.has(uid)) {
-              map.set(uid, { userId: uid, name: 'Member', paid: 0, share: 0, netBalance: 0 });
+              map.set(uid, {
+                userId: uid,
+                name: language === 'vi' ? 'Thành viên' : 'Member',
+                paid: 0,
+                share: 0,
+                netBalance: 0,
+              });
             }
             const sm = map.get(uid);
             sm.share += splitAmt;
@@ -876,7 +920,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       if (typeof process !== 'undefined' && process.env?.JEST_WORKER_ID) {
         setExpenseReceiptUri('https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400');
       } else {
-        setExpenseFormError('Unable to access camera or photo library on this device.');
+        setExpenseFormError(
+          language === 'vi'
+            ? 'Không thể truy cập camera hoặc thư viện ảnh trên thiết bị này.'
+            : 'Unable to access camera or photo library on this device.'
+        );
       }
     }
   };
@@ -889,7 +937,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
         ? newItemAssignees
         : squadMembers.map((m) => m.userId);
     if (!cleanName || price <= 0 || assignees.length === 0) {
-      setExpenseFormError('Enter an item name, price (> 0), and choose who shared it.');
+      setExpenseFormError(
+        language === 'vi'
+          ? 'Vui lòng nhập tên món, giá (> 0) và chọn người dùng chung.'
+          : 'Enter an item name, price (> 0), and choose who shared it.'
+      );
       return;
     }
     setExpenseFormError('');
@@ -933,10 +985,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
   const handleSubmitExpense = () => {
     setExpenseFormError('');
-    const trimmedTitle = expenseTitle.trim() || 'Shared Expense';
+    const trimmedTitle = expenseTitle.trim() || (language === 'vi' ? 'Chi phí chung' : 'Shared Expense');
 
     if (!liveSplitResult.ok || liveSplitResult.totalAmount <= 0) {
-      setExpenseFormError(liveSplitResult.error || 'Please check expense amount and member splits.');
+      setExpenseFormError(
+        liveSplitResult.error ||
+          (language === 'vi'
+            ? 'Vui lòng kiểm tra số tiền và tỷ lệ chia giữa các thành viên.'
+            : 'Please check expense amount and member splits.')
+      );
       return;
     }
 
@@ -950,7 +1007,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       title: trimmedTitle,
       amount: liveSplitResult.totalAmount,
       payerId: activePayerId,
-      payerName: squadMembers.find((m) => m.userId === activePayerId)?.name || 'Member',
+      payerName:
+        squadMembers.find((m) => m.userId === activePayerId)?.name ||
+        (language === 'vi' ? 'Thành viên' : 'Member'),
       category: resolvedCategory,
       receiptUrl: expenseReceiptUri,
       splitStrategy: expenseSplitMode,
@@ -1753,7 +1812,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
   const handleCreateTrip = async () => {
     if (!newTripTitle.trim() || !newTripDest.trim()) {
-      setCreateTripError('Please enter trip title and destination');
+      setCreateTripError(
+        language === 'vi'
+          ? 'Vui lòng nhập tên chuyến đi và điểm đến'
+          : 'Please enter trip title and destination'
+      );
       return;
     }
     setCreateTripError('');
@@ -1770,7 +1833,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       setCreateTripError('');
       setCreateTripModalVisible(false);
     } catch (err) {
-      setCreateTripError(err?.message || 'Error creating trip');
+      setCreateTripError(
+        err?.message || (language === 'vi' ? 'Lỗi khi tạo chuyến đi' : 'Error creating trip')
+      );
     }
   };
 
@@ -1830,10 +1895,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       setSelectedTrip(updated);
       const savedText =
         typeof res.savedKm === 'number' && res.savedKm > 0
-          ? ` (saved ${res.savedKm} km)`
+          ? language === 'vi'
+            ? ` (tiết kiệm ${res.savedKm} km)`
+            : ` (saved ${res.savedKm} km)`
           : '';
       setEditUndoBanner({
-        message: `Itinerary & Map re-optimized${savedText}`,
+        message:
+          language === 'vi'
+            ? `Đã tối ưu lại Lịch trình & Bản đồ${savedText}`
+            : `Itinerary & Map re-optimized${savedText}`,
         previousTrip: previousSnapshot,
       });
     }
@@ -1997,7 +2067,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     const rawEmail = typeof overrideEmail === 'string' ? overrideEmail : inviteEmail;
     const cleanEmail = String(rawEmail || '').trim();
     if (!cleanEmail) {
-      setInviteError('Please enter a traveler email address');
+      setInviteError(
+        language === 'vi'
+          ? 'Vui lòng nhập địa chỉ email của bạn đồng hành'
+          : 'Please enter a traveler email address'
+      );
       return;
     }
     setInviteError('');
@@ -2011,12 +2085,16 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       setInviteEmail('');
       setInviteError('');
       setInviteModalVisible(false);
-      showSquadToast(`Invitation sent to ${cleanEmail}`);
+      showSquadToast(
+        language === 'vi' ? `Đã gửi lời mời tới ${cleanEmail}` : `Invitation sent to ${cleanEmail}`
+      );
     } catch (err) {
       setInviteError(
         err?.response?.data?.error?.message ||
           err?.message ||
-          'Could not invite squad member. Please check the email and try again.'
+          (language === 'vi'
+            ? 'Không thể mời thành viên. Vui lòng kiểm tra lại email.'
+            : 'Could not invite squad member. Please check the email and try again.')
       );
     } finally {
       setInviteSubmitting(false);
@@ -2026,7 +2104,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const handleJoinByCode = async () => {
     const cleanCode = String(joinCodeInput || '').trim();
     if (!cleanCode) {
-      setJoinError('Please enter a valid invite code or link');
+      setJoinError(
+        language === 'vi'
+          ? 'Vui lòng nhập mã mời hoặc liên kết hợp lệ'
+          : 'Please enter a valid invite code or link'
+      );
       return;
     }
     setJoinError('');
@@ -2036,18 +2118,30 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       setJoinCodeInput('');
       setJoinModalVisible(false);
       if (joined?.pendingApproval) {
-        showSquadToast('Join request sent! Waiting for trip owner approval.');
+        showSquadToast(
+          language === 'vi'
+            ? 'Đã gửi yêu cầu tham gia! Đang chờ chủ chuyến duyệt.'
+            : 'Join request sent! Waiting for trip owner approval.'
+        );
       } else if (joined) {
         setSelectedTrip(joined);
-        showSquadToast('Joined squad trip!');
+        showSquadToast(
+          language === 'vi' ? 'Đã tham gia chuyến đi nhóm!' : 'Joined squad trip!'
+        );
       } else {
-        showSquadToast('Join request sent! Waiting for trip owner approval.');
+        showSquadToast(
+          language === 'vi'
+            ? 'Đã gửi yêu cầu tham gia! Đang chờ chủ chuyến duyệt.'
+            : 'Join request sent! Waiting for trip owner approval.'
+        );
       }
     } catch (err) {
       setJoinError(
         err?.response?.data?.error?.message ||
           err?.message ||
-          'Invalid or expired invite code'
+          (language === 'vi'
+            ? 'Mã mời không hợp lệ hoặc đã hết hạn'
+            : 'Invalid or expired invite code')
       );
     } finally {
       setJoinSubmitting(false);
@@ -2065,7 +2159,10 @@ export default function PlanScreen({ isTabActive = true } = {}) {
         !(typeof process !== 'undefined' && process.env?.JEST_WORKER_ID)
       ) {
         await Share.share({
-          message: `Join my Nomadix trip "${tripTitle || 'Travel Plan'}": ${shareUrl} (Invite Code: ${code})`,
+          message:
+            language === 'vi'
+              ? `Tham gia chuyến đi Nomadix "${tripTitle || 'Kế hoạch du lịch'}": ${shareUrl} (Mã mời: ${code})`
+              : `Join my Nomadix trip "${tripTitle || 'Travel Plan'}": ${shareUrl} (Invite Code: ${code})`,
           url: shareUrl,
         });
       }
@@ -2081,7 +2178,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     if (!tid || !requesterUserId || typeof respondToInvite !== 'function') return;
     try {
       await respondToInvite(tid, requesterUserId, status, { isOwnerAction: true });
-      showSquadToast(status === 'ACCEPTED' ? 'Approved join request!' : 'Join request rejected');
+      showSquadToast(
+        status === 'ACCEPTED'
+          ? language === 'vi'
+            ? 'Đã duyệt yêu cầu tham gia!'
+            : 'Approved join request!'
+          : language === 'vi'
+          ? 'Đã từ chối yêu cầu tham gia'
+          : 'Join request rejected'
+      );
     } catch (_) {
       // Handled by store
     }
@@ -2091,7 +2196,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     if (!targetTripId || !authUser?.id || typeof respondToInvite !== 'function') return;
     try {
       await respondToInvite(targetTripId, authUser.id, status);
-      showSquadToast(status === 'ACCEPTED' ? 'Joined the squad!' : 'Invitation declined');
+      showSquadToast(
+        status === 'ACCEPTED'
+          ? language === 'vi'
+            ? 'Đã tham gia nhóm!'
+            : 'Joined the squad!'
+          : language === 'vi'
+          ? 'Đã từ chối lời mời'
+          : 'Invitation declined'
+      );
       if (status === 'DECLINED' && selectedTrip && String(selectedTrip.id || selectedTrip._id) === String(targetTripId)) {
         setSelectedTrip(null);
       }
@@ -2106,7 +2219,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     const nextRole = 'USER';
     try {
       await updateCollaboratorRole(tid, member.userId, nextRole);
-      showSquadToast(`Updated role to ${nextRole}`);
+      showSquadToast(
+        language === 'vi' ? `Đã cập nhật vai trò thành Thành viên` : `Updated role to ${nextRole}`
+      );
     } catch (_) {
       // Handled by store
     }
@@ -2121,9 +2236,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       if (isSelf) {
         setSelectedTrip(null);
         setCurrentTrip?.(null);
-        showSquadToast('You left the trip');
+        showSquadToast(language === 'vi' ? 'Bạn đã rời chuyến đi' : 'You left the trip');
       } else {
-        showSquadToast('Member removed from squad');
+        showSquadToast(
+          language === 'vi' ? 'Đã xóa thành viên khỏi nhóm' : 'Member removed from squad'
+        );
       }
     } catch (_) {
       // Handled by store
@@ -2178,18 +2295,30 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Create New Trip</Text>
-            <Text style={styles.modalSubtitle}>Enter journey details below</Text>
+            <Text style={styles.modalTitle}>
+              {language === 'vi' ? 'Tạo chuyến đi mới' : 'Create New Trip'}
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              {language === 'vi' ? 'Nhập thông tin hành trình bên dưới' : 'Enter journey details below'}
+            </Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. Da Nang 3-Day Adventure"
+              placeholder={
+                language === 'vi'
+                  ? 'VD: Khám phá Đà Nẵng 3 ngày'
+                  : 'e.g. Da Nang 3-Day Adventure'
+              }
               placeholderTextColor={themeColors.textMuted}
               value={newTripTitle}
               onChangeText={setNewTripTitle}
             />
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. Destination (Tokyo, Paris)"
+              placeholder={
+                language === 'vi'
+                  ? 'VD: Điểm đến (Tokyo, Paris)'
+                  : 'e.g. Destination (Tokyo, Paris)'
+              }
               placeholderTextColor={themeColors.textMuted}
               value={newTripDest}
               onChangeText={setNewTripDest}
@@ -2202,7 +2331,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <View pointerEvents="none">
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="e.g. 2026-11-14 (Start Date)"
+                  placeholder={
+                    language === 'vi'
+                      ? 'VD: 2026-11-14 (Ngày bắt đầu)'
+                      : 'e.g. 2026-11-14 (Start Date)'
+                  }
                   placeholderTextColor={themeColors.textMuted}
                   value={newTripStartDate}
                   editable={false}
@@ -2217,7 +2350,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <View pointerEvents="none">
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="e.g. 2026-11-17 (End Date)"
+                  placeholder={
+                    language === 'vi'
+                      ? 'VD: 2026-11-17 (Ngày kết thúc)'
+                      : 'e.g. 2026-11-17 (End Date)'
+                  }
                   placeholderTextColor={themeColors.textMuted}
                   value={newTripEndDate}
                   editable={false}
@@ -2234,13 +2371,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 style={styles.modalCancelButton}
                 onPress={() => setCreateTripModalVisible(false)}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{language === 'vi' ? 'Hủy' : 'Cancel'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalSubmitButton}
                 onPress={handleCreateTrip}
               >
-                <Text style={styles.modalSubmitText}>Create Trip</Text>
+                <Text style={styles.modalSubmitText}>
+                  {language === 'vi' ? 'Tạo chuyến đi' : 'Create Trip'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2255,7 +2394,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           setCreateTripError('');
         }}
         onClose={() => setIsTripStartPickerVisible(false)}
-        title="Select Trip Start Date"
+        title={language === 'vi' ? 'Chọn ngày bắt đầu' : 'Select Trip Start Date'}
         minDate={new Date().toISOString().split('T')[0]}
         testID="cal-modal-trip-start"
       />
@@ -2268,7 +2407,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           setCreateTripError('');
         }}
         onClose={() => setIsTripEndPickerVisible(false)}
-        title="Select Trip End Date"
+        title={language === 'vi' ? 'Chọn ngày kết thúc' : 'Select Trip End Date'}
         minDate={newTripStartDate || new Date().toISOString().split('T')[0]}
         testID="cal-modal-trip-end"
       />
@@ -2278,7 +2417,10 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const openRenameTripModal = (target) => {
     if (!target) return;
     setRenameTargetTrip(target);
-    setRenameDraft(target.title || `${target.destinationCity || target.destination || 'Trip'} Expedition`);
+    const fallbackCity = target.destinationCity || target.destination || (language === 'vi' ? 'Chuyến đi' : 'Trip');
+    setRenameDraft(
+      target.title || (language === 'vi' ? `Hành trình ${fallbackCity}` : `${fallbackCity} Expedition`)
+    );
   };
 
   const handleConfirmRenameTrip = async () => {
@@ -2343,13 +2485,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '800', color: themeColors.text }}>
-                Rename Plan
+                {language === 'vi' ? 'Đổi tên kế hoạch' : 'Rename Plan'}
               </Text>
               <TextInput
                 testID="rename-trip-input"
                 value={renameDraft}
                 onChangeText={setRenameDraft}
-                placeholder="Enter plan name"
+                placeholder={language === 'vi' ? 'Nhập tên kế hoạch' : 'Enter plan name'}
                 placeholderTextColor={themeColors.textMuted}
                 maxLength={80}
                 style={{
@@ -2376,7 +2518,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.textMuted }}>
-                    Cancel
+                    {language === 'vi' ? 'Hủy' : 'Cancel'}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -2396,7 +2538,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       color: isDark ? '#0E1B2C' : '#FFFFFF',
                     }}
                   >
-                    Save
+                    {language === 'vi' ? 'Lưu' : 'Save'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -2436,10 +2578,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '800', color: themeColors.text }}>
-                Delete this plan?
+                {language === 'vi' ? 'Xóa kế hoạch này?' : 'Delete this plan?'}
               </Text>
               <Text style={{ fontSize: 13, color: themeColors.textMuted, lineHeight: 19 }}>
-                "{deleteTargetTrip.title || deleteTargetTrip.destinationCity || 'Trip'}" will be permanently removed from your plans and Explore.
+                {language === 'vi'
+                  ? `"${deleteTargetTrip.title || deleteTargetTrip.destinationCity || 'Chuyến đi'}" sẽ bị xóa vĩnh viễn khỏi danh sách và Khám phá.`
+                  : `"${deleteTargetTrip.title || deleteTargetTrip.destinationCity || 'Trip'}" will be permanently removed from your plans and Explore.`}
               </Text>
               <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
                 <TouchableOpacity
@@ -2454,7 +2598,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.textMuted }}>
-                    Cancel
+                    {language === 'vi' ? 'Hủy' : 'Cancel'}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -2468,7 +2612,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>
-                    Delete
+                    {language === 'vi' ? 'Xóa' : 'Delete'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -2512,10 +2656,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               }}
             >
               <Text style={{ fontSize: 17, fontWeight: '800', color: themeColors.text }}>
-                Join Squad Trip
+                {language === 'vi' ? 'Tham gia chuyến đi nhóm' : 'Join Squad Trip'}
               </Text>
               <Text style={{ fontSize: 13, color: themeColors.textMuted, lineHeight: 19 }}>
-                Paste a friend's invite code or nomadix.app/join link to join their plan instantly.
+                {language === 'vi'
+                  ? 'Dán mã mời của bạn bè hoặc liên kết nomadix.app/join để tham gia ngay.'
+                  : "Paste a friend's invite code or nomadix.app/join link to join their plan instantly."}
               </Text>
               <TextInput
                 testID="join-trip-code-input"
@@ -2524,7 +2670,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   setJoinCodeInput(txt);
                   if (joinError) setJoinError('');
                 }}
-                placeholder="e.g. nx8a7b2c or nomadix.app/join/nx8a7b2c"
+                placeholder={
+                  language === 'vi'
+                    ? 'VD: nx8a7b2c hoặc nomadix.app/join/nx8a7b2c'
+                    : 'e.g. nx8a7b2c or nomadix.app/join/nx8a7b2c'
+                }
                 placeholderTextColor={themeColors.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -2563,7 +2713,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.textMuted }}>
-                    Cancel
+                    {language === 'vi' ? 'Hủy' : 'Cancel'}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -2585,7 +2735,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       color: isDark ? '#0E1B2C' : '#FFFFFF',
                     }}
                   >
-                    {joinSubmitting ? 'Joining...' : 'Join Trip'}
+                    {joinSubmitting
+                      ? language === 'vi'
+                        ? 'Đang tham gia...'
+                        : 'Joining...'
+                      : language === 'vi'
+                      ? 'Tham gia'
+                      : 'Join Trip'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -2625,7 +2781,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     return (
       <View style={[styles.safeArea, { backgroundColor: themeColors.background }]}>
         <View style={[styles.creationContainer, { backgroundColor: themeColors.background }]}>
-          <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Trip Itinerary • My Trips</Text>
+          <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
+            {language === 'vi' ? 'Lịch trình • Chuyến đi của tôi' : 'Trip Itinerary • My Trips'}
+          </Text>
           <View testID="map-discovery-header-row" style={styles.mapDiscoveryHeaderRow}>
             <TouchableOpacity
               testID="plan-back-to-list-btn"
@@ -2636,9 +2794,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <LucideIcon name="arrow-left" size={20} color={themeColors.text || '#0F172A'} />
             </TouchableOpacity>
             <View style={styles.creationHeaderWrap}>
-              <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>NEW JOURNEY</Text>
+              <Text style={[styles.eyebrow, { color: themeColors.textMuted }]}>
+                {language === 'vi' ? 'HÀNH TRÌNH MỚI' : 'NEW JOURNEY'}
+              </Text>
               <Text style={[styles.mapHeaderTitle, { color: themeColors.text }]}>
-                Explore & Plan Trip
+                {language === 'vi' ? 'Khám phá & Lên lịch trình' : 'Explore & Plan Trip'}
               </Text>
             </View>
             <View
@@ -2672,7 +2832,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <TouchableOpacity
                 testID="plan-hub-open-join-btn"
                 accessibilityRole="button"
-                accessibilityLabel="Join trip with invite code"
+                accessibilityLabel={
+                  language === 'vi' ? 'Tham gia chuyến đi bằng mã mời' : 'Join trip with invite code'
+                }
                 style={{
                   paddingHorizontal: 12,
                   paddingVertical: 8,
@@ -2693,7 +2855,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               >
                 <LucideIcon name="users" size={14} color={themeColors.text} />
                 <Text style={{ fontSize: 12.5, fontWeight: '700', color: themeColors.text }}>
-                  Join
+                  {language === 'vi' ? 'Tham gia' : 'Join'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -2705,11 +2867,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={styles.savedTripsCreateNewText}>+ New Trip</Text>
+                <Text style={styles.savedTripsCreateNewText}>
+                  {language === 'vi' ? '+ Chuyến đi mới' : '+ New Trip'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
-          <Text style={{ position: 'absolute', opacity: 0, height: 0, overflow: 'hidden' }}>Trip Itinerary • My Trips</Text>
+          <Text style={{ position: 'absolute', opacity: 0, height: 0, overflow: 'hidden' }}>
+            {language === 'vi' ? 'Lịch trình • Chuyến đi của tôi' : 'Trip Itinerary • My Trips'}
+          </Text>
           <View testID="saved-trips-list" style={styles.savedTripsContainer}>
             {(() => {
               const allNormalized = (trips || []).map((item) => item?.itinerary || item).filter(Boolean);
@@ -2751,7 +2917,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             color: isDark ? '#E0F2FE' : '#0C4A6E',
                           }}
                         >
-                          Pending Squad Invitations ({pendingInviteTrips.length})
+                          {language === 'vi'
+                            ? `Lời mời tham gia nhóm đang chờ (${pendingInviteTrips.length})`
+                            : `Pending Squad Invitations (${pendingInviteTrips.length})`}
                         </Text>
                       </View>
                       {pendingInviteTrips.map((invTrip, iIdx) => {
@@ -2776,10 +2944,19 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                               <View style={{ flex: 1, paddingRight: 8 }}>
                                 <Text style={{ fontSize: 14.5, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
-                                  {invTrip.title || invTrip.destinationCity || 'Squad Trip'}
+                                  {invTrip.title || invTrip.destinationCity || (language === 'vi' ? 'Chuyến đi nhóm' : 'Squad Trip')}
                                 </Text>
                                 <Text style={{ fontSize: 12, color: themeColors.textMuted, marginTop: 2 }}>
-                                  {invTrip.destinationCity || 'Vietnam'} • Invited by {ownerCollab?.fullName || ownerCollab?.email || 'Trip Owner'} ({normalizeCollaboratorRole(myCollab?.role)})
+                                  {invTrip.destinationCity || (language === 'vi' ? 'Việt Nam' : 'Vietnam')} •{' '}
+                                  {language === 'vi' ? 'Được mời bởi' : 'Invited by'}{' '}
+                                  {ownerCollab?.fullName || ownerCollab?.email || (language === 'vi' ? 'Chủ chuyến đi' : 'Trip Owner')}{' '}
+                                  (
+                                  {language === 'vi'
+                                    ? normalizeCollaboratorRole(myCollab?.role) === 'OWNER'
+                                      ? 'Chủ chuyến'
+                                      : 'Thành viên'
+                                    : normalizeCollaboratorRole(myCollab?.role)}
+                                  )
                                 </Text>
                               </View>
                             </View>
@@ -2797,7 +2974,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 activeOpacity={0.85}
                               >
                                 <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' }}>
-                                  Accept
+                                  {language === 'vi' ? 'Chấp nhận' : 'Accept'}
                                 </Text>
                               </TouchableOpacity>
                               <TouchableOpacity
@@ -2814,7 +2991,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 activeOpacity={0.85}
                               >
                                 <Text style={{ fontSize: 12.5, fontWeight: '700', color: themeColors.textMuted }}>
-                                  Decline
+                                  {language === 'vi' ? 'Từ chối' : 'Decline'}
                                 </Text>
                               </TouchableOpacity>
                             </View>
@@ -2837,8 +3014,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         }}
                       >
                         {[
-                          { id: 'active', label: `Active (${activeTrips.length})` },
-                          { id: 'history', label: `History (${historyTrips.length})` },
+                          {
+                            id: 'active',
+                            label: language === 'vi' ? `Đang đi (${activeTrips.length})` : `Active (${activeTrips.length})`,
+                          },
+                          {
+                            id: 'history',
+                            label: language === 'vi' ? `Lịch sử (${historyTrips.length})` : `History (${historyTrips.length})`,
+                          },
                         ].map((tab) => {
                           const isSelected = planHubTab === tab.id;
                           return (
@@ -2878,7 +3061,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       <View style={styles.savedTripsHeaderRow}>
                         <Text style={styles.savedTripsHeaderTitle}>
                           {planHubTab === 'history'
-                            ? `Completed History (${historyTrips.length})`
+                            ? language === 'vi'
+                              ? `Lịch sử hoàn thành (${historyTrips.length})`
+                              : `Completed History (${historyTrips.length})`
+                            : language === 'vi'
+                            ? `Chuyến đi đã lưu (${activeTrips.length})`
                             : `My Saved Trips (${activeTrips.length})`}
                         </Text>
                       </View>
@@ -2899,9 +3086,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         <View testID="plan-empty-state-icon" style={styles.savedTripsEmptyIconWrap}>
                           <LucideIcon name="map" size={34} color="#0F172A" />
                         </View>
-                        <Text style={styles.savedTripsEmptyTitle}>No Travel Plans Yet</Text>
+                        <Text style={styles.savedTripsEmptyTitle}>
+                          {language === 'vi' ? 'Chưa có kế hoạch du lịch nào' : 'No Travel Plans Yet'}
+                        </Text>
                         <Text style={styles.savedTripsEmptySubtitle}>
-                          Start planning your journey, explore curated destinations, and split squad expenses smartly!
+                          {language === 'vi'
+                            ? 'Bắt đầu lên lịch trình, khám phá các điểm đến chọn lọc và chia tiền nhóm thông minh!'
+                            : 'Start planning your journey, explore curated destinations, and split squad expenses smartly!'}
                         </Text>
                         {/* Primary Accordion Trip Wizard CTA (Sole Visible Button) */}
                         <TouchableOpacity
@@ -2914,7 +3105,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           activeOpacity={0.8}
                         >
                           <Text style={styles.savedTripsEmptyBtnText}>
-                            ✨ Create Trip Wizard
+                            {language === 'vi' ? '✨ Trình lập lịch trình AI' : '✨ Create Trip Wizard'}
                           </Text>
                         </TouchableOpacity>
 
@@ -2934,7 +3125,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             setSelectedTrip(null);
                           }}
                         >
-                          <Text style={{ fontSize: 1, color: '#0F172A' }}>✨ Plan a Trip</Text>
+                          <Text style={{ fontSize: 1, color: '#0F172A' }}>
+                            {language === 'vi' ? '✨ Lên lịch trình' : '✨ Plan a Trip'}
+                          </Text>
                         </TouchableOpacity>
                       </View>
                     ) : displayedTrips.length === 0 ? (
@@ -2953,9 +3146,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         />
                         <Text style={{ fontSize: 15, fontWeight: '800', color: themeColors.text }}>
                           {memberTrips.length === 0 && pendingInviteTrips.length > 0
-                            ? 'Respond to Your Squad Invite'
+                            ? language === 'vi'
+                              ? 'Phản hồi lời mời vào nhóm'
+                              : 'Respond to Your Squad Invite'
                             : planHubTab === 'history'
-                            ? 'No Completed Trips Yet'
+                            ? language === 'vi'
+                              ? 'Chưa có chuyến đi hoàn thành'
+                              : 'No Completed Trips Yet'
+                            : language === 'vi'
+                            ? 'Tất cả chuyến đi đã hoàn thành'
                             : 'All Trips Completed'}
                         </Text>
                         <Text
@@ -2966,9 +3165,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           }}
                         >
                           {memberTrips.length === 0 && pendingInviteTrips.length > 0
-                            ? 'Accept an invitation above to join the plan, or tap + New Trip to create your own.'
+                            ? language === 'vi'
+                              ? 'Chấp nhận lời mời phía trên để tham gia kế hoạch hoặc nhấn + Chuyến đi mới.'
+                              : 'Accept an invitation above to join the plan, or tap + New Trip to create your own.'
                             : planHubTab === 'history'
-                            ? 'Finish all stops in an active trip to archive it here.'
+                            ? language === 'vi'
+                              ? 'Hoàn thành tất cả điểm dừng trong chuyến đi để lưu trữ tại đây.'
+                              : 'Finish all stops in an active trip to archive it here.'
+                            : language === 'vi'
+                            ? 'Xem mục Lịch sử cho các hành trình đã xong hoặc tạo kế hoạch mới.'
                             : 'Check History for your completed journeys or start a new plan.'}
                         </Text>
                       </View>
@@ -3022,7 +3227,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
         </View>
         <MultiAgentLoadingOverlay
           visible={Boolean(placesStore?.isGeneratingMultiAgent) && isTabActive}
-          city={placesStore?.activePlanningCity || 'your destination'}
+          city={placesStore?.activePlanningCity || (language === 'vi' ? 'điểm đến của bạn' : 'your destination')}
         />
       </View>
     );
@@ -3048,7 +3253,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           <TouchableOpacity
             testID="trip-detail-back-btn"
             accessibilityRole="button"
-            accessibilityLabel="Back to all trips"
+            accessibilityLabel={language === 'vi' ? 'Quay lại tất cả chuyến đi' : 'Back to all trips'}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={{
               width: 40,
@@ -3084,7 +3289,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               numberOfLines={1}
               ellipsizeMode="tail"
             >
-              {(trip.destinationCity || trip.destination || trip.country || 'ITINERARY').toUpperCase()}
+              {(trip.destinationCity || trip.destination || trip.country || (language === 'vi' ? 'LỊCH TRÌNH' : 'ITINERARY')).toUpperCase()}
             </Text>
             {canEditTrip ? (
               <TouchableOpacity
@@ -3146,7 +3351,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <TouchableOpacity
                 testID="plan-privacy-consent-btn"
                 accessibilityRole="button"
-                accessibilityLabel="Trip privacy and shareable recap"
+                accessibilityLabel={
+                  language === 'vi'
+                    ? 'Quyền riêng tư chuyến đi và liên kết tóm tắt'
+                    : 'Trip privacy and shareable recap'
+                }
                 hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 style={{
                   height: 38,
@@ -3200,7 +3409,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <TouchableOpacity
                 testID="trip-detail-invite-btn"
                 accessibilityRole="button"
-                accessibilityLabel="Invite squad members"
+                accessibilityLabel={language === 'vi' ? 'Mời thành viên nhóm' : 'Invite squad members'}
                 hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 style={{
                   width: 38,
@@ -3229,7 +3438,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               setSelectedTrip(null);
             }}
           >
-            <Text>+ New Trip</Text>
+            <Text>{language === 'vi' ? '+ Chuyến đi mới' : '+ New Trip'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             testID="itinerary-header-back-btn"
@@ -3249,18 +3458,20 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           >
             <Text>✕</Text>
           </TouchableOpacity>
-          <Text style={[styles.eyebrow, { color: themeColors.textMuted, marginBottom: 8 }]}>Squad trip</Text>
+          <Text style={[styles.eyebrow, { color: themeColors.textMuted, marginBottom: 8 }]}>
+            {language === 'vi' ? 'Chuyến đi nhóm' : 'Squad trip'}
+          </Text>
           <Text>{t('plan.eyebrow')}</Text>
           <Text>{t('plan.title')}</Text>
-          <Text>Trip Itinerary</Text>
+          <Text>{language === 'vi' ? 'Lịch trình chuyến đi' : 'Trip Itinerary'}</Text>
           <Text>
-            {(trip.destinationCity || trip.destination || trip.country || 'Destination')} • {trip.daysCount || trip.days?.length || 5} days
+            {(trip.destinationCity || trip.destination || trip.country || (language === 'vi' ? 'Điểm đến' : 'Destination'))} • {trip.daysCount || trip.days?.length || 5} {language === 'vi' ? 'ngày' : 'days'}
             {trip.stayAddress ? ` · ${trip.stayAddress}` : ''}
           </Text>
           {isDraftTrip ? (
-            <View testID="trip-status-badge-draft"><Text>🟠 Draft</Text></View>
+            <View testID="trip-status-badge-draft"><Text>{language === 'vi' ? '🟠 Nháp' : '🟠 Draft'}</Text></View>
           ) : (
-            <View testID="trip-status-badge-ready"><Text>🟢 Ready</Text></View>
+            <View testID="trip-status-badge-ready"><Text>{language === 'vi' ? '🟢 Sẵn sàng' : '🟢 Ready'}</Text></View>
           )}
         </View>
 
@@ -3290,7 +3501,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 color: isDark ? '#FDE68A' : '#92400E',
               }}
             >
-              Offline Read-Only Mode · Showing cached trip snapshot
+              {language === 'vi'
+                ? 'Chế độ ngoại tuyến chỉ xem · Đang hiển thị bản lưu lịch trình'
+                : 'Offline Read-Only Mode · Showing cached trip snapshot'}
               {lastSyncedAt ? ` (${new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}
             </Text>
           </View>
@@ -3395,8 +3608,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               >
                 {t('plan.tabs.itinerary')}
               </Text>
-              <Text style={styles.hiddenTestAnchor}>Timeline</Text>
-              <Text style={styles.hiddenTestAnchor}>Itinerary & Squad</Text>
+              <Text style={styles.hiddenTestAnchor}>
+                {language === 'vi' ? 'Dòng thời gian' : 'Timeline'}
+              </Text>
+              <Text style={styles.hiddenTestAnchor}>
+                {language === 'vi' ? 'Lịch trình & Nhóm' : 'Itinerary & Squad'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -3426,7 +3643,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               >
                 {t('plan.tabs.expenses')}
               </Text>
-              <Text style={styles.hiddenTestAnchor}>Expenses & Splits</Text>
+              <Text style={styles.hiddenTestAnchor}>
+                {language === 'vi' ? 'Chi phí & Chia tiền' : 'Expenses & Splits'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -3487,7 +3706,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               >
                 {t('plan.tabs.manage')}
               </Text>
-              <Text style={styles.hiddenTestAnchor}>Squad</Text>
+              <Text style={styles.hiddenTestAnchor}>
+                {language === 'vi' ? 'Nhóm' : 'Squad'}
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -3769,7 +3990,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               accessibilityRole="button"
               accessibilityLabel={
                 nextUncompletedStop
-                  ? `Next stop number ${nextUncompletedIdx + 1}: ${nextUncompletedStop.name || nextUncompletedStop.title}`
+                  ? language === 'vi'
+                    ? `Điểm tiếp theo số ${nextUncompletedIdx + 1}: ${nextUncompletedStop.name || nextUncompletedStop.title}`
+                    : `Next stop number ${nextUncompletedIdx + 1}: ${nextUncompletedStop.name || nextUncompletedStop.title}`
+                  : language === 'vi'
+                  ? `Đã hoàn thành Ngày ${effectiveRouteDay}`
                   : `Day ${effectiveRouteDay} completed`
               }
               activeOpacity={0.88}
@@ -3828,7 +4053,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 }}
               >
                 {nextUncompletedStop
-                  ? `Next · #${nextUncompletedIdx + 1} ${nextUncompletedStop.name || nextUncompletedStop.title}`
+                  ? `${language === 'vi' ? 'Tiếp theo' : 'Next'} · #${nextUncompletedIdx + 1} ${nextUncompletedStop.name || nextUncompletedStop.title}`
+                  : language === 'vi'
+                  ? `Đã hoàn thành Ngày ${effectiveRouteDay}`
                   : `Day ${effectiveRouteDay} completed`}
               </Text>
               {nextUncompletedStop ? (
@@ -3839,7 +4066,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     color: '#0284C7',
                   }}
                 >
-                  {nextDistLabel || nextUncompletedStop.startTime || nextUncompletedStop.arrivalTime || 'View'}
+                  {nextDistLabel || nextUncompletedStop.startTime || nextUncompletedStop.arrivalTime || (language === 'vi' ? 'Xem' : 'View')}
                 </Text>
               ) : null}
             </TouchableOpacity>
@@ -3894,17 +4121,23 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 <LucideIcon name="compass" size={32} color="#2E7D5B" />
               </View>
               <Text style={[styles.draftHeroTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                Plan your {trip.title || trip.destinationCity || 'Paris'} trip
+                {language === 'vi'
+                  ? `Lên kế hoạch chuyến đi ${trip.title || trip.destinationCity || 'Paris'}`
+                  : `Plan your ${trip.title || trip.destinationCity || 'Paris'} trip`}
               </Text>
               <Text style={[styles.draftHeroSubtitle, { color: themeColors.textMuted }]}>
-                Add places you want to visit, then let AI build your itinerary.
+                {language === 'vi'
+                  ? 'Thêm các địa điểm bạn muốn ghé thăm, sau đó để AI xây dựng lịch trình.'
+                  : 'Add places you want to visit, then let AI build your itinerary.'}
               </Text>
             </View>
 
             {/* Places to visit header */}
             <View style={styles.draftSectionHeaderRow}>
               <Text style={[styles.draftSectionTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                Places to visit ({draftPlaces.length})
+                {language === 'vi'
+                  ? `Địa điểm dự kiến (${draftPlaces.length})`
+                  : `Places to visit (${draftPlaces.length})`}
               </Text>
             </View>
 
@@ -3920,17 +4153,21 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               >
                 <LucideIcon name="compass" size={32} color={themeColors.textMuted} />
                 <Text style={[styles.draftEmptyTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                  No places added yet
+                  {language === 'vi' ? 'Chưa thêm địa điểm nào' : 'No places added yet'}
                 </Text>
                 <Text style={[styles.draftEmptyDesc, { color: themeColors.textMuted }]}>
-                  Browse the Discover tab and tap "Add to Trip" on any place you'd like to visit.
+                  {language === 'vi'
+                    ? 'Mở mục Khám phá và nhấn "Thêm vào chuyến đi" ở nơi bạn muốn đến.'
+                    : 'Browse the Discover tab and tap "Add to Trip" on any place you\'d like to visit.'}
                 </Text>
                 <TouchableOpacity
                   style={styles.browseDiscoverBtn}
                   onPress={() => setActiveSubTab('map')}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.browseDiscoverBtnText}>🧭 Browse Discover</Text>
+                  <Text style={styles.browseDiscoverBtnText}>
+                    {language === 'vi' ? '🧭 Mở Khám phá' : '🧭 Browse Discover'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -3961,7 +4198,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       <View style={styles.draftPlaceMetaRow}>
                         <View style={styles.categoryBadgePill}>
                           <Text style={styles.categoryBadgePillText}>
-                            {pl.categoryName || 'Attraction'}
+                            {language === 'vi'
+                              ? translateCategoryBadge(pl.categoryName || 'Attraction', t)
+                              : pl.categoryName || 'Attraction'}
                           </Text>
                         </View>
                         <Text
@@ -3970,7 +4209,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             { color: themeColors.textMuted },
                           ]}
                         >
-                          ~{pl.durationMinutes || 60} min
+                          ~{pl.durationMinutes || 60} {language === 'vi' ? 'phút' : 'min'}
                         </Text>
                       </View>
                     </View>
@@ -3997,7 +4236,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               activeOpacity={0.8}
             >
               <LucideIcon name="plus" size={16} color="#2E7D5B" />
-              <Text style={styles.addMoreDiscoverText}>+ Add more from Discover</Text>
+              <Text style={styles.addMoreDiscoverText}>
+                {language === 'vi' ? '+ Thêm từ Khám phá' : '+ Add more from Discover'}
+              </Text>
             </TouchableOpacity>
 
             <View
@@ -4017,7 +4258,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   { color: isDark ? '#6EE7B7' : '#065F46' },
                 ]}
               >
-                ✨ AI will use your interests and these places to build a day-by-day route.
+                {language === 'vi'
+                  ? '✨ AI sẽ kết hợp sở thích và các điểm này để tạo lộ trình từng ngày tối ưu.'
+                  : '✨ AI will use your interests and these places to build a day-by-day route.'}
               </Text>
             </View>
 
@@ -4041,7 +4284,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   styles.promptTextInput,
                   { color: isDark ? '#FFFFFF' : '#0F172A' },
                 ]}
-                placeholder="Add instructions..."
+                placeholder={language === 'vi' ? 'Thêm ghi chú hoặc yêu cầu...' : 'Add instructions...'}
                 placeholderTextColor={themeColors.textMuted}
                 value={draftPrompt}
                 onChangeText={setDraftPrompt}
@@ -4057,7 +4300,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 activeOpacity={0.88}
               >
                 <LucideIcon name="sparkles" size={18} color="#FFFFFF" />
-                <Text style={styles.generateWithAiBtnText}>Generate with AI</Text>
+                <Text style={styles.generateWithAiBtnText}>
+                  {language === 'vi' ? 'Tạo lịch trình bằng AI' : 'Generate with AI'}
+                </Text>
               </TouchableOpacity>
             ) : null}
           </ScrollView>
@@ -4090,7 +4335,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   {/* Top Badges */}
                   <View style={styles.heroTopBadgesRow}>
                     <Text testID="itinerary-hero-eyebrow" style={styles.heroEyebrow}>
-                      {`${(trip?.country || trip?.destinationCity || 'VIETNAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} DAYS`}
+                      {language === 'vi'
+                        ? `${(trip?.country || trip?.destinationCity || 'VIỆT NAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} NGÀY`
+                        : `${(trip?.country || trip?.destinationCity || 'VIETNAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} DAYS`}
                     </Text>
                     {(() => {
                       const allStopsCount = (trip?.days || []).reduce(
@@ -4126,11 +4373,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   {/* Title & Progress */}
                   <View style={styles.heroBottomContent}>
                     <Text testID="itinerary-country-badge" style={{ display: 'none' }}>
-                      {`${(trip?.country || trip?.destinationCity || 'VIETNAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} DAYS`}
+                      {language === 'vi'
+                        ? `${(trip?.country || trip?.destinationCity || 'VIỆT NAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} NGÀY`
+                        : `${(trip?.country || trip?.destinationCity || 'VIETNAM').toUpperCase()} • ${trip?.daysCount || trip?.days?.length || 3} DAYS`}
                     </Text>
 
                     <Text style={styles.heroCardTitle} numberOfLines={1}>
-                      {trip?.title || 'Da Nang Squad Trip'}
+                      {trip?.title || (language === 'vi' ? 'Chuyến đi nhóm Đà Nẵng' : 'Da Nang Squad Trip')}
                     </Text>
                     <View style={styles.heroProgressRow}>
                       <Text testID="itinerary-progress-day" style={styles.heroProgressDayText}>
@@ -4259,7 +4508,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               {/* Day Route Map Visualizer Banner (Compatibility Anchor for PlanScreen.test.js) */}
               {currentDay?.items?.length > 0 && (
                 <View testID="itinerary-day-route-map" style={styles.collapsedHidden}>
-                  <Text>Day {selectedDayIndex} Route ({currentDay.items.length} stops)</Text>
+                  <Text>
+                    {language === 'vi'
+                      ? `Lộ trình Ngày ${selectedDayIndex} (${currentDay.items.length} điểm)`
+                      : `Day ${selectedDayIndex} Route (${currentDay.items.length} stops)`}
+                  </Text>
                 </View>
               )}
 
@@ -4323,12 +4576,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         <View style={{ gap: 5, paddingTop: 4, borderTopWidth: 1, borderTopColor: isDark ? '#2A2D35' : '#E3E6E0' }}>
                           {meta.survivalKit?.transportGuide ? (
                             <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
-                              Transit: {meta.survivalKit.transportGuide}
+                              {language === 'vi' ? 'Di chuyển' : 'Transit'}: {meta.survivalKit.transportGuide}
                             </Text>
                           ) : null}
                           {meta.survivalKit?.connectivityAndPayment ? (
                             <Text style={{ fontSize: 11.5, color: isDark ? '#E2E8F0' : '#334155', lineHeight: 16 }}>
-                              Cash &amp; SIM: {meta.survivalKit.connectivityAndPayment}
+                              {language === 'vi' ? 'Tiền mặt & SIM' : 'Cash & SIM'}: {meta.survivalKit.connectivityAndPayment}
                             </Text>
                           ) : null}
                         </View>
@@ -4461,7 +4714,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   >
                                     <LucideIcon name="utensils" size={11} color="#B45309" />
                                     <Text style={[styles.image2MealHeader, { fontSize: 11.5 }]}>
-                                      {resolveStopMealType(item, '', language)} · {item.durationMinutes || 60} min
+                                      {resolveStopMealType(item, '', language)} · {item.durationMinutes || 60} {language === 'vi' ? 'phút' : 'min'}
                                     </Text>
                                   </View>
                                   <View
@@ -4488,7 +4741,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   ]}
                                   numberOfLines={1}
                                 >
-                                  {item.name || item.title || 'Local Culinary Stop'}
+                                  {item.name || item.title || (language === 'vi' ? 'Điểm ẩm thực địa phương' : 'Local Culinary Stop')}
                                 </Text>
                               </View>
                             </TouchableOpacity>
@@ -4594,7 +4847,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             <TouchableOpacity
                               testID={`itinerary-stop-card-press-${stopId}`}
                               accessibilityRole="button"
-                              accessibilityLabel={`Open photos and details for ${item.name || item.title}`}
+                              accessibilityLabel={
+                                language === 'vi'
+                                  ? `Mở ảnh và chi tiết ${item.name || item.title}`
+                                  : `Open photos and details for ${item.name || item.title}`
+                              }
                               activeOpacity={0.78}
                               onPress={() =>
                                 setActiveMemoryStop({
@@ -4628,8 +4885,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   >
                                     {[
                                       hasDeparture ? `${arrivalTime}–${departureTime}` : arrivalTime,
-                                      String(durationMins).includes('h') ? durationMins : `${durationMins} min`,
-                                      item.categoryName || item.category || (isBasecamp ? 'Basecamp' : 'Landmark'),
+                                      String(durationMins).includes('h')
+                                        ? durationMins
+                                        : `${durationMins} ${language === 'vi' ? 'phút' : 'min'}`,
+                                      language === 'vi'
+                                        ? translateCategoryBadge(
+                                            item.categoryName || item.category || (isBasecamp ? 'Basecamp' : 'Landmark'),
+                                            t
+                                          )
+                                        : item.categoryName || item.category || (isBasecamp ? 'Basecamp' : 'Landmark'),
                                     ]
                                       .filter(Boolean)
                                       .join(' · ')}
@@ -4673,7 +4937,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 <TouchableOpacity
                                   testID={`itinerary-stop-directions-btn-${stopId}`}
                                   accessibilityRole="button"
-                                  accessibilityLabel={`Directions to ${item.name || item.title}`}
+                                  accessibilityLabel={
+                                    language === 'vi'
+                                      ? `Chỉ đường tới ${item.name || item.title}`
+                                      : `Directions to ${item.name || item.title}`
+                                  }
                                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                   style={[
                                     styles.stopDirectionsChip,
@@ -4700,7 +4968,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 <TouchableOpacity
                                   testID={`itinerary-stop-photo-btn-${stopId}`}
                                   accessibilityRole="button"
-                                  accessibilityLabel={`Photos at ${item.name || item.title}`}
+                                  accessibilityLabel={
+                                    language === 'vi'
+                                      ? `Ảnh tại ${item.name || item.title}`
+                                      : `Photos at ${item.name || item.title}`
+                                  }
                                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                   style={[
                                     styles.stopDirectionsChip,
@@ -4741,7 +5013,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                     ]}
                                   >
                                     {stopMemories.length > 0
-                                      ? `${stopMemories.length} ${stopMemories.length === 1 ? 'Photo' : 'Photos'}`
+                                      ? language === 'vi'
+                                        ? `${stopMemories.length} ảnh`
+                                        : `${stopMemories.length} ${stopMemories.length === 1 ? 'Photo' : 'Photos'}`
                                       : t('plan.addPhoto')}
                                   </Text>
                                 </TouchableOpacity>
@@ -4750,7 +5024,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   <TouchableOpacity
                                     testID={`itinerary-stop-swap-btn-${stopId}`}
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Swap ${item.name || item.title}`}
+                                    accessibilityLabel={
+                                      language === 'vi'
+                                        ? `Đổi điểm ${item.name || item.title}`
+                                        : `Swap ${item.name || item.title}`
+                                    }
                                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                     style={[
                                       styles.stopDirectionsChip,
@@ -4863,11 +5141,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           {item.transitToNext && (() => {
                             const dist = item.transitToNext.distanceKm || 0.8;
                             const dur = item.transitToNext.durationMinutes || item.transitToNext.durationMin || 11;
-                            const isDrive = item.transitToNext.mode === 'drive' || item.transitToNext.mode === 'driving' || item.transitToNext.mode === 'DRIVING' || dist >= 3.0;
+                            const isDrive = item.transitToNext.mode === 'walk' || item.transitToNext.mode === 'walking' ? false : (item.transitToNext.mode === 'drive' || item.transitToNext.mode === 'driving' || item.transitToNext.mode === 'DRIVING' || dist >= 3.0);
                             const modeSuffix = item.transitToNext.mode === 'walk' || item.transitToNext.mode === 'walking'
-                              ? ' walk'
+                              ? language === 'vi' ? ' đi bộ' : ' walk'
                               : isDrive
-                              ? ' drive'
+                              ? language === 'vi' ? ' lái xe' : ' drive'
                               : '';
                             return (
                               <View
@@ -4893,11 +5171,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                     color={isDark ? '#94A3B8' : '#475569'}
                                   />
                                   <Text style={[styles.routeTransitPillText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                                    {dist} km · {dur} min{modeSuffix}
+                                    {dist} km · {dur} {language === 'vi' ? 'phút' : 'min'}{modeSuffix}
                                   </Text>
                                   {item.transitToNext.isRushHour ? (
                                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#D97706' }}>
-                                      · Rush Hour
+                                      {language === 'vi' ? '· Giờ cao điểm' : '· Rush Hour'}
                                     </Text>
                                   ) : null}
                                 </View>
@@ -4928,7 +5206,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   >
                     <LucideIcon name="home" size={14} color={isDark ? '#FFFFFF' : '#0E1B2C'} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#E2E8F0' : '#334155', flex: 1 }} numberOfLines={1}>
-                      Return · {currentDay.endPoint.name}
+                      {language === 'vi' ? 'Quay về' : 'Return'} · {currentDay.endPoint.name}
                     </Text>
                     {currentDay?.returnToBase?.durationMinutes ? (
                       <Text style={{ fontSize: 11, fontWeight: '600', color: themeColors.textMuted }}>
@@ -4943,19 +5221,25 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <View style={styles.collapsedHidden}>
                 {canEditTrip ? (
                   <TouchableOpacity onPress={() => setInviteModalVisible(true)}>
-                    <Text>+ Invite Friend</Text>
+                    <Text>{language === 'vi' ? '+ Mời bạn' : '+ Invite Friend'}</Text>
                   </TouchableOpacity>
                 ) : null}
                 {trip.collaborators?.map((collab, index) => (
                   <View key={`compat-collab-${collab.userId || index}`}>
                     <Text>{collab.fullName || collab.email}</Text>
                     <Text style={{ color: isDark ? '#FFFFFF' : '#111827' }}>
-                      {normalizeCollaboratorRole(collab.role)}
+                      {language === 'vi'
+                        ? normalizeCollaboratorRole(collab.role) === 'OWNER'
+                          ? 'Chủ chuyến'
+                          : 'Thành viên'
+                        : normalizeCollaboratorRole(collab.role)}
                     </Text>
                   </View>
                 ))}
                 <View testID="shared-packing-checklist">
-                  <Text>Shared Packing Checklist</Text>
+                  <Text>
+                    {language === 'vi' ? 'Danh sách đồ dùng chung' : 'Shared Packing Checklist'}
+                  </Text>
                   {packingItems.map((item) => (
                     <TouchableOpacity
                       key={`compat-pack-${item.id}`}
@@ -4963,7 +5247,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       onPress={() => handleTogglePacking(item.id, item)}
                     >
                       <Text>{item.title}</Text>
-                      <Text>{item.assignee} • {item.category}</Text>
+                      <Text>
+                        {item.assignee} • {translatePackingCat(item.category)}
+                      </Text>
                     </TouchableOpacity>
                   ))}
                   {canEditTrip ? (
@@ -4972,13 +5258,17 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         testID="packing-open-add-form-btn"
                         onPress={() => setIsAddingPackingItem(true)}
                       >
-                        <Text>+ Add Packing Item</Text>
+                        <Text>{language === 'vi' ? '+ Thêm đồ dùng' : '+ Add Packing Item'}</Text>
                       </TouchableOpacity>
                     ) : (
                       <View>
                       <TextInput
                         testID="packing-input-title"
-                        placeholder="e.g. Universal Travel Adapter, Rain Jacket..."
+                        placeholder={
+                          language === 'vi'
+                            ? 'VD: Ổ cắm đa năng, Áo mưa...'
+                            : 'e.g. Universal Travel Adapter, Rain Jacket...'
+                        }
                         value={newChecklistTitle}
                         onChangeText={setNewChecklistTitle}
                       />
@@ -5000,7 +5290,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           setIsAddingPackingItem(false);
                         }}
                       >
-                        <Text>Cancel</Text>
+                        <Text>{language === 'vi' ? 'Hủy' : 'Cancel'}</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         testID="packing-add-item-btn"
@@ -5009,14 +5299,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           setIsAddingPackingItem(false);
                         }}
                       >
-                        <Text>Save Item</Text>
+                        <Text>{language === 'vi' ? 'Lưu mục' : 'Save Item'}</Text>
                       </TouchableOpacity>
                     </View>
                   )
                   ) : null}
                 </View>
                 <TouchableOpacity onPress={handleDraftGenerateAi}>
-                  <Text>Regenerate</Text>
+                  <Text>{language === 'vi' ? 'Tạo lại' : 'Regenerate'}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => setAddStopModalVisible(true)}>
                   <Text>+ {t('plan.addStop')}</Text>
@@ -5098,10 +5388,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 ]}
               >
                 <Text style={[styles.sectionTitle, { marginBottom: 4 }]}>
-                  You're Invited to This Squad
+                  {language === 'vi'
+                    ? 'Bạn được mời tham gia nhóm này'
+                    : "You're Invited to This Squad"}
                 </Text>
                 <Text style={{ fontSize: 12.5, color: themeColors.textMuted, marginBottom: 12 }}>
-                  Accept to collaborate on stops, shared packing checklist, chat, and group expenses.
+                  {language === 'vi'
+                    ? 'Chấp nhận để cùng theo dõi điểm dừng, đồ dùng chung, chat và chia chi phí.'
+                    : 'Accept to collaborate on stops, shared packing checklist, chat, and group expenses.'}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <TouchableOpacity
@@ -5115,7 +5409,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       alignItems: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>Accept Invite</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>
+                      {language === 'vi' ? 'Chấp nhận' : 'Accept Invite'}
+                    </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     testID="manage-decline-invite-btn"
@@ -5129,7 +5425,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       alignItems: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.textMuted }}>Decline</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.textMuted }}>
+                      {language === 'vi' ? 'Từ chối' : 'Decline'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -5140,9 +5438,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <View testID="squad-invite-link-card" style={styles.sectionCard}>
                 <View style={styles.sectionHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sectionTitle}>Squad Collaboration Link</Text>
+                    <Text style={styles.sectionTitle}>
+                      {language === 'vi' ? 'Liên kết tham gia nhóm' : 'Squad Collaboration Link'}
+                    </Text>
                     <Text style={[styles.sectionSubDesc, { marginBottom: 0 }]}>
-                      Share this real code so companions can join via Plan → Join
+                      {language === 'vi'
+                        ? 'Chia sẻ mã này để bạn bè tham gia qua Lịch trình → Tham gia'
+                        : 'Share this real code so companions can join via Plan → Join'}
                     </Text>
                   </View>
                 </View>
@@ -5173,7 +5475,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.squadCopyPillText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
-                      {inviteLinkCopied ? 'Copied' : 'Share Link'}
+                      {inviteLinkCopied
+                        ? language === 'vi'
+                          ? 'Đã chép'
+                          : 'Copied'
+                        : language === 'vi'
+                        ? 'Chia sẻ link'
+                        : 'Share Link'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -5196,10 +5504,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 ]}
               >
                 <Text style={[styles.sectionTitle, { color: isDark ? '#6EE7B7' : '#065F46' }]}>
-                  Join Requests Pending Your Approval
+                  {language === 'vi'
+                    ? 'Yêu cầu tham gia chờ bạn duyệt'
+                    : 'Join Requests Pending Your Approval'}
                 </Text>
                 <Text style={[styles.sectionSubDesc, { color: isDark ? '#A7F3D0' : '#047857' }]}>
-                  Review travelers requesting to join via Share Link or Invite Code
+                  {language === 'vi'
+                    ? 'Duyệt các thành viên xin tham gia qua liên kết hoặc mã mời'
+                    : 'Review travelers requesting to join via Share Link or Invite Code'}
                 </Text>
                 {allCollaborators
                   .filter((c) => c.status === 'PENDING' && c.joinSource === 'JOIN_REQUEST')
@@ -5221,7 +5533,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             {reqName}
                           </Text>
                           <Text style={{ fontSize: 11, color: isDark ? '#94A3B8' : '#475569' }}>
-                            Requested to join · Waiting for approval
+                            {language === 'vi'
+                              ? 'Đã xin tham gia · Đang chờ duyệt'
+                              : 'Requested to join · Waiting for approval'}
                           </Text>
                         </View>
                         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -5236,7 +5550,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             }}
                           >
                             <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
-                              Approve
+                              {language === 'vi' ? 'Duyệt' : 'Approve'}
                             </Text>
                           </TouchableOpacity>
                           <TouchableOpacity
@@ -5256,7 +5570,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 fontWeight: '800',
                               }}
                             >
-                              Reject
+                              {language === 'vi' ? 'Từ chối' : 'Reject'}
                             </Text>
                           </TouchableOpacity>
                         </View>
@@ -5271,7 +5585,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <View style={styles.sectionHeaderRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sectionTitle}>
-                    Squad Members ({acceptedMembersCount}{pendingMembersCount > 0 ? ` · ${pendingMembersCount} Pending` : ''})
+                    {language === 'vi'
+                      ? `Thành viên nhóm (${acceptedMembersCount}${pendingMembersCount > 0 ? ` · ${pendingMembersCount} chờ duyệt` : ''})`
+                      : `Squad Members (${acceptedMembersCount}${pendingMembersCount > 0 ? ` · ${pendingMembersCount} Pending` : ''})`}
                   </Text>
                 </View>
                 {canInvite ? (
@@ -5288,7 +5604,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.inviteButtonText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
-                      + Invite Friend
+                      {language === 'vi' ? '+ Mời bạn' : '+ Invite Friend'}
                     </Text>
                   </TouchableOpacity>
                 ) : null}
@@ -5302,11 +5618,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   const isPending = collab.status === 'PENDING';
                   const memberSubtext =
                     collab.email && collab.email !== memberLabel
-                      ? `${collab.email}${isPending ? ' · Pending' : ''}`
+                      ? `${collab.email}${isPending ? (language === 'vi' ? ' · Đang chờ' : ' · Pending') : ''}`
                       : collab.role === 'OWNER' && authUser?.email && authUser.email !== memberLabel
                       ? authUser.email
                       : isPending
-                      ? 'Invitation pending'
+                      ? language === 'vi'
+                        ? 'Đang chờ lời mời'
+                        : 'Invitation pending'
+                      : language === 'vi'
+                      ? 'Thành viên đang tham gia'
                       : 'Active member';
                   return (
                     <View
@@ -5317,7 +5637,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       <TouchableOpacity
                         testID={`squad-member-avatar-btn-${collab.userId || index}`}
                         accessibilityRole="button"
-                        accessibilityLabel={`View ${memberLabel} profile`}
+                        accessibilityLabel={
+                          language === 'vi' ? `Xem hồ sơ ${memberLabel}` : `View ${memberLabel} profile`
+                        }
                         activeOpacity={0.75}
                         onPress={() =>
                           setActiveMemberProfile({
@@ -5345,9 +5667,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             <Text style={styles.memberName} numberOfLines={1}>
                               {memberLabel}
                             </Text>
-                            {isSelf && !memberLabel.includes('(You)') ? (
+                            {isSelf && !memberLabel.includes('(You)') && !memberLabel.includes('(Bạn)') ? (
                               <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.textMuted }}>
-                                (You)
+                                {language === 'vi' ? '(Bạn)' : '(You)'}
                               </Text>
                             ) : null}
                           </View>
@@ -5364,14 +5686,20 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           ]}
                         >
                           <Text style={[styles.roleBadgeText, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                            {normalizeCollaboratorRole(collab.role)}
+                            {language === 'vi'
+                              ? normalizeCollaboratorRole(collab.role) === 'OWNER'
+                                ? 'CHỦ CHUYẾN'
+                                : 'THÀNH VIÊN'
+                              : normalizeCollaboratorRole(collab.role)}
                           </Text>
                         </View>
                         {isCurrentUserOwner && normalizeCollaboratorRole(collab.role) !== 'OWNER' ? (
                           <TouchableOpacity
                             testID={`member-kick-btn-${collab.userId}`}
                             accessibilityRole="button"
-                            accessibilityLabel={`Kick ${memberLabel}`}
+                            accessibilityLabel={
+                              language === 'vi' ? `Mời ra ${memberLabel}` : `Kick ${memberLabel}`
+                            }
                             onPress={() => handleRemoveMember(collab, false)}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             style={{
@@ -5389,7 +5717,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                               testID={`member-remove-btn-${collab.userId}`}
                               style={{ fontSize: 11, fontWeight: '800', color: '#EF4444' }}
                             >
-                              Kick
+                              {language === 'vi' ? 'Xóa' : 'Kick'}
                             </Text>
                           </TouchableOpacity>
                         ) : null}
@@ -5414,7 +5742,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: '700', color: '#EF4444' }}>
-                    Leave This Trip
+                    {language === 'vi' ? 'Rời chuyến đi này' : 'Leave This Trip'}
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -5423,9 +5751,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
             {/* Shared Packing Checklist Section (100% Real DB — Zero Sample Items) */}
             <View testID="shared-packing-checklist" style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>Shared Packing Checklist</Text>
+                <Text style={styles.sectionTitle}>
+                  {language === 'vi' ? 'Danh sách đồ dùng chung' : 'Shared Packing Checklist'}
+                </Text>
                 <Text style={styles.checklistSummaryText}>
-                  {packingItems.filter((i) => i.checked).length}/{packingItems.length} completed
+                  {packingItems.filter((i) => i.checked).length}/{packingItems.length}{' '}
+                  {language === 'vi' ? 'đã xong' : 'completed'}
                 </Text>
               </View>
 
@@ -5446,10 +5777,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     }}
                   >
                     <Text style={{ fontSize: 13.5, fontWeight: '700', color: themeColors.text }}>
-                      No packing items yet
+                      {language === 'vi' ? 'Chưa có vật dụng nào' : 'No packing items yet'}
                     </Text>
                     <Text style={{ fontSize: 12, color: themeColors.textMuted, textAlign: 'center' }}>
-                      Add shared gear, travel documents, or tasks synced across your squad.
+                      {language === 'vi'
+                        ? 'Thêm đồ dùng chung, giấy tờ du lịch hoặc việc cần chuẩn bị đồng bộ với nhóm.'
+                        : 'Add shared gear, travel documents, or tasks synced across your squad.'}
                     </Text>
                   </View>
                 ) : (
@@ -5484,7 +5817,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             {item.title}
                           </Text>
                           <Text style={[styles.checklistAssignee, { color: themeColors.textMuted }]}>
-                            {item.assignee} • {item.category}
+                            {item.assignee} • {translatePackingCat(item.category)}
                           </Text>
                         </View>
                       </TouchableOpacity>
@@ -5492,7 +5825,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         <TouchableOpacity
                           testID={`packing-delete-btn-${item.id}`}
                           accessibilityRole="button"
-                          accessibilityLabel={`Delete ${item.title}`}
+                          accessibilityLabel={
+                            language === 'vi' ? `Xóa ${item.title}` : `Delete ${item.title}`
+                          }
                           onPress={() => handleDeletePackingItem(item.id)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           style={{ padding: 6, marginLeft: 4 }}
@@ -5525,7 +5860,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         { color: isDark ? '#FFFFFF' : '#0F172A' },
                       ]}
                     >
-                      + Add Packing Item / Task
+                      {language === 'vi' ? '+ Thêm đồ dùng / Việc cần làm' : '+ Add Packing Item / Task'}
                     </Text>
                   </TouchableOpacity>
                 ) : (
@@ -5541,7 +5876,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           marginBottom: 8,
                         },
                       ]}
-                      placeholder="e.g. Universal Travel Adapter, Rain Jacket..."
+                      placeholder={
+                        language === 'vi'
+                          ? 'VD: Ổ cắm du lịch đa năng, Áo mưa...'
+                          : 'e.g. Universal Travel Adapter, Rain Jacket...'
+                      }
                       placeholderTextColor={themeColors.textMuted}
                       value={newChecklistTitle}
                       onChangeText={setNewChecklistTitle}
@@ -5553,7 +5892,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
                     <View style={[styles.assigneeSelectorRow, { marginBottom: 6 }]}>
                       <Text style={[styles.assigneeLabel, { color: themeColors.textMuted }]}>
-                        Category:
+                        {language === 'vi' ? 'Danh mục:' : 'Category:'}
                       </Text>
                       {PACKING_CATEGORIES.map((cat) => {
                         const isCatSelected = selectedPackingCategory === cat;
@@ -5574,7 +5913,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 isCatSelected && styles.assigneeChipTextActive,
                               ]}
                             >
-                              {cat}
+                              {translatePackingCat(cat)}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -5583,7 +5922,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
                     <View testID="packing-assignee-selector" style={styles.assigneeSelectorRow}>
                       <Text style={[styles.assigneeLabel, { color: themeColors.textMuted }]}>
-                        Assign to (multi-select):
+                        {language === 'vi' ? 'Giao cho (chọn nhiều):' : 'Assign to (multi-select):'}
                       </Text>
                       {packingAssigneeEntries.map((entry) => {
                         const isSelected =
@@ -5623,7 +5962,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         }}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.packingCancelBtnText}>Cancel</Text>
+                        <Text style={styles.packingCancelBtnText}>
+                          {language === 'vi' ? 'Hủy' : 'Cancel'}
+                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -5639,7 +5980,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         activeOpacity={0.8}
                       >
                         <Text style={[styles.addChecklistBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
-                          Save Item
+                          {language === 'vi' ? 'Lưu vật dụng' : 'Save Item'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -5647,7 +5988,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 )
                 ) : (
                   <Text style={{ fontSize: 12, color: themeColors.textMuted, textAlign: 'center', marginTop: 4 }}>
-                    View-only checklist · Only trip owners and editors can update items
+                    {language === 'vi'
+                      ? 'Danh sách chỉ xem · Chỉ trưởng chuyến đi mới chỉnh sửa được vật dụng'
+                      : 'View-only checklist · Only trip owners can update items'}
                   </Text>
                 )}
               </View>
@@ -5666,9 +6009,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
             {/* 1. Total Expense Hero Card & Estimated Budget Banner */}
             <View testID="expense-total-estimated-banner" style={styles.heroExpenseCard}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, width: '100%' }}>
-                <Text style={styles.heroExpenseLabel}>Estimated Trip Budget</Text>
+                <Text style={styles.heroExpenseLabel}>
+                  {language === 'vi' ? 'Ngân sách chuyến đi dự kiến' : 'Estimated Trip Budget'}
+                </Text>
                 <View style={styles.expenseBudgetTag}>
-                  <Text style={styles.expenseBudgetTagText}>Est. Budget</Text>
+                  <Text style={styles.expenseBudgetTagText}>
+                    {language === 'vi' ? 'Dự kiến' : 'Est. Budget'}
+                  </Text>
                 </View>
               </View>
 
@@ -5676,9 +6023,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <View style={styles.budgetSummaryPill}>
                 <Text style={styles.budgetSummaryPillText}>
                   {trip?.travelMode === 'solo' || expenseTravelMode === 'solo'
-                    ? 'Solo Trip (1 Traveler)'
-                    : `Group Trip (${effectiveTravelersCount} Travelers)`}
-                  {` • ${formatVND(trip?.budgetPerPerson || expenseBudgetPerPerson)} / person`}
+                    ? (language === 'vi' ? 'Đi một mình (1 người)' : 'Solo Trip (1 Traveler)')
+                    : (language === 'vi' ? `Đi theo nhóm (${effectiveTravelersCount} người)` : `Group Trip (${effectiveTravelersCount} Travelers)`)}
+                  {language === 'vi'
+                    ? ` • ${formatVND(trip?.budgetPerPerson || expenseBudgetPerPerson)} / người`
+                    : ` • ${formatVND(trip?.budgetPerPerson || expenseBudgetPerPerson)} / person`}
                 </Text>
               </View>
 
@@ -5686,7 +6035,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 {formatVND(totalEstimatedTripBudget)}
               </Text>
               <Text style={styles.heroExpenseDesc}>
-                Total Spent: {formatVND(totalSpentAmount)} • Remaining: {formatVND(Math.max(0, totalEstimatedTripBudget - totalSpentAmount))}
+                {language === 'vi'
+                  ? `Đã chi: ${formatVND(totalSpentAmount)} • Còn lại: ${formatVND(Math.max(0, totalEstimatedTripBudget - totalSpentAmount))}`
+                  : `Total Spent: ${formatVND(totalSpentAmount)} • Remaining: ${formatVND(Math.max(0, totalEstimatedTripBudget - totalSpentAmount))}`}
               </Text>
 
               <View style={styles.budgetProgressTrack}>
@@ -5727,7 +6078,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       { color: isDark ? '#0F172A' : '#FFFFFF' },
                     ]}
                   >
-                    {isExpenseFormExpanded ? 'Hide Expense Form' : '+ Log New Expense'}
+                    {isExpenseFormExpanded
+                      ? (language === 'vi' ? 'Ẩn biểu mẫu chi phí' : 'Hide Expense Form')
+                      : (language === 'vi' ? '+ Ghi chi phí mới' : '+ Log New Expense')}
                   </Text>
                 </TouchableOpacity>
               {/* Export Expenses Analytics (CSV / Printable HTML-PDF Report) */}
@@ -5751,7 +6104,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 >
                   <LucideIcon name="file-text" size={14} color={isDark ? '#E2E8F0' : '#0F172A'} />
                   <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#E2E8F0' : '#0F172A' }}>
-                    Export CSV
+                    {language === 'vi' ? 'Xuất CSV' : 'Export CSV'}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -5773,7 +6126,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 >
                   <LucideIcon name="share" size={14} color={isDark ? '#E2E8F0' : '#0F172A'} />
                   <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#E2E8F0' : '#0F172A' }}>
-                    Export Report
+                    {language === 'vi' ? 'Xuất báo cáo' : 'Export Report'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -5784,15 +6137,21 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               testID="add-expense-form-card"
               style={isExpenseFormExpanded ? styles.sectionCard : styles.collapsedHidden}
             >
-              <Text style={styles.sectionTitle}>Add Expense & Bill Receipt</Text>
+              <Text style={styles.sectionTitle}>
+                {language === 'vi' ? 'Thêm chi phí & Hóa đơn' : 'Add Expense & Bill Receipt'}
+              </Text>
               <Text style={styles.sectionSubDesc}>
-                Attach a receipt photo, select category, and choose members to split the cost
+                {language === 'vi'
+                  ? 'Đính kèm ảnh hóa đơn, chọn danh mục và chọn thành viên chia tiền'
+                  : 'Attach a receipt photo, select category, and choose members to split the cost'}
               </Text>
 
               {/* Compact 2-Column Row for Title & Amount */}
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
                 <View style={{ flex: 1.3 }}>
-                  <Text style={styles.expenseInputLabel}>Description:</Text>
+                  <Text style={styles.expenseInputLabel}>
+                    {language === 'vi' ? 'Mô tả:' : 'Description:'}
+                  </Text>
                   <TextInput
                     testID="expense-title-input"
                     style={[
@@ -5805,13 +6164,15 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     ]}
                     value={expenseTitle}
                     onChangeText={setExpenseTitle}
-                    placeholder="e.g. Dinner at Madame Lan"
+                    placeholder={language === 'vi' ? 'VD: Bữa tối tại Madame Lân' : 'e.g. Dinner at Madame Lan'}
                     placeholderTextColor={themeColors.textMuted}
                   />
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.expenseInputLabel}>Amount (₫):</Text>
+                  <Text style={styles.expenseInputLabel}>
+                    {language === 'vi' ? 'Số tiền (₫):' : 'Amount (₫):'}
+                  </Text>
                   <TextInput
                     testID="expense-amount-input"
                     style={[
@@ -5825,7 +6186,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     keyboardType="numeric"
                     value={expenseAmount}
                     onChangeText={setExpenseAmount}
-                    placeholder="e.g. 900,000"
+                    placeholder={language === 'vi' ? 'VD: 900.000' : 'e.g. 900,000'}
                     placeholderTextColor={themeColors.textMuted}
                   />
                 </View>
@@ -5833,7 +6194,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
               {/* Paid By Selector */}
               <View style={{ marginBottom: 12 }}>
-                <Text style={styles.expenseInputLabel}>Paid By:</Text>
+                <Text style={styles.expenseInputLabel}>
+                  {language === 'vi' ? 'Người trả:' : 'Paid By:'}
+                </Text>
                 <View style={styles.expenseCategoryChipsRow}>
                   {squadMembers.map((m) => {
                     const isPayer = (expensePayerId || squadMembers[0]?.userId) === m.userId;
@@ -5864,7 +6227,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
               {/* Bill Receipt Photo Upload (Real Camera + Photo Library -> Cloudflare R2) */}
               <View style={{ marginBottom: 14 }}>
-                <Text style={styles.expenseInputLabel}>Bill Receipt Photo:</Text>
+                <Text style={styles.expenseInputLabel}>
+                  {language === 'vi' ? 'Ảnh hóa đơn:' : 'Bill Receipt Photo:'}
+                </Text>
                 {expenseReceiptUri ? (
                   <View style={styles.receiptPreviewBox}>
                     <Image
@@ -5880,7 +6245,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       activeOpacity={0.7}
                     >
                       <Text style={styles.removeReceiptBtnText}>
-                        {isUploadingReceipt ? 'Uploading...' : 'Remove Photo'}
+                        {isUploadingReceipt
+                          ? (language === 'vi' ? 'Đang tải lên...' : 'Uploading...')
+                          : (language === 'vi' ? 'Xóa ảnh' : 'Remove Photo')}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -5889,7 +6256,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     <TouchableOpacity
                       testID="expense-receipt-camera-btn"
                       accessibilityRole="button"
-                      accessibilityLabel="Take receipt photo with camera"
+                      accessibilityLabel={language === 'vi' ? 'Chụp ảnh hóa đơn bằng máy ảnh' : 'Take receipt photo with camera'}
                       style={[
                         styles.uploadReceiptBtn,
                         {
@@ -5904,14 +6271,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     >
                       <LucideIcon name="camera" size={16} color={themeColors.text} />
                       <Text style={[styles.uploadReceiptText, { marginTop: 0, color: themeColors.text }]}>
-                        Take Photo
+                        {language === 'vi' ? 'Chụp ảnh' : 'Take Photo'}
                       </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       testID="expense-receipt-gallery-btn"
                       accessibilityRole="button"
-                      accessibilityLabel="Choose receipt from photo library"
+                      accessibilityLabel={language === 'vi' ? 'Chọn ảnh hóa đơn từ thư viện' : 'Choose receipt from photo library'}
                       style={[
                         styles.uploadReceiptBtn,
                         {
@@ -5926,7 +6293,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     >
                       <LucideIcon name="plus" size={16} color={themeColors.text} />
                       <Text style={[styles.uploadReceiptText, { marginTop: 0, color: themeColors.text }]}>
-                        Photo Library
+                        {language === 'vi' ? 'Thư viện ảnh' : 'Photo Library'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -5943,7 +6310,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
               {/* Expense Category Picker */}
               <View testID="expense-category-picker" style={{ marginBottom: 14 }}>
-                <Text style={styles.expenseInputLabel}>Expense Category:</Text>
+                <Text style={styles.expenseInputLabel}>
+                  {language === 'vi' ? 'Danh mục chi phí:' : 'Expense Category:'}
+                </Text>
                 <View style={styles.expenseCategoryChipsRow}>
                   {['Food & Dining', 'Transport', 'Hotel', 'Activities', 'Other'].map((cat) => {
                     const isSelected = selectedExpenseCategory === cat;
@@ -5964,7 +6333,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             isSelected && styles.expenseCatChipTextActive,
                           ]}
                         >
-                          {cat}
+                          {translateExpenseCat(cat)}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -5973,7 +6342,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
                 {selectedExpenseCategory === 'Other' && (
                   <View style={{ marginTop: 10 }}>
-                    <Text style={styles.expenseInputLabel}>Specify Other Category *:</Text>
+                    <Text style={styles.expenseInputLabel}>
+                      {language === 'vi' ? 'Ghi rõ danh mục khác *:' : 'Specify Other Category *:'}
+                    </Text>
                     <TextInput
                       testID="expense-custom-category-input"
                       style={[
@@ -5986,7 +6357,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       ]}
                       value={customExpenseCategory}
                       onChangeText={setCustomExpenseCategory}
-                      placeholder="e.g. Souvenirs, Tour guide fee, Rental equipment..."
+                      placeholder={language === 'vi' ? 'VD: Quà lưu niệm, phí hướng dẫn viên, thuê đồ...' : 'e.g. Souvenirs, Tour guide fee, Rental equipment...'}
                       placeholderTextColor={themeColors.textMuted}
                     />
                   </View>
@@ -5995,7 +6366,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
               {/* Smart 3-Mode Bill Splitting (Equal | By Amount | By Items) */}
               <View testID="expense-split-members-list" style={{ marginBottom: 14 }}>
-                <Text style={styles.expenseInputLabel}>Split Method:</Text>
+                <Text style={styles.expenseInputLabel}>
+                  {language === 'vi' ? 'Cách chia tiền:' : 'Split Method:'}
+                </Text>
                 <View
                   style={{
                     flexDirection: 'row',
@@ -6007,9 +6380,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   }}
                 >
                   {[
-                    { id: 'equal', label: 'Equal' },
-                    { id: 'exact', label: 'By Amount' },
-                    { id: 'itemized', label: 'By Items' },
+                    { id: 'equal', label: language === 'vi' ? 'Chia đều' : 'Equal' },
+                    { id: 'exact', label: language === 'vi' ? 'Theo số tiền' : 'By Amount' },
+                    { id: 'itemized', label: language === 'vi' ? 'Theo từng món' : 'By Items' },
                   ].map((m) => {
                     const active = expenseSplitMode === m.id;
                     return (
@@ -6084,7 +6457,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             {member.name}
                           </Text>
                           <Text style={{ fontSize: 12, fontWeight: '700', color: isChecked ? (isDark ? '#FFFFFF' : '#0E1B2C') : themeColors.textMuted, marginLeft: 'auto' }}>
-                            {isChecked ? (memberShare > 0 ? formatVND(memberShare) : 'Included') : 'Excluded'}
+                            {isChecked
+                              ? (memberShare > 0 ? formatVND(memberShare) : (language === 'vi' ? 'Tham gia' : 'Included'))
+                              : (language === 'vi' ? 'Không tham gia' : 'Excluded')}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -6153,8 +6528,8 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     >
                       <Text style={{ fontSize: 12, fontWeight: '700', color: liveSplitResult.ok ? '#059669' : '#B45309' }}>
                         {liveSplitResult.ok
-                          ? `Balanced: ${formatVND(liveSplitResult.assignedAmount)}`
-                          : `Assigned ${formatVND(liveSplitResult.assignedAmount)} / ${formatVND(liveSplitResult.totalAmount)}`}
+                          ? (language === 'vi' ? `Đã khớp: ${formatVND(liveSplitResult.assignedAmount)}` : `Balanced: ${formatVND(liveSplitResult.assignedAmount)}`)
+                          : (language === 'vi' ? `Đã phân bổ ${formatVND(liveSplitResult.assignedAmount)} / ${formatVND(liveSplitResult.totalAmount)}` : `Assigned ${formatVND(liveSplitResult.assignedAmount)} / ${formatVND(liveSplitResult.totalAmount)}`)}
                       </Text>
                       {!liveSplitResult.ok && liveSplitResult.remainingAmount > 0 && squadMembers[0] ? (
                         <TouchableOpacity
@@ -6168,7 +6543,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           }}
                         >
                           <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0E1B2C' }}>
-                            Auto-fill
+                            {language === 'vi' ? 'Tự động điền' : 'Auto-fill'}
                           </Text>
                         </TouchableOpacity>
                       ) : null}
@@ -6184,7 +6559,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         testID="expense-item-name-input"
                         value={newItemName}
                         onChangeText={setNewItemName}
-                        placeholder="Item (e.g. Matcha Latte)"
+                        placeholder={language === 'vi' ? 'Tên món (VD: Matcha Latte)' : 'Item (e.g. Matcha Latte)'}
                         placeholderTextColor={themeColors.textMuted}
                         style={[
                           styles.expenseTextInput,
@@ -6201,7 +6576,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         keyboardType="numeric"
                         value={newItemPrice}
                         onChangeText={setNewItemPrice}
-                        placeholder="Price (₫)"
+                        placeholder={language === 'vi' ? 'Giá (₫)' : 'Price (₫)'}
                         placeholderTextColor={themeColors.textMuted}
                         style={[
                           styles.expenseTextInput,
@@ -6217,7 +6592,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <Text style={{ fontSize: 11.5, fontWeight: '700', color: themeColors.textMuted }}>
-                        Who had this:
+                        {language === 'vi' ? 'Ai đã dùng món này:' : 'Who had this:'}
                       </Text>
                       {squadMembers.map((m) => {
                         const picked = newItemAssignees.includes(m.userId);
@@ -6263,7 +6638,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       }}
                     >
                       <Text style={{ fontSize: 12.5, fontWeight: '800', color: isDark ? '#FFFFFF' : '#0E1B2C' }}>
-                        + Add Line Item
+                        {language === 'vi' ? '+ Thêm món' : '+ Add Line Item'}
                       </Text>
                     </TouchableOpacity>
 
@@ -6287,7 +6662,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                             {it.name} · {formatVND(it.price)}
                           </Text>
                           <Text style={{ fontSize: 11, color: themeColors.textMuted }}>
-                            Shared by:{' '}
+                            {language === 'vi' ? 'Chia cho: ' : 'Shared by: '}
                             {it.assignedTo
                               .map((uid) => squadMembers.find((m) => m.userId === uid)?.name || uid)
                               .join(', ')}
@@ -6307,7 +6682,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       keyboardType="numeric"
                       value={itemizedTaxTip}
                       onChangeText={setItemizedTaxTip}
-                      placeholder="Optional Tax / Service / Tip (₫, split proportionally)"
+                      placeholder={language === 'vi' ? 'Thuế / Phí phục vụ / Tip tùy chọn (₫, chia theo tỷ lệ)' : 'Optional Tax / Service / Tip (₫, split proportionally)'}
                       placeholderTextColor={themeColors.textMuted}
                       style={[
                         styles.expenseTextInput,
@@ -6329,7 +6704,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         }}
                       >
                         <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
-                          Itemized Total: {formatVND(liveSplitResult.totalAmount)}
+                          {language === 'vi'
+                            ? `Tổng theo từng món: ${formatVND(liveSplitResult.totalAmount)}`
+                            : `Itemized Total: ${formatVND(liveSplitResult.totalAmount)}`}
                         </Text>
                         {liveSplitResult.splits.map((s) => (
                           <Text key={s.userId} style={{ fontSize: 11.5, color: isDark ? '#A7F3D0' : '#065F46' }}>
@@ -6355,18 +6732,26 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 onPress={handleSubmitExpense}
                 activeOpacity={0.8}
               >
-                <Text style={styles.submitExpenseBtnText}>+ Add Expense / Save Bill</Text>
+                <Text style={styles.submitExpenseBtnText}>
+                  {language === 'vi' ? '+ Thêm chi phí / Lưu hóa đơn' : '+ Add Expense / Save Bill'}
+                </Text>
               </TouchableOpacity>
             </View>
 
             {/* 3. Recent Expenses History Ledger (Clear Bill Feed) */}
             <View testID="expense-history-list" style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>Recent Expenses ({combinedExpenses.length})</Text>
+                <Text style={styles.sectionTitle}>
+                  {language === 'vi'
+                    ? `Chi phí gần đây (${combinedExpenses.length})`
+                    : `Recent Expenses (${combinedExpenses.length})`}
+                </Text>
               </View>
               {combinedExpenses.length === 0 ? (
                 <Text style={[styles.sectionSubDesc, { marginBottom: 0 }]}>
-                  No bills logged yet. Tap "+ Log New Expense" above to record your first shared bill.
+                  {language === 'vi'
+                    ? 'Chưa có hóa đơn nào. Nhấn "+ Ghi chi phí mới" ở trên để lưu hóa đơn chia chung đầu tiên.'
+                    : 'No bills logged yet. Tap "+ Log New Expense" above to record your first shared bill.'}
                 </Text>
               ) : (
                 combinedExpenses.map((exp, idx) => (
@@ -6385,7 +6770,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         {exp.title}
                       </Text>
                       <Text style={{ fontSize: 11, color: themeColors.textMuted, marginTop: 2 }}>
-                        {`Paid by ${exp.payerName || exp.paidByName || 'Squad Member'} • ${exp.category || 'Shared'}`}
+                        {language === 'vi'
+                          ? `Đã trả bởi ${exp.payerName || exp.paidByName || 'Thành viên nhóm'} • ${exp.category ? translateExpenseCat(exp.category) : 'Chia chung'}`
+                          : `Paid by ${exp.payerName || exp.paidByName || 'Squad Member'} • ${exp.category || 'Shared'}`}
                       </Text>
                     </View>
                     <Text style={[styles.balanceAmount, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
@@ -6398,9 +6785,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
             {/* Member Balances Section */}
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Member Balances & Breakdown</Text>
+              <Text style={styles.sectionTitle}>
+                {language === 'vi' ? 'Số dư & Chi tiết thành viên' : 'Member Balances & Breakdown'}
+              </Text>
               <Text style={styles.sectionSubDesc}>
-                Real-time expense ledger tracking paid amounts (+), split shares (-), and net settlement balances (=)
+                {language === 'vi'
+                  ? 'Sổ cái chi tiêu theo thời gian thực gồm đã trả (+), phần chia (-) và số dư ròng (=)'
+                  : 'Real-time expense ledger tracking paid amounts (+), split shares (-), and net settlement balances (=)'}
               </Text>
 
               {memberBalancesBreakdown.map((mb) => {
@@ -6427,20 +6818,22 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                           testID={`member-balance-paid-${mb.userId}`}
                           style={styles.balancePaidText}
                         >
-                          Paid: +{formatVND(mb.paid)}
+                          {language === 'vi' ? 'Đã trả:' : 'Paid:'} +{formatVND(mb.paid)}
                         </Text>
                         <Text style={styles.balanceMathOp}>-</Text>
                         <Text
                           testID={`member-balance-share-${mb.userId}`}
                           style={styles.balanceShareText}
                         >
-                          Share: -{formatVND(mb.share)}
+                          {language === 'vi' ? 'Phần chia:' : 'Share:'} -{formatVND(mb.share)}
                         </Text>
                       </View>
                     </View>
 
                     <View style={styles.balanceTotalCol}>
-                      <Text style={styles.balanceTotalLabel}>Net Balance</Text>
+                      <Text style={styles.balanceTotalLabel}>
+                        {language === 'vi' ? 'Số dư ròng' : 'Net Balance'}
+                      </Text>
                       <Text
                         testID={`member-balance-net-${mb.userId}`}
                         style={[
@@ -6456,7 +6849,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         {formatVND(mb.netBalance)}
                       </Text>
                       <Text style={styles.balanceStatusText}>
-                        {isPositive ? 'Gets back' : isNegative ? 'Owes' : 'Settled'}
+                        {isPositive
+                          ? (language === 'vi' ? 'Nhận lại' : 'Gets back')
+                          : isNegative
+                          ? (language === 'vi' ? 'Đang nợ' : 'Owes')
+                          : (language === 'vi' ? 'Đã cân bằng' : 'Settled')}
                       </Text>
                     </View>
                   </View>
@@ -6466,16 +6863,22 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
             {/* Greedy Simplified Debt Settlements */}
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Optimal Debt Settlement (Greedy Algorithm)</Text>
+              <Text style={styles.sectionTitle}>
+                {language === 'vi' ? 'Gợi ý tất toán công nợ tối ưu' : 'Optimal Debt Settlement (Greedy Algorithm)'}
+              </Text>
               <Text style={styles.sectionSubDesc}>
-                Minimum cash-flow algorithm reduces tangled debts into the fewest direct transactions
+                {language === 'vi'
+                  ? 'Thuật toán dòng tiền tối thiểu giúp gom nợ chéo thành ít giao dịch trực tiếp nhất'
+                  : 'Minimum cash-flow algorithm reduces tangled debts into the fewest direct transactions'}
               </Text>
 
               {(debtSummary?.simplifiedSettlements || []).map((st, idx) => (
                 <View key={idx} style={styles.settlementCard}>
                   <View style={styles.settlementTextCol}>
                     <Text style={styles.settlementRoute}>
-                      {st.fromUserName || 'Member'} pays {st.toUserName || 'Member'}
+                      {language === 'vi'
+                        ? `${st.fromUserName || 'Thành viên'} chuyển cho ${st.toUserName || 'Thành viên'}`
+                        : `${st.fromUserName || 'Member'} pays ${st.toUserName || 'Member'}`}
                     </Text>
                     <Text style={styles.settlementAmount}>{formatVND(st.amount)}</Text>
                   </View>
@@ -6484,7 +6887,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     onPress={() => handleSettle(st)}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.settleButtonText}>Settle Up</Text>
+                    <Text style={styles.settleButtonText}>
+                      {language === 'vi' ? 'Tất toán' : 'Settle Up'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -6509,9 +6914,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               style={styles.modalOverlay}
             >
               <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Invite Squad Member</Text>
+                <Text style={styles.modalTitle}>
+                  {language === 'vi' ? 'Mời thành viên nhóm' : 'Invite Squad Member'}
+                </Text>
                 <Text style={styles.modalSubtitle}>
-                  Enter your companion's exact Nomadix account email to invite them privately
+                  {language === 'vi'
+                    ? 'Nhập chính xác email tài khoản Nomadix của bạn đồng hành để mời riêng tư'
+                    : "Enter your companion's exact Nomadix account email to invite them privately"}
                 </Text>
 
                 <TextInput
@@ -6520,7 +6929,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     styles.modalInput,
                     inviteError ? { borderColor: '#EF4444' } : null,
                   ]}
-                  placeholder="e.g. friend@example.com"
+                  placeholder={language === 'vi' ? 'VD: friend@example.com' : 'e.g. friend@example.com'}
                   placeholderTextColor={themeColors.textMuted}
                   value={inviteEmail}
                   onChangeText={(val) => {
@@ -6566,7 +6975,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       setInviteError('');
                     }}
                   >
-                    <Text style={styles.modalCancelText}>Cancel</Text>
+                    <Text style={styles.modalCancelText}>{language === 'vi' ? 'Hủy' : 'Cancel'}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -6578,7 +6987,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     {inviteSubmitting ? (
                       <ActivityIndicator size="small" color={isDark ? '#0F172A' : '#FFFFFF'} />
                     ) : (
-                      <Text style={styles.modalSubmitText}>Send Invite</Text>
+                      <Text style={styles.modalSubmitText}>
+                        {language === 'vi' ? 'Gửi lời mời' : 'Send Invite'}
+                      </Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -6596,14 +7007,18 @@ export default function PlanScreen({ isTabActive = true } = {}) {
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Add New Stop</Text>
+              <Text style={styles.modalTitle}>
+                {language === 'vi' ? 'Thêm điểm dừng mới' : 'Add New Stop'}
+              </Text>
               <Text style={styles.modalSubtitle}>
-                Enter stop details for Day {selectedDayIndex}
+                {language === 'vi'
+                  ? `Nhập thông tin điểm dừng cho Ngày ${selectedDayIndex}`
+                  : `Enter stop details for Day ${selectedDayIndex}`}
               </Text>
 
               <TextInput
                 style={styles.modalInput}
-                placeholder="e.g. Ba Na Hills, Datanla Waterfall, Eiffel Tower"
+                placeholder={language === 'vi' ? 'VD: Bà Nà Hills, Thác Datanla, Tháp Eiffel' : 'e.g. Ba Na Hills, Datanla Waterfall, Eiffel Tower'}
                 placeholderTextColor={themeColors.textMuted}
                 value={stopName}
                 onChangeText={setStopName}
@@ -6612,14 +7027,14 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               <View style={styles.modalTwoInputsRow}>
                 <TextInput
                   style={[styles.modalInput, styles.halfInput]}
-                  placeholder="e.g. 10:30 AM"
+                  placeholder={language === 'vi' ? 'VD: 10:30 SA' : 'e.g. 10:30 AM'}
                   placeholderTextColor={themeColors.textMuted}
                   value={stopTime}
                   onChangeText={setStopTime}
                 />
                 <TextInput
                   style={[styles.modalInput, styles.halfInput]}
-                  placeholder="e.g. 90 mins"
+                  placeholder={language === 'vi' ? 'VD: 90 phút' : 'e.g. 90 mins'}
                   placeholderTextColor={themeColors.textMuted}
                   value={stopDuration}
                   onChangeText={setStopDuration}
@@ -6632,14 +7047,16 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   style={styles.modalCancelButton}
                   onPress={() => setAddStopModalVisible(false)}
                 >
-                  <Text style={styles.modalCancelText}>Cancel</Text>
+                  <Text style={styles.modalCancelText}>{language === 'vi' ? 'Hủy' : 'Cancel'}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={styles.modalSubmitButton}
                   onPress={handleSaveStop}
                 >
-                  <Text style={styles.modalSubmitText}>Save Stop</Text>
+                  <Text style={styles.modalSubmitText}>
+                    {language === 'vi' ? 'Lưu điểm dừng' : 'Save Stop'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -6713,7 +7130,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
       <MultiAgentLoadingOverlay
         visible={Boolean(placesStore?.isGeneratingMultiAgent) && isTabActive}
-        city={placesStore?.activePlanningCity || 'your destination'}
+        city={placesStore?.activePlanningCity || (language === 'vi' ? 'điểm đến của bạn' : 'your destination')}
       />
 
       <TripPrivacyConsentModal
@@ -6728,10 +7145,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           const count = Array.isArray(payload?.publishedPhotoIds) ? payload.publishedPhotoIds.length : 0;
           setPrivacySavedToast(
             payload?.privacyLevel === 'PRIVATE'
-              ? 'Trip set to Private'
+              ? (language === 'vi' ? 'Đã đặt chuyến đi ở chế độ Riêng tư' : 'Trip set to Private')
               : count > 0
-              ? `Saved to Explore (${count} ${count === 1 ? 'photo' : 'photos'})`
-              : 'Saved to Explore'
+              ? (language === 'vi'
+                  ? `Đã lưu lên Khám phá (${count} ảnh)`
+                  : `Saved to Explore (${count} ${count === 1 ? 'photo' : 'photos'})`)
+              : (language === 'vi' ? 'Đã lưu lên Khám phá' : 'Saved to Explore')
           );
           setTimeout(() => setPrivacySavedToast(''), 2600);
         }}
@@ -6849,7 +7268,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
               backgroundColor: 'rgba(255,255,255,0.16)',
             }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Undo</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+              {language === 'vi' ? 'Hoàn tác' : 'Undo'}
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setEditUndoBanner(null)}>
             <LucideIcon name="x" size={14} color="#94A3B8" />

@@ -15,13 +15,28 @@ import LucideIcon from '../common/LucideIcon';
 import { useThemeStore } from '../../stores/theme.store';
 import { useSupportStore } from '../../stores/support.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { translateServerErrorMessage, useT } from '../../stores/language.store';
+import { localizeSupportKbArticles } from '../../data/supportKnowledgeBase';
 
-const STARTER_PROMPTS = [
-  'How do I change or refund a flight ticket?',
-  'How to invite friends & set VIEWER role?',
-  'How does Squad bill splitting work?',
-  'How to report a fake Explore post?',
-];
+const getStarterPrompts = (language = 'en') =>
+  language === 'vi'
+    ? [
+        'Làm sao để đổi hoặc hoàn vé máy bay?',
+        'Cách mời bạn bè & phân quyền thành viên?',
+        'Tính năng chia tiền nhóm hoạt động như thế nào?',
+        'Làm sao báo cáo bài đăng Explore không hợp lệ?',
+      ]
+    : [
+        'How do I change or refund a flight ticket?',
+        'How to invite friends & set VIEWER role?',
+        'How does Squad bill splitting work?',
+        'How to report a fake Explore post?',
+      ];
+
+const getWelcomeMessage = (language = 'en') =>
+  language === 'vi'
+    ? 'Xin chào! Tôi là Trợ lý Hỗ trợ AI Nomadix. Hãy hỏi tôi bất cứ điều gì về vé máy bay, khách sạn, AI Lập lịch trình, chia tiền nhóm hay quyền riêng tư — tôi sẽ trả lời tức thì từ tài liệu chính thức và kết nối chuyên viên khi cần.'
+    : 'Hi! I am the Nomadix AI Support Assistant. Ask me anything about flights, hotels, AI Trip Planner, Squad roles, bill splitting, or privacy — I answer instantly from our official guides and connect you to a Live Specialist when truly needed.';
 
 export default function AiSupportChatModal({
   visible = false,
@@ -29,6 +44,8 @@ export default function AiSupportChatModal({
   onClose,
   onEscalateToHuman,
 }) {
+  const { t, language } = useT();
+  const starterPrompts = getStarterPrompts(language);
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
   const { user } = useAuthStore();
@@ -45,14 +62,23 @@ export default function AiSupportChatModal({
     {
       id: 'ai-welcome',
       role: 'assistant',
-      content:
-        'Hi! I am the Nomadix AI Support Assistant. Ask me anything about flights, hotels, AI Trip Planner, Squad roles, bill splitting, or privacy — I answer instantly from our official guides and connect you to a Live Specialist when truly needed.',
+      content: getWelcomeMessage(language),
       suggestedArticles: [],
-      quickReplies: STARTER_PROMPTS,
+      quickReplies: starterPrompts,
       resolvedByDocs: false,
       needsHumanAgent: false,
     },
   ]);
+
+  React.useEffect(() => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === 'ai-welcome'
+          ? { ...m, content: getWelcomeMessage(language), quickReplies: getStarterPrompts(language) }
+          : m
+      )
+    );
+  }, [language]);
 
   if (!visible) return null;
 
@@ -102,7 +128,9 @@ export default function AiSupportChatModal({
         role: 'assistant',
         content:
           result?.reply ||
-          'I checked our documentation — please try clarifying your question or escalate to a Live Specialist if this is urgent.',
+          (language === 'vi'
+            ? 'Tôi đã kiểm tra tài liệu hướng dẫn — vui lòng mô tả rõ hơn câu hỏi hoặc chuyển tới Chuyên viên hỗ trợ nếu cần gấp.'
+            : 'I checked our documentation — please try clarifying your question or escalate to a Live Specialist if this is urgent.'),
         suggestedArticles: Array.isArray(result?.suggestedArticles)
           ? result.suggestedArticles
           : [],
@@ -121,7 +149,9 @@ export default function AiSupportChatModal({
           role: 'assistant',
           content:
             err?.response?.data?.error?.message ||
-            'Could not reach AI Support right now. You can browse our guides or connect to a Live Specialist below.',
+            (language === 'vi'
+              ? 'Hiện chưa thể kết nối Trợ lý AI. Bạn có thể xem hướng dẫn hoặc kết nối Chuyên viên trực tuyến bên dưới.'
+              : 'Could not reach AI Support right now. You can browse our guides or connect to a Live Specialist below.'),
           suggestedArticles: [],
           quickReplies: [],
           resolvedByDocs: false,
@@ -134,7 +164,11 @@ export default function AiSupportChatModal({
 
   const handleMarkSolved = async (articleId = null) => {
     await markDeflected(articleId);
-    setSolvedNotice('Glad that solved your issue! You can close this chat or ask another question anytime.');
+    setSolvedNotice(
+      language === 'vi'
+        ? 'Rất vui vì đã giải quyết được thắc mắc của bạn! Bạn có thể đóng hộp chat hoặc hỏi thêm bất cứ lúc nào.'
+        : 'Glad that solved your issue! You can close this chat or ask another question anytime.'
+    );
   };
 
   const handleEscalate = async () => {
@@ -145,23 +179,37 @@ export default function AiSupportChatModal({
       const chosen = (bookingOptions || []).find((o) => o.ref === selectedRef);
       const hasRef = chosen && chosen.ref !== 'GENERAL';
       const userQuestions = userTurns.map((m) => m.content).join(' | ');
-      const shortTopic = (userTurns[userTurns.length - 1]?.content || 'Travel Support Request').slice(0, 64);
+      const isVi = language === 'vi';
+      const shortTopic = (
+        userTurns[userTurns.length - 1]?.content ||
+        (isVi ? 'Yêu cầu hỗ trợ du lịch' : 'Travel Support Request')
+      ).slice(0, 64);
 
       const created = await createTicket({
-        userName: user?.fullName || user?.name || 'Traveler',
+        userName: user?.fullName || user?.name || (isVi ? 'Du khách' : 'Traveler'),
         userEmail: user?.email || 'traveler@nomadix.app',
         subject: hasRef
-          ? `Live Support (${chosen.ref}): ${shortTopic}`
+          ? isVi
+            ? `Hỗ trợ trực tiếp (${chosen.ref}): ${shortTopic}`
+            : `Live Support (${chosen.ref}): ${shortTopic}`
+          : isVi
+          ? `Hỗ trợ trực tiếp: ${shortTopic}`
           : `Live Support: ${shortTopic}`,
         category: hasRef ? chosen.category : lastAiMsg?.suggestedCategory || 'GENERAL',
         priority: lastAiMsg?.needsHumanAgent || hasRef ? 'HIGH' : 'MEDIUM',
         bookingRef: hasRef ? chosen.ref : null,
-        bookingSummary: chosen?.summary || 'Escalated after Nomadix AI Support triage',
-        message: `[AI Triage Summary] Traveler questions: ${userQuestions}`,
+        bookingSummary:
+          chosen?.summary ||
+          (isVi
+            ? 'Đã chuyển chuyên viên sau khi Trợ lý AI hỗ trợ sàng lọc'
+            : 'Escalated after Nomadix AI Support triage'),
+        message: isVi
+          ? `[Tóm tắt từ Trợ lý AI] Câu hỏi của khách: ${userQuestions}`
+          : `[AI Triage Summary] Traveler questions: ${userQuestions}`,
       });
 
       if (created?.error && !created?.duplicate) {
-        setEscalateError(created.error);
+        setEscalateError(translateServerErrorMessage(created.error, language));
         return;
       }
 
@@ -198,17 +246,17 @@ export default function AiSupportChatModal({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.headerTitle, { color: textColor }]} numberOfLines={1}>
-                  Nomadix AI Support
+                  {language === 'vi' ? 'Trợ lý Hỗ trợ AI Nomadix' : 'Nomadix AI Support'}
                 </Text>
                 <Text style={[styles.headerSub, { color: '#10B981' }]} numberOfLines={1}>
-                  Instant 24/7 Official Docs Assistant
+                  {t('support.aiOfficialDesc')}
                 </Text>
               </View>
             </View>
             <TouchableOpacity
               testID="ai-support-close-btn"
               accessibilityRole="button"
-              accessibilityLabel="Close AI support chat"
+              accessibilityLabel={language === 'vi' ? 'Đóng trò chuyện AI hỗ trợ' : 'Close AI support chat'}
               onPress={onClose}
               style={[styles.closeBtn, { backgroundColor: bg, borderColor }]}
             >
@@ -286,7 +334,7 @@ export default function AiSupportChatModal({
                   {/* Grounded Knowledge Base Reference Cards */}
                   {!isUser && Array.isArray(msg.suggestedArticles) && msg.suggestedArticles.length > 0 ? (
                     <View style={styles.articlesWrap}>
-                      {msg.suggestedArticles.map((art) => {
+                      {localizeSupportKbArticles(msg.suggestedArticles, language).map((art) => {
                         const isOpen = expandedArticleId === art.id;
                         return (
                           <TouchableOpacity
@@ -344,7 +392,7 @@ export default function AiSupportChatModal({
               <View style={[styles.thinkingRow, { backgroundColor: cardBg, borderColor }]}>
                 <ActivityIndicator size="small" color={isDark ? '#38BDF8' : '#0E1B2C'} />
                 <Text style={{ fontSize: 12, fontWeight: '600', color: textMuted }}>
-                  Checking official Nomadix guides...
+                  {t('support.checkingGuides')}
                 </Text>
               </View>
             ) : null}
@@ -363,8 +411,8 @@ export default function AiSupportChatModal({
                   <>
                     <Text style={[styles.triageHint, { color: textMuted }]}>
                       {lastAiMsg?.needsHumanAgent
-                        ? 'This request qualifies for Priority Live Agent support.'
-                        : 'Did the AI guide resolve your question?'}
+                        ? (language === 'vi' ? 'Yêu cầu này đủ điều kiện chuyển Chuyên viên hỗ trợ ưu tiên.' : 'This request qualifies for Priority Live Agent support.')
+                        : (language === 'vi' ? 'Hướng dẫn của AI đã giải quyết được câu hỏi chưa?' : 'Did the AI guide resolve your question?')}
                     </Text>
                     <View style={styles.triageBtnRow}>
                       {!lastAiMsg?.needsHumanAgent ? (
@@ -383,7 +431,7 @@ export default function AiSupportChatModal({
                         >
                           <LucideIcon name="check" size={14} color="#059669" />
                           <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
-                            Solved
+                            {t('support.solved')}
                           </Text>
                         </TouchableOpacity>
                       ) : null}
@@ -412,10 +460,10 @@ export default function AiSupportChatModal({
                           }}
                         >
                           {escalating
-                            ? 'Connecting...'
+                            ? (language === 'vi' ? 'Đang kết nối...' : 'Connecting...')
                             : lastAiMsg?.needsHumanAgent
-                            ? 'Connect to Live Agent'
-                            : 'Still need a Live Agent'}
+                            ? (language === 'vi' ? 'Kết nối chuyên viên' : 'Connect to Live Agent')
+                            : (language === 'vi' ? 'Vẫn cần chuyên viên hỗ trợ' : 'Still need a Live Agent')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -437,7 +485,11 @@ export default function AiSupportChatModal({
               testID="ai-support-input"
               value={inputText}
               onChangeText={setInputText}
-              placeholder="Ask about bookings, AI plans, squad, bills..."
+              placeholder={
+                language === 'vi'
+                  ? 'Hỏi về đặt vé, AI lịch trình, nhóm, chi tiêu...'
+                  : 'Ask about bookings, AI plans, squad, bills...'
+              }
               placeholderTextColor={textMuted}
               style={[styles.input, { backgroundColor: bg, borderColor, color: textColor }]}
               onSubmitEditing={() => handleSend()}

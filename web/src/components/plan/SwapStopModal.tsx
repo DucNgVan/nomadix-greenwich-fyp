@@ -6,6 +6,7 @@ import {
   TripDay,
   useItineraryStore,
 } from '../../stores/itinerary.store';
+import { translateCategoryBadge, useT } from '../../stores/language.store';
 
 interface Props {
   visible: boolean;
@@ -24,6 +25,8 @@ export default function SwapStopModal({
   allDays,
   onClose,
 }: Props) {
+  const { t, language } = useT();
+  const isVi = language === 'vi';
   const { fetchDayAlternatives, editDayStop } = useItineraryStore();
   const [alternatives, setAlternatives] = useState<AlternativeSpot[]>([]);
   const [loading, setLoading] = useState(false);
@@ -72,16 +75,21 @@ export default function SwapStopModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-              Direct Stop Editor · Day {dayNumber}
+              {isVi ? `Chỉnh sửa điểm dừng · Ngày ${dayNumber}` : `Direct Stop Editor · Day ${dayNumber}`}
             </p>
-            <h2 className="text-lg font-extrabold">Swap “{stop.name}”</h2>
+            <h2 className="text-lg font-extrabold">
+              {isVi ? `Đổi “${stop.name}”` : `Swap “${stop.name}”`}
+            </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Route optimizer automatically recalculates times &amp; zero-zigzag order in &lt;50ms.
+              {isVi
+                ? 'Bộ tối ưu tuyến đường tự động tính lại thời gian & lộ trình không đi vòng trong <50ms.'
+                : 'Route optimizer automatically recalculates times & zero-zigzag order in <50ms.'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={isVi ? 'Đóng' : 'Close'}
             className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
@@ -91,12 +99,17 @@ export default function SwapStopModal({
         {/* Corridor Alternatives */}
         <div className="space-y-2.5">
           <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#0B7A75]" /> Corridor Alternatives
+            <Sparkles className="w-3.5 h-3.5 text-[#0B7A75]" />{' '}
+            {isVi ? 'Đề xuất trên cùng tuyến' : 'Corridor Alternatives'}
           </div>
           {loading ? (
-            <div className="text-xs text-slate-500 py-4 text-center">Finding nearby alternatives...</div>
+            <div className="text-xs text-slate-500 py-4 text-center">
+              {isVi ? 'Đang tìm lựa chọn gần đó...' : 'Finding nearby alternatives...'}
+            </div>
           ) : alternatives.length === 0 ? (
-            <div className="text-xs text-slate-500 py-3">No corridor alternatives returned.</div>
+            <div className="text-xs text-slate-500 py-3">
+              {isVi ? 'Không tìm thấy điểm thay thế phù hợp trên tuyến.' : 'No corridor alternatives returned.'}
+            </div>
           ) : (
             <div className="space-y-2">
               {alternatives.map((alt) => (
@@ -107,8 +120,13 @@ export default function SwapStopModal({
                   <div>
                     <div className="text-xs font-extrabold">{alt.name}</div>
                     <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                      <MapPin className="w-3 h-3" /> {alt.category || 'Attraction'}
-                      {alt.distanceKm ? ` · ${alt.distanceKm} km away` : ''}
+                      <MapPin className="w-3 h-3" />{' '}
+                      {translateCategoryBadge(alt.category || 'Attraction', t)}
+                      {alt.distanceKm
+                        ? isVi
+                          ? ` · cách ${alt.distanceKm} km`
+                          : ` · ${alt.distanceKm} km away`
+                        : ''}
                     </div>
                   </div>
                   <button
@@ -117,7 +135,7 @@ export default function SwapStopModal({
                     onClick={() => handleSwapWithAlt(alt)}
                     className="px-3 py-1.5 rounded-lg bg-[#0B7A75] text-white text-xs font-extrabold hover:bg-[#096460]"
                   >
-                    Replace
+                    {isVi ? 'Thay thế' : 'Replace'}
                   </button>
                 </div>
               ))}
@@ -129,7 +147,8 @@ export default function SwapStopModal({
         {otherDays.length > 0 && (
           <div className="space-y-2.5 pt-2 border-t border-[#E3E6E0] dark:border-[#2A2D35]">
             <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <ArrowLeftRight className="w-3.5 h-3.5 text-[#0B7A75]" /> Cross-Day Swap
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#0B7A75]" />{' '}
+              {isVi ? 'Đổi chéo giữa các ngày' : 'Cross-Day Swap'}
             </div>
             <div className="space-y-2">
               {otherDays.map((d) =>
@@ -139,7 +158,9 @@ export default function SwapStopModal({
                     className="p-2.5 rounded-xl bg-[#F5F6F2] dark:bg-[#121316] flex items-center justify-between gap-2"
                   >
                     <div className="text-xs">
-                      <span className="font-extrabold text-[#0B7A75]">Day {d.dayNumber}:</span>{' '}
+                      <span className="font-extrabold text-[#0B7A75]">
+                        {isVi ? `Ngày ${d.dayNumber}:` : `Day ${d.dayNumber}:`}
+                      </span>{' '}
                       <span className="font-bold">{other.name}</span>
                     </div>
                     <button
@@ -147,7 +168,7 @@ export default function SwapStopModal({
                       onClick={() => handleCrossDaySwap(d.dayNumber, other.id)}
                       className="px-2.5 py-1 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-[11px] font-extrabold"
                     >
-                      Swap
+                      {isVi ? 'Đổi' : 'Swap'}
                     </button>
                   </div>
                 ))

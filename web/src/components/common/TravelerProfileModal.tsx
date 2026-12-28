@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import apiClient from '../../api/client';
 import { getInitials, getLevelFrameSpec } from '../../utils/format';
+import { useT } from '../../stores/language.store';
 import AchievementsGrid, { BadgeItem } from './AchievementsGrid';
 
 export interface PublicTravelerSeed {
@@ -21,6 +22,8 @@ interface Props {
 }
 
 export default function TravelerProfileModal({ visible, userId, initialProfile, onClose }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const [profile, setProfile] = useState<{
     displayName: string;
     avatarUrl?: string | null;
@@ -36,7 +39,7 @@ export default function TravelerProfileModal({ visible, userId, initialProfile, 
   useEffect(() => {
     if (!visible) return;
     const base = {
-      displayName: initialProfile?.displayName || 'Nomadix Traveler',
+      displayName: initialProfile?.displayName || (isVi ? 'Lữ khách Nomadix' : 'Nomadix Traveler'),
       avatarUrl: initialProfile?.avatarUrl || null,
       level: Number(initialProfile?.level || 1),
       xp: Number(initialProfile?.xp || 0),
@@ -75,7 +78,7 @@ export default function TravelerProfileModal({ visible, userId, initialProfile, 
 
   if (!visible || !profile) return null;
 
-  const frame = getLevelFrameSpec(profile.level);
+  const frame = getLevelFrameSpec(profile.level, null, language);
   const progressPct = Math.min(
     100,
     Math.round((profile.xp / Math.max(1, profile.nextLevelXp)) * 100)
@@ -115,7 +118,7 @@ export default function TravelerProfileModal({ visible, userId, initialProfile, 
                   style={{ color: frame.color, backgroundColor: frame.ringBg }}
                   className="px-2.5 py-0.5 rounded-full text-xs font-extrabold"
                 >
-                  Lv.{profile.level} · {frame.label}
+                  {isVi ? 'Cấp' : 'Lv.'} {profile.level} · {frame.label}
                 </span>
               </div>
             </div>
@@ -124,6 +127,7 @@ export default function TravelerProfileModal({ visible, userId, initialProfile, 
           <button
             type="button"
             data-testid="web-traveler-profile-close"
+            aria-label={isVi ? 'Đóng' : 'Close'}
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center"
           >
@@ -134,7 +138,7 @@ export default function TravelerProfileModal({ visible, userId, initialProfile, 
         {/* XP Bar */}
         <div className="rounded-2xl bg-[#F5F6F2] dark:bg-[#121316] p-4 space-y-2">
           <div className="flex justify-between text-xs font-bold">
-            <span>Explorer Level {profile.level}</span>
+            <span>{isVi ? `Cấp độ Khám phá ${profile.level}` : `Explorer Level ${profile.level}`}</span>
             <span className="font-mono">{profile.xp} XP</span>
           </div>
           <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -146,15 +150,15 @@ export default function TravelerProfileModal({ visible, userId, initialProfile, 
           <div className="grid grid-cols-3 gap-2 pt-2 text-center">
             <div className="rounded-xl bg-white dark:bg-[#1C1D21] p-2.5">
               <div className="text-base font-extrabold">{profile.tripsCount}</div>
-              <div className="text-[11px] text-slate-500">Trips</div>
+              <div className="text-[11px] text-slate-500">{isVi ? 'Chuyến đi' : 'Trips'}</div>
             </div>
             <div className="rounded-xl bg-white dark:bg-[#1C1D21] p-2.5">
               <div className="text-base font-extrabold">{profile.checkinsCount}</div>
-              <div className="text-[11px] text-slate-500">Check-ins</div>
+              <div className="text-[11px] text-slate-500">{isVi ? 'Check-in' : 'Check-ins'}</div>
             </div>
             <div className="rounded-xl bg-white dark:bg-[#1C1D21] p-2.5">
               <div className="text-base font-extrabold">{profile.badgesCount}</div>
-              <div className="text-[11px] text-slate-500">Badges</div>
+              <div className="text-[11px] text-slate-500">{isVi ? 'Huy hiệu' : 'Badges'}</div>
             </div>
           </div>
         </div>

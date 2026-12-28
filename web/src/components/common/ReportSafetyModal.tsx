@@ -1,13 +1,34 @@
 import React, { useState } from 'react';
 import { X, Flag, CheckCircle2 } from 'lucide-react';
 import apiClient from '../../api/client';
+import { useT } from '../../stores/language.store';
 
 const REPORT_REASONS = [
-  { id: 'FAKE_LOCATION', label: 'Fake Location / Misleading Place' },
-  { id: 'SENSITIVE_CONTENT', label: 'Offensive or Inappropriate Photos / Content' },
-  { id: 'MISINFORMATION', label: 'Outdated or False Travel Info' },
-  { id: 'SPAM', label: 'Spam or Commercial Promotion' },
-  { id: 'OTHER', label: 'Other Trust & Safety Issue' },
+  {
+    id: 'FAKE_LOCATION',
+    labelEn: 'Fake Location / Misleading Place',
+    labelVi: 'Địa điểm giả mạo / Gây hiểu lầm',
+  },
+  {
+    id: 'SENSITIVE_CONTENT',
+    labelEn: 'Offensive or Inappropriate Photos / Content',
+    labelVi: 'Ảnh hoặc nội dung phản cảm / không phù hợp',
+  },
+  {
+    id: 'MISINFORMATION',
+    labelEn: 'Outdated or False Travel Info',
+    labelVi: 'Thông tin du lịch lỗi thời hoặc sai lệch',
+  },
+  {
+    id: 'SPAM',
+    labelEn: 'Spam or Commercial Promotion',
+    labelVi: 'Tin rác hoặc quảng cáo thương mại',
+  },
+  {
+    id: 'OTHER',
+    labelEn: 'Other Trust & Safety Issue',
+    labelVi: 'Vấn đề An toàn & Tin cậy khác',
+  },
 ];
 
 interface Props {
@@ -27,6 +48,8 @@ export default function ReportSafetyModal({
   onSubmitted,
   onClose,
 }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const [reason, setReason] = useState('FAKE_LOCATION');
   const [details, setDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -73,12 +96,13 @@ export default function ReportSafetyModal({
           <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
             <Flag className="w-4.5 h-4.5" />
             <h3 className="text-base font-extrabold text-[#0E1B2C] dark:text-white">
-              Report Public Plan
+              {isVi ? 'Báo cáo lịch trình công khai' : 'Report Public Plan'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={isVi ? 'Đóng' : 'Close'}
             className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
@@ -88,15 +112,20 @@ export default function ReportSafetyModal({
         {done ? (
           <div className="py-6 text-center space-y-2">
             <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-            <p className="text-sm font-extrabold">Report &amp; Support Ticket Created</p>
+            <p className="text-sm font-extrabold">
+              {isVi ? 'Đã tạo báo cáo & phiếu hỗ trợ' : 'Report & Support Ticket Created'}
+            </p>
             <p className="text-xs text-slate-500">
-              Our Trust &amp; Safety team has logged this report and hidden the card from your feed.
+              {isVi
+                ? 'Đội ngũ An toàn & Tin cậy đã ghi nhận báo cáo này và ẩn thẻ khỏi bảng tin của bạn.'
+                : 'Our Trust & Safety team has logged this report and hidden the card from your feed.'}
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Reporting: <strong className="text-[#0E1B2C] dark:text-white">{targetTitle}</strong>
+              {isVi ? 'Đang báo cáo:' : 'Reporting:'}{' '}
+              <strong className="text-[#0E1B2C] dark:text-white">{targetTitle}</strong>
             </p>
             <div className="space-y-2">
               {REPORT_REASONS.map((r) => (
@@ -115,7 +144,7 @@ export default function ReportSafetyModal({
                     checked={reason === r.id}
                     onChange={() => setReason(r.id)}
                   />
-                  <span>{r.label}</span>
+                  <span>{isVi ? r.labelVi : r.labelEn}</span>
                 </label>
               ))}
             </div>
@@ -123,7 +152,11 @@ export default function ReportSafetyModal({
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               rows={3}
-              placeholder="Optional details for our moderation agents..."
+              placeholder={
+                isVi
+                  ? 'Chi tiết bổ sung cho kiểm duyệt viên (không bắt buộc)...'
+                  : 'Optional details for our moderation agents...'
+              }
               className="w-full p-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
             />
             <button
@@ -131,7 +164,13 @@ export default function ReportSafetyModal({
               disabled={submitting}
               className="w-full h-11 rounded-xl bg-red-600 text-white font-extrabold text-sm hover:bg-red-700"
             >
-              {submitting ? 'Submitting...' : 'Submit Report'}
+              {submitting
+                ? isVi
+                  ? 'Đang gửi...'
+                  : 'Submitting...'
+                : isVi
+                ? 'Gửi báo cáo'
+                : 'Submit Report'}
             </button>
           </form>
         )}

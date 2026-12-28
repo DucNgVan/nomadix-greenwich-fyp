@@ -116,9 +116,10 @@ describe('TD-183 Web RED: Full VI i18n, Clean Plan Details, Sequential Meal Numb
     expect(planView.getByText('Chi phí')).toBeInTheDocument();
     expect(planView.getByText('Trò chuyện')).toBeInTheDocument();
     expect(planView.getByText('Quản lý')).toBeInTheDocument();
-    expect(planView.getByText(/Ngày 1/i)).toBeInTheDocument();
-    expect(planView.getByText(/Danh sách/i)).toBeInTheDocument();
-    expect(planView.getByText(/Bản đồ/i)).toBeInTheDocument();
+    expect(planView.getByText(/^Ngày\s*1$/i)).toBeInTheDocument();
+    expect(planView.getByText(/Bản đồ lộ trình Ngày 1/i)).toBeInTheDocument();
+    expect(planView.getByText(/^Danh sách$/i)).toBeInTheDocument();
+    expect(planView.getByText(/^Bản đồ$/i)).toBeInTheDocument();
     expect(planView.getByText(/Bữa sáng/i)).toBeInTheDocument();
     expect(planView.getByText(/Bữa trưa/i)).toBeInTheDocument();
     expect(planView.queryByText(/^Add Stop$/i)).not.toBeInTheDocument();

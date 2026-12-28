@@ -11,7 +11,8 @@ import {
   Wallet,
   Check,
 } from 'lucide-react';
-import { useNotificationStore, NotificationItem } from '../../stores/notification.store';
+import { formatRelative, useNotificationStore, NotificationItem } from '../../stores/notification.store';
+import { localizeNotificationContent, useT } from '../../stores/language.store';
 import { getInitials, colorForUser } from '../../utils/format';
 
 function getIcon(type: string) {
@@ -44,6 +45,8 @@ interface Props {
 }
 
 export default function NotificationModal({ visible, onClose, onSelectNotification }: Props) {
+  const { language } = useT();
+  const isVi = language === 'vi';
   const { notifications, unreadCount, markAsRead, markAllAsRead, fetchNotifications } =
     useNotificationStore();
 
@@ -67,7 +70,9 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#2A2D35]">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-extrabold text-[#0E1B2C] dark:text-white">Notifications</h2>
+            <h2 className="text-lg font-extrabold text-[#0E1B2C] dark:text-white">
+              {isVi ? 'Thông báo' : 'Notifications'}
+            </h2>
             {unreadCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-[11px] font-bold">
                 {unreadCount}
@@ -80,12 +85,12 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
               onClick={markAllAsRead}
               className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline"
             >
-              Mark all read
+              {isVi ? 'Đánh dấu đã đọc' : 'Mark all read'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close notifications"
+              aria-label={isVi ? 'Đóng thông báo' : 'Close notifications'}
               className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#2A2D35] flex items-center justify-center text-slate-500 dark:text-slate-300"
             >
               <X className="w-4 h-4" />
@@ -98,10 +103,12 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
             <div className="py-20 text-center px-6">
               <Bell className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-3" />
               <p className="text-sm font-bold text-slate-500 dark:text-slate-400">
-                No notifications yet
+                {isVi ? 'Chưa có thông báo nào' : 'No notifications yet'}
               </p>
               <p className="text-xs text-slate-400 mt-1">
-                Flight alerts, hotel stays, squad messages, and support replies appear here in real time.
+                {isVi
+                  ? 'Cảnh báo chuyến bay, lưu trú khách sạn, tin nhắn nhóm và phản hồi hỗ trợ sẽ hiển thị tại đây theo thời gian thực.'
+                  : 'Flight alerts, hotel stays, squad messages, and support replies appear here in real time.'}
               </p>
             </div>
           ) : (
@@ -148,15 +155,29 @@ export default function NotificationModal({ visible, onClose, onSelectNotificati
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13.5px] font-bold text-[#0E1B2C] dark:text-white truncate">
-                        {item.title}
-                      </p>
-                      <span className="text-[11px] text-slate-400 shrink-0">{item.timestamp}</span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5">
-                      {item.message}
-                    </p>
+                    {(() => {
+                      const localized = localizeNotificationContent(
+                        item.title,
+                        item.message,
+                        language,
+                        item.metadata
+                      );
+                      return (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[13.5px] font-bold text-[#0E1B2C] dark:text-white truncate">
+                              {localized.title}
+                            </p>
+                            <span className="text-[11px] text-slate-400 shrink-0">
+                              {item.createdAt ? formatRelative(item.createdAt, language) : item.timestamp}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5">
+                            {localized.message}
+                          </p>
+                        </>
+                      );
+                    })()}
                   </div>
                   {!item.read && <span className="w-2 h-2 rounded-full bg-sky-500 mt-2 shrink-0" />}
                 </button>
