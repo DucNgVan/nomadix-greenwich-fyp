@@ -55,7 +55,7 @@ describe('TD-127 RED: Explore Accent-Insensitive City & Exact-Email Search + Ric
       .set('Authorization', `Bearer ${authorToken}`)
       .send({
         email: member.email,
-        role: 'EDITOR',
+        role: 'USER',
       });
   });
 

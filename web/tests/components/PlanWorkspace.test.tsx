@@ -583,10 +583,11 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     const spotImgs = screen.getAllByTestId('web-wizard-spot-image');
     expect(spotImgs.length).toBeGreaterThanOrEqual(6);
 
-    // Step 5: Boarding pass preview + Companion role selector
+    // Step 5: Boarding pass preview + canonical USER co-planner role (EDITOR removed)
     fireEvent.click(screen.getByText('5. Launch'));
     expect(screen.getByTestId('web-wizard-boarding-preview')).toBeInTheDocument();
-    expect(screen.getByTestId('web-wizard-role-editor')).toBeInTheDocument();
+    expect(screen.queryByTestId('web-wizard-role-editor')).toBeNull();
+    expect(screen.getByText(/USER \(Squad Member\)/i)).toBeInTheDocument();
 
     // PlanDetailPage Mobile Parity + Viengkham map center (must NOT default empty Day 2 to Da Nang 16.0544)
     const laosTrip = {

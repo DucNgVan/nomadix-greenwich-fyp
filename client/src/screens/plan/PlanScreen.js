@@ -17,6 +17,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { useItineraryStore } from '../../stores/itinerary.store';
+import {
+  isTripOwner as checkIsTripOwner,
+  isPackingAssignedToUser,
+  normalizeCollaboratorRole,
+} from '../../utils/tripRbac.util';
 import { useExpenseStore } from '../../stores/expense.store';
 import { useNotificationStore } from '../../stores/notification.store';
 import { usePlacesStore } from '../../stores/places.store';
@@ -86,7 +91,7 @@ import DayCompletionModal from '../../components/plan/DayCompletionModal';
 import SwapStopModal from '../../components/plan/SwapStopModal';
 import TravelerProfileModal from '../../components/common/TravelerProfileModal';
 import apiClient, { toServerOrigin } from '../../api/client';
-import { joinTripRoom, leaveTripRoom } from '../../realtime/chatSocket';
+import { joinTripRoom, leaveTripRoom, subscribeSocketEvent } from '../../realtime/chatSocket';
 import { pickImageFromDevice } from '../../utils/imagePicker.util';
 import { computeSmartBillSplit, parseCurrencyNumber } from '../../utils/expenseSplit.util';
 import { MOCK_SPOTS_BY_CITY, getCitySpotsCatalog } from '../../data/mockPlanData';
@@ -146,7 +151,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   // Invite Companion Modal State
   const [inviteModalVisible, setInviteModalVisible] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState('EDITOR');
+  const [inviteRole] = useState('USER');
   const [inviteError, setInviteError] = useState('');
   const [inviteSubmitting, setInviteSubmitting] = useState(false);
   const [invitableUsers, setInvitableUsers] = useState([]);
@@ -185,20 +190,20 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const [localPackingFallback, setLocalPackingFallback] = useState([]);
   const [newChecklistTitle, setNewChecklistTitle] = useState('');
   const [selectedPackingCategory, setSelectedPackingCategory] = useState('General');
-  const [selectedPackingAssignees, setSelectedPackingAssignees] = useState([]);
+  const [selectedPackingKeys, setSelectedPackingKeys] = useState([]);
   const [isAddingPackingItem, setIsAddingPackingItem] = useState(false);
 
-  const togglePackingAssignee = (assigneeName) => {
-    if (!assigneeName) return;
-    setSelectedPackingAssignees((prev) => {
-      if (assigneeName === 'All Squad') {
-        return ['All Squad'];
+  const togglePackingAssignee = (assigneeKeyOrLabel) => {
+    if (!assigneeKeyOrLabel) return;
+    setSelectedPackingKeys((prev) => {
+      if (assigneeKeyOrLabel === 'All Squad' || assigneeKeyOrLabel === '__ALL_SQUAD__') {
+        return ['__ALL_SQUAD__'];
       }
-      const withoutAll = prev.filter((name) => name !== 'All Squad');
-      if (withoutAll.includes(assigneeName)) {
-        return withoutAll.filter((name) => name !== assigneeName);
+      const withoutAll = prev.filter((k) => k !== '__ALL_SQUAD__' && k !== 'All Squad');
+      if (withoutAll.includes(assigneeKeyOrLabel)) {
+        return withoutAll.filter((k) => k !== assigneeKeyOrLabel);
       }
-      return [...withoutAll, assigneeName];
+      return [...withoutAll, assigneeKeyOrLabel];
     });
   };
 
@@ -233,61 +238,6 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const celebratedDaysRef = React.useRef(new Set());
   const hasPromptedTripCompleteRef = React.useRef(false);
 
-  // Interactive Itinerary Stop Completion (Set of completed stop IDs hydrated from trip days)
-  const [completedStopIds, setCompletedStopIds] = useState(new Set());
-
-  React.useEffect(() => {
-    const days = Array.isArray(trip?.days) ? trip.days : [];
-    const hydrated = new Set();
-    for (const day of days) {
-      let nonMealSeq = 0;
-      for (const item of day?.items || []) {
-        if (!item) continue;
-        if (!item.isMeal) nonMealSeq += 1;
-        if (item.completed) {
-          if (item.id) hydrated.add(String(item.id));
-          if (!item.isMeal) hydrated.add(`stop-${nonMealSeq}`);
-        }
-      }
-    }
-    setCompletedStopIds(hydrated);
-  }, [trip?.id, trip?._id, trip?.days]);
-
-  const toggleStopCompletion = (stopId, stopObj = null) => {
-    if (!canEditTrip) return;
-    const wasCompleted = completedStopIds.has(stopId);
-    const nextCompleted = !wasCompleted;
-    setCompletedStopIds((prev) => {
-      const next = new Set(prev);
-      if (nextCompleted) {
-        next.add(stopId);
-      } else {
-        next.delete(stopId);
-      }
-      return next;
-    });
-    const tid = String(trip?.id || trip?._id || '');
-    if (tid) {
-      if (typeof toggleStopCompleted === 'function') {
-        toggleStopCompleted(tid, selectedDayIndex, stopId, nextCompleted);
-      } else {
-        useItineraryStore.getState?.()?.toggleStopCompleted?.(
-          tid,
-          selectedDayIndex,
-          stopId,
-          nextCompleted
-        );
-      }
-    }
-    if (!wasCompleted && stopObj) {
-      setActiveMemoryStop({
-        stop: { ...stopObj, id: stopObj.id || stopId },
-        dayNumber: selectedDayIndex,
-        isFromCompletion: true,
-      });
-    }
-  };
-
   const {
     currentTrip,
     trips,
@@ -310,6 +260,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     fetchStopAlternatives,
     editItineraryDay,
     toggleStopCompleted,
+    applyRealtimeTripUpdate,
     updateTripMeta,
     deleteTrip,
     isOfflineSnapshot,
@@ -372,7 +323,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     }
   };
 
-  // Strict RBAC flags for currently viewed trip
+  // Strict RBAC flags for currently viewed trip (canonical OWNER vs USER roles)
   const myTripCollab = React.useMemo(() => {
     if (!authUser?.id || !Array.isArray(trip?.collaborators)) return null;
     return (
@@ -381,19 +332,86 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       ) || null
     );
   }, [authUser?.id, trip?.collaborators]);
-  const isTripOwner = !myTripCollab || myTripCollab.role === 'OWNER';
-  const isTripViewer = Boolean(myTripCollab && myTripCollab.role === 'VIEWER');
-  const canEditTrip = !isTripViewer;
+  const isTripOwner = React.useMemo(
+    () => (trip ? checkIsTripOwner(trip, authUser) : true),
+    [trip, authUser]
+  );
+  const isMemberUserOnly = Boolean(trip && !isTripOwner);
+  const canEditTrip = isTripOwner;
 
-  // Subscribe active trip room for instant real-time WebSocket updates
+  // Interactive Itinerary Stop Completion (declared safely after `trip` and `isTripOwner` to avoid TDZ)
+  const [completedStopIds, setCompletedStopIds] = useState(new Set());
+
+  React.useEffect(() => {
+    const days = Array.isArray(trip?.days) ? trip.days : [];
+    const hydrated = new Set();
+    for (const day of days) {
+      let nonMealSeq = 0;
+      (day?.items || []).forEach((item, idx) => {
+        if (!item) return;
+        if (!item.isMeal) nonMealSeq += 1;
+        if (item.completed) {
+          if (item.id) hydrated.add(String(item.id));
+          if (item.isMeal) hydrated.add(`meal-${idx}`);
+          else hydrated.add(`stop-${nonMealSeq}`);
+        }
+      });
+    }
+    setCompletedStopIds(hydrated);
+  }, [trip?.id, trip?._id, trip?.days]);
+
+  const toggleStopCompletion = (stopId, stopObj = null) => {
+    if (!isTripOwner) return;
+    const wasCompleted = completedStopIds.has(stopId);
+    const nextCompleted = !wasCompleted;
+    setCompletedStopIds((prev) => {
+      const next = new Set(prev);
+      if (nextCompleted) {
+        next.add(stopId);
+      } else {
+        next.delete(stopId);
+      }
+      return next;
+    });
+    const tid = String(trip?.id || trip?._id || '');
+    if (tid) {
+      if (typeof toggleStopCompleted === 'function') {
+        toggleStopCompleted(tid, selectedDayIndex, stopId, nextCompleted);
+      } else {
+        useItineraryStore.getState?.()?.toggleStopCompleted?.(
+          tid,
+          selectedDayIndex,
+          stopId,
+          nextCompleted
+        );
+      }
+    }
+    if (!wasCompleted && stopObj) {
+      setActiveMemoryStop({
+        stop: { ...stopObj, id: stopObj.id || stopId },
+        dayNumber: selectedDayIndex,
+        isFromCompletion: true,
+      });
+    }
+  };
+
+  // Subscribe active trip room for instant real-time WebSocket updates across accounts
   useEffect(() => {
     const tid = trip?.id || trip?._id;
     if (!tid) return undefined;
     joinTripRoom(tid);
+    const unsubTrip = subscribeSocketEvent?.('trip:updated', (evt) => {
+      if (evt?.tripId && String(evt.tripId) === String(tid)) {
+        applyRealtimeTripUpdate?.(evt);
+        fetchTripDetails?.(tid);
+        fetchTripMemories?.(tid);
+      }
+    });
     return () => {
       leaveTripRoom(tid);
+      if (typeof unsubTrip === 'function') unsubTrip();
     };
-  }, [trip?.id, trip?._id]);
+  }, [trip?.id, trip?._id, applyRealtimeTripUpdate, fetchTripDetails, fetchTripMemories]);
 
   const packingItems = React.useMemo(() => {
     const dbItems = Array.isArray(trip?.packingList) ? trip.packingList : [];
@@ -443,8 +461,12 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
   // Privacy-First Email Policy: NEVER auto-search or display an email autocomplete dropdown when inviting.
 
-  const handleTogglePacking = (id) => {
-    if (!canEditTrip) return;
+  const handleTogglePacking = (id, itemObj = null) => {
+    const targetItem =
+      itemObj || (packingItems || []).find((it) => String(it?.id) === String(id));
+    const canToggleThisItem =
+      isTripOwner || (targetItem ? isPackingAssignedToUser(targetItem, authUser, trip) : false);
+    if (!canToggleThisItem) return;
     const tid = trip?.id || trip?._id;
     if (tid && typeof togglePackingItem === 'function') {
       togglePackingItem(tid, id);
@@ -460,15 +482,22 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     const cleanTitle = String(newChecklistTitle || '').trim();
     if (!cleanTitle) return;
     const tid = trip?.id || trip?._id;
+    const pickedEntries = packingAssigneeEntries.filter(
+      (entry) => selectedPackingKeys.includes(entry.key) || selectedPackingKeys.includes(entry.label)
+    );
     const chosenAssignees =
-      selectedPackingAssignees.length > 0
-        ? selectedPackingAssignees
+      pickedEntries.length > 0
+        ? pickedEntries.map((entry) => entry.label)
         : [defaultOwnerAssignee || 'All Squad'];
+    const assigneeIds = pickedEntries
+      .filter((entry) => entry.key !== '__ALL_SQUAD__' && entry.userId)
+      .map((entry) => String(entry.userId));
     const payload = {
       title: cleanTitle,
       category: selectedPackingCategory || 'General',
       assignees: chosenAssignees,
       assignee: chosenAssignees.join(', '),
+      ...(assigneeIds.length > 0 ? { assigneeIds } : {}),
       checked: false,
     };
     if (tid && typeof addPackingItem === 'function') {
@@ -480,7 +509,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
       ]);
     }
     setNewChecklistTitle('');
-    setSelectedPackingAssignees([]);
+    setSelectedPackingKeys([]);
   };
 
   const handleDeletePackingItem = (id) => {
@@ -628,22 +657,59 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     ];
   }, [trip?.collaborators, resolveCollaboratorName, authUser?.id, authUser?.email, ownerDisplayName]);
 
-  const packingAssigneeOptions = React.useMemo(() => {
-    const names = [];
+  const packingAssigneeEntries = React.useMemo(() => {
+    const labelCounts = new Map();
     const activeCollabs = Array.isArray(trip?.collaborators)
       ? trip.collaborators.filter((c) => c && c.status !== 'DECLINED')
       : [];
+    const raw = [];
     if (activeCollabs.length > 0) {
       activeCollabs.forEach((c, idx) => {
         const label = resolveCollaboratorName(c, idx);
-        if (label && !names.includes(label)) names.push(label);
+        if (!label) return;
+        labelCounts.set(label, (labelCounts.get(label) || 0) + 1);
+        raw.push({
+          key: c.userId ? `uid-${c.userId}` : `name-${label}-${idx}`,
+          label,
+          email: c.email || '',
+          userId: c.userId ? String(c.userId) : null,
+        });
       });
     } else if (defaultOwnerAssignee) {
-      names.push(defaultOwnerAssignee);
+      labelCounts.set(defaultOwnerAssignee, 1);
+      raw.push({
+        key: authUser?.id ? `uid-${authUser.id}` : `name-${defaultOwnerAssignee}`,
+        label: defaultOwnerAssignee,
+        email: authUser?.email || '',
+        userId: authUser?.id ? String(authUser.id) : null,
+      });
     }
-    if (!names.includes('All Squad')) names.push('All Squad');
-    return names;
-  }, [trip?.collaborators, resolveCollaboratorName, defaultOwnerAssignee]);
+    const entries = raw.map((item) => {
+      const isDuplicateName = (labelCounts.get(item.label) || 0) > 1;
+      const shortEmail = item.email ? item.email.split('@')[0] : item.userId;
+      return {
+        key: item.key,
+        label: item.label,
+        displayLabel:
+          isDuplicateName && shortEmail ? `${item.label} (${shortEmail})` : item.label,
+        userId: item.userId,
+        testId:
+          isDuplicateName && item.userId
+            ? `packing-assignee-chip-uid-${item.userId}`
+            : `packing-assignee-chip-${item.label}`,
+      };
+    });
+    if (!entries.some((e) => e.label === 'All Squad')) {
+      entries.push({
+        key: '__ALL_SQUAD__',
+        label: 'All Squad',
+        displayLabel: 'All Squad',
+        userId: null,
+        testId: 'packing-assignee-chip-All Squad',
+      });
+    }
+    return entries;
+  }, [trip?.collaborators, resolveCollaboratorName, defaultOwnerAssignee, authUser?.id, authUser?.email]);
 
   useEffect(() => {
     if (trip) {
@@ -1712,21 +1778,25 @@ export default function PlanScreen({ isTabActive = true } = {}) {
     trip?.days?.find((d) => (d.dayIndex ?? d.dayNumber) === selectedDayIndex) ||
     trip?.days?.[0] || { items: [] };
 
-  // Dynamic Real-time Completion Percentage based on completed stops
+  // Dynamic Real-time Completion Percentage based on completed stops (both sight & meal stops)
   const currentDayActionableStops = React.useMemo(() => {
     const items = currentDay?.items || [];
-    const nonMealNonBasecamp = items.filter(
-      (it) => !it.isMeal && !it.isBasecamp && it.categoryName !== 'Basecamp'
+    const actionable = items.filter(
+      (it) => it && !it.isBasecamp && it.categoryName !== 'Basecamp'
     );
-    return nonMealNonBasecamp.length > 0
-      ? nonMealNonBasecamp
-      : items.filter((it) => !it.isMeal);
+    return actionable.length > 0 ? actionable : items;
   }, [currentDay?.items]);
 
   const completedStopsCount = React.useMemo(() => {
+    let nonMealIdx = 0;
     return currentDayActionableStops.filter((s, idx) => {
-      const sId = s.id || `stop-${idx + 1}`;
-      return completedStopIds.has(sId) || (s.id && completedStopIds.has(s.id));
+      if (!s.isMeal) nonMealIdx += 1;
+      const sId = s.id || (s.isMeal ? `meal-${idx}` : `stop-${nonMealIdx}`);
+      return (
+        completedStopIds.has(sId) ||
+        (s.id && completedStopIds.has(String(s.id))) ||
+        (!s.isMeal && completedStopIds.has(`stop-${nonMealIdx}`))
+      );
     }).length;
   }, [currentDayActionableStops, completedStopIds]);
 
@@ -2033,7 +2103,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
   const handleToggleMemberRole = async (member) => {
     const tid = trip?.id || trip?._id;
     if (!tid || !member?.userId || member.role === 'OWNER' || typeof updateCollaboratorRole !== 'function') return;
-    const nextRole = member.role === 'EDITOR' ? 'VIEWER' : 'EDITOR';
+    const nextRole = 'USER';
     try {
       await updateCollaboratorRole(tid, member.userId, nextRole);
       showSquadToast(`Updated role to ${nextRole}`);
@@ -2080,9 +2150,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
   const handleSettle = async (settlement) => {
     try {
+      const debtorId = settlement?.fromUserId || settlement?.debtorId;
+      const creditorId = settlement?.toUserId || settlement?.creditorId;
       await settleDebt?.(trip.id, {
-        payerId: settlement?.fromUserId,
-        receiverId: settlement?.toUserId,
+        debtorId,
+        creditorId,
+        payerId: debtorId,
+        receiverId: creditorId,
         amount: settlement?.amount,
       });
     } catch {
@@ -2705,7 +2779,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   {invTrip.title || invTrip.destinationCity || 'Squad Trip'}
                                 </Text>
                                 <Text style={{ fontSize: 12, color: themeColors.textMuted, marginTop: 2 }}>
-                                  {invTrip.destinationCity || 'Vietnam'} • Invited by {ownerCollab?.fullName || ownerCollab?.email || 'Trip Owner'} ({myCollab?.role || 'EDITOR'})
+                                  {invTrip.destinationCity || 'Vietnam'} • Invited by {ownerCollab?.fullName || ownerCollab?.email || 'Trip Owner'} ({normalizeCollaboratorRole(myCollab?.role)})
                                 </Text>
                               </View>
                             </View>
@@ -3046,7 +3120,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            {isTripViewer ? (
+            {isMemberUserOnly ? (
               <View
                 testID="viewer-readonly-badge"
                 style={{
@@ -3061,9 +3135,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                   borderColor: isDark ? '#334155' : '#CBD5E1',
                 }}
               >
-                <LucideIcon name="lock" size={12} color={themeColors.textMuted} />
+                <LucideIcon name="user" size={12} color={themeColors.textMuted} />
                 <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.textMuted }}>
-                  {t('plan.viewOnly')}
+                  {t('plan.userBadge')}
                 </Text>
               </View>
             ) : null}
@@ -4319,14 +4393,39 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       if (isMealStop) {
                         const mealStopId = item.id || `meal-${idx}`;
                         const mealCompleted =
-                          completedStopIds.has(mealStopId) || (item.id && completedStopIds.has(item.id));
+                          completedStopIds.has(mealStopId) ||
+                          (item.id && completedStopIds.has(String(item.id)));
+                        const rawMealCost =
+                          item.estimatedCost ?? item.estimatedCostVnd ?? item.cost;
+                        const mealNumericCost =
+                          rawMealCost !== undefined &&
+                          rawMealCost !== null &&
+                          Number.isFinite(Number(rawMealCost))
+                            ? Math.max(0, Number(rawMealCost))
+                            : item.isHotelMeal
+                            ? 0
+                            : 85000;
                         return (
                           <View
                             key={mealStopId}
                             testID={`itinerary-meal-card-${mealStopId}`}
-                            style={[styles.image2MealCard, { gap: 10 }]}
+                            style={[
+                              styles.image2MealCard,
+                              { gap: 10 },
+                              mealCompleted && styles.routeStopCardCompleted,
+                            ]}
                           >
-                            <View style={[styles.image2MealLeft, { gap: 10 }]}>
+                            <TouchableOpacity
+                              style={[styles.image2MealLeft, { gap: 10 }]}
+                              activeOpacity={0.78}
+                              onPress={() =>
+                                setActiveMemoryStop({
+                                  stop: { ...item, id: mealStopId },
+                                  dayNumber: selectedDayIndex,
+                                  isFromCompletion: false,
+                                })
+                              }
+                            >
                               <View
                                 style={[
                                   styles.routeStopIndexCircle,
@@ -4347,7 +4446,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 </Text>
                               </View>
                               <View style={{ flex: 1, paddingRight: 6 }}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                                   <View
                                     testID={`itinerary-stop-dining-badge-${mealStopId}`}
                                     style={{
@@ -4365,16 +4464,60 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                       {resolveStopMealType(item, '', language)} · {item.durationMinutes || 60} min
                                     </Text>
                                   </View>
+                                  <View
+                                    testID={`itinerary-stop-cost-${mealStopId}`}
+                                    style={{
+                                      paddingHorizontal: 6,
+                                      paddingVertical: 2,
+                                      borderRadius: 6,
+                                      backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
+                                    }}
+                                  >
+                                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: isDark ? '#6EE7B7' : '#0B7A75' }}>
+                                      {mealNumericCost > 0
+                                        ? formatDisplayMoney(mealNumericCost, 'VND')
+                                        : t('plan.freeEntry')}
+                                    </Text>
+                                  </View>
                                 </View>
-                                <Text style={[styles.image2MealVenue, { marginTop: 4 }]} numberOfLines={1}>
+                                <Text
+                                  style={[
+                                    styles.image2MealVenue,
+                                    { marginTop: 4 },
+                                    mealCompleted && styles.routeStopTitleCompleted,
+                                  ]}
+                                  numberOfLines={1}
+                                >
                                   {item.name || item.title || 'Local Culinary Stop'}
                                 </Text>
                               </View>
-                            </View>
-                            <View style={styles.image2MealTimeBadge}>
-                              <Text style={styles.image2MealTimeText}>
-                                {item.startTime || item.arrivalTime || '12:00'}
-                              </Text>
+                            </TouchableOpacity>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <View style={styles.image2MealTimeBadge}>
+                                <Text style={styles.image2MealTimeText}>
+                                  {item.startTime || item.arrivalTime || '12:00'}
+                                </Text>
+                              </View>
+                              {isTripOwner ? (
+                                <TouchableOpacity
+                                  testID={`itinerary-stop-checkbox-${mealStopId}`}
+                                  accessibilityRole="checkbox"
+                                  accessibilityState={{ checked: mealCompleted }}
+                                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                  style={[
+                                    styles.stopCompletionCheckbox,
+                                    mealCompleted && styles.stopCompletionCheckboxChecked,
+                                  ]}
+                                  onPress={() => toggleStopCompletion(mealStopId, item)}
+                                  activeOpacity={0.8}
+                                >
+                                  {mealCompleted ? (
+                                    <View testID={`itinerary-stop-checkbox-checked-${mealStopId}`}>
+                                      <LucideIcon name="check" size={13} color="#FFFFFF" strokeWidth={3} />
+                                    </View>
+                                  ) : null}
+                                </TouchableOpacity>
+                              ) : null}
                             </View>
                           </View>
                         );
@@ -4475,21 +4618,55 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 </Text>
                               </View>
 
-                              {/* Single Condensed Essential Line: Time · Duration · Category */}
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                                <LucideIcon name="clock" size={11} color={themeColors.textMuted} />
-                                <Text
-                                  numberOfLines={1}
-                                  style={[styles.routeStopSub, { marginTop: 0, flex: 1 }]}
-                                >
-                                  {[
-                                    hasDeparture ? `${arrivalTime}–${departureTime}` : arrivalTime,
-                                    String(durationMins).includes('h') ? durationMins : `${durationMins} min`,
-                                    item.categoryName || item.category || (isBasecamp ? 'Basecamp' : 'Landmark'),
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                                </Text>
+                              {/* Single Condensed Essential Line: Time · Duration · Category + Reference Cost */}
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1, minWidth: 120 }}>
+                                  <LucideIcon name="clock" size={11} color={themeColors.textMuted} />
+                                  <Text
+                                    numberOfLines={1}
+                                    style={[styles.routeStopSub, { marginTop: 0, flex: 1 }]}
+                                  >
+                                    {[
+                                      hasDeparture ? `${arrivalTime}–${departureTime}` : arrivalTime,
+                                      String(durationMins).includes('h') ? durationMins : `${durationMins} min`,
+                                      item.categoryName || item.category || (isBasecamp ? 'Basecamp' : 'Landmark'),
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </Text>
+                                </View>
+                                {(() => {
+                                  const rawCost =
+                                    item.estimatedCost ?? item.estimatedCostVnd ?? item.cost;
+                                  const numericCost =
+                                    rawCost !== undefined &&
+                                    rawCost !== null &&
+                                    Number.isFinite(Number(rawCost))
+                                      ? Math.max(0, Number(rawCost))
+                                      : item.activityType === 'FLIGHT_ARRIVAL' ||
+                                        item.activityType === 'FLIGHT_DEPARTURE' ||
+                                        item.category === 'Flight'
+                                      ? null
+                                      : 0;
+                                  if (numericCost === null) return null;
+                                  return (
+                                    <View
+                                      testID={`itinerary-stop-cost-${stopId}`}
+                                      style={{
+                                        paddingHorizontal: 7,
+                                        paddingVertical: 2,
+                                        borderRadius: 6,
+                                        backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
+                                      }}
+                                    >
+                                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: isDark ? '#6EE7B7' : '#0B7A75' }}>
+                                        {numericCost > 0
+                                          ? formatDisplayMoney(numericCost, 'VND')
+                                          : t('plan.freeEntry')}
+                                      </Text>
+                                    </View>
+                                  );
+                                })()}
                               </View>
 
                               <View style={[styles.stopCardQuickActionsRow, { marginTop: 9, gap: 8 }]}>
@@ -4565,9 +4742,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   >
                                     {stopMemories.length > 0
                                       ? `${stopMemories.length} ${stopMemories.length === 1 ? 'Photo' : 'Photos'}`
-                                      : canEditTrip
-                                      ? t('plan.addPhoto')
-                                      : t('plan.details')}
+                                      : t('plan.addPhoto')}
                                   </Text>
                                 </TouchableOpacity>
 
@@ -4766,13 +4941,17 @@ export default function PlanScreen({ isTabActive = true } = {}) {
 
               {/* Zero-height compatibility mount so legacy Timeline tests find Squad/Packing nodes without visual clutter */}
               <View style={styles.collapsedHidden}>
-                <TouchableOpacity onPress={() => setInviteModalVisible(true)}>
-                  <Text>+ Invite Friend</Text>
-                </TouchableOpacity>
+                {canEditTrip ? (
+                  <TouchableOpacity onPress={() => setInviteModalVisible(true)}>
+                    <Text>+ Invite Friend</Text>
+                  </TouchableOpacity>
+                ) : null}
                 {trip.collaborators?.map((collab, index) => (
                   <View key={`compat-collab-${collab.userId || index}`}>
                     <Text>{collab.fullName || collab.email}</Text>
-                    <Text style={{ color: isDark ? '#FFFFFF' : '#111827' }}>{collab.role}</Text>
+                    <Text style={{ color: isDark ? '#FFFFFF' : '#111827' }}>
+                      {normalizeCollaboratorRole(collab.role)}
+                    </Text>
                   </View>
                 ))}
                 <View testID="shared-packing-checklist">
@@ -4781,21 +4960,22 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     <TouchableOpacity
                       key={`compat-pack-${item.id}`}
                       testID={`checklist-item-${item.id}`}
-                      onPress={() => handleTogglePacking(item.id)}
+                      onPress={() => handleTogglePacking(item.id, item)}
                     >
                       <Text>{item.title}</Text>
                       <Text>{item.assignee} • {item.category}</Text>
                     </TouchableOpacity>
                   ))}
-                  {!isAddingPackingItem ? (
-                    <TouchableOpacity
-                      testID="packing-open-add-form-btn"
-                      onPress={() => setIsAddingPackingItem(true)}
-                    >
-                      <Text>+ Add Packing Item</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <View>
+                  {canEditTrip ? (
+                    !isAddingPackingItem ? (
+                      <TouchableOpacity
+                        testID="packing-open-add-form-btn"
+                        onPress={() => setIsAddingPackingItem(true)}
+                      >
+                        <Text>+ Add Packing Item</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <View>
                       <TextInput
                         testID="packing-input-title"
                         placeholder="e.g. Universal Travel Adapter, Rain Jacket..."
@@ -4803,13 +4983,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         onChangeText={setNewChecklistTitle}
                       />
                       <View testID="packing-assignee-selector">
-                        {packingAssigneeOptions.map((assigneeName) => (
+                        {packingAssigneeEntries.map((entry) => (
                           <TouchableOpacity
-                            key={`compat-assign-${assigneeName}`}
-                            testID={`packing-assignee-chip-${assigneeName}`}
-                            onPress={() => togglePackingAssignee(assigneeName)}
+                            key={`compat-assign-${entry.key}`}
+                            testID={entry.testId}
+                            onPress={() => togglePackingAssignee(entry.key)}
                           >
-                            <Text>{assigneeName}</Text>
+                            <Text>{entry.displayLabel}</Text>
                           </TouchableOpacity>
                         ))}
                       </View>
@@ -4832,7 +5012,8 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         <Text>Save Item</Text>
                       </TouchableOpacity>
                     </View>
-                  )}
+                  )
+                  ) : null}
                 </View>
                 <TouchableOpacity onPress={handleDraftGenerateAi}>
                   <Text>Regenerate</Text>
@@ -4874,9 +5055,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
           const myMembership = authUser?.id
             ? allCollaborators.find((c) => String(c.userId) === String(authUser.id))
             : null;
-          const isCurrentUserOwner = !myMembership || myMembership.role === 'OWNER';
+          const isCurrentUserOwner = isTripOwner;
           const isCurrentUserPending = myMembership && myMembership.status === 'PENDING';
-          const canInvite = !myMembership || myMembership.role === 'OWNER' || myMembership.role === 'EDITOR';
+          const canInvite = isTripOwner;
           const PACKING_CATEGORIES = ['General', 'Documents', 'Personal', 'Electronics', 'Medical', 'Gear'];
 
           return (
@@ -5176,36 +5357,17 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         </View>
                       </TouchableOpacity>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        {isCurrentUserOwner && collab.role !== 'OWNER' ? (
-                          <TouchableOpacity
-                            testID={`member-role-toggle-${collab.userId}`}
-                            onPress={() => handleToggleMemberRole(collab)}
-                            style={[
-                              styles.roleBadge,
-                              collab.role === 'EDITOR' && styles.editorBadge,
-                              collab.role === 'VIEWER' && styles.viewerBadge,
-                            ]}
-                            activeOpacity={0.75}
-                          >
-                            <Text style={[styles.roleBadgeText, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                              {collab.role || 'MEMBER'}
-                            </Text>
-                          </TouchableOpacity>
-                        ) : (
-                          <View
-                            style={[
-                              styles.roleBadge,
-                              collab.role === 'OWNER' && styles.ownerBadge,
-                              collab.role === 'EDITOR' && styles.editorBadge,
-                              collab.role === 'VIEWER' && styles.viewerBadge,
-                            ]}
-                          >
-                            <Text style={[styles.roleBadgeText, { color: isDark ? '#FFFFFF' : '#111827' }]}>
-                              {collab.role || 'MEMBER'}
-                            </Text>
-                          </View>
-                        )}
-                        {isCurrentUserOwner && collab.role !== 'OWNER' ? (
+                        <View
+                          style={[
+                            styles.roleBadge,
+                            normalizeCollaboratorRole(collab.role) === 'OWNER' && styles.ownerBadge,
+                          ]}
+                        >
+                          <Text style={[styles.roleBadgeText, { color: isDark ? '#FFFFFF' : '#111827' }]}>
+                            {normalizeCollaboratorRole(collab.role)}
+                          </Text>
+                        </View>
+                        {isCurrentUserOwner && normalizeCollaboratorRole(collab.role) !== 'OWNER' ? (
                           <TouchableOpacity
                             testID={`member-kick-btn-${collab.userId}`}
                             accessibilityRole="button"
@@ -5291,7 +5453,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     </Text>
                   </View>
                 ) : (
-                  packingItems.map((item) => (
+                  packingItems.map((item) => {
+                    const canToggleThisItem = isTripOwner || isPackingAssignedToUser(item, authUser, trip);
+                    return (
                     <View
                       key={item.id}
                       style={[
@@ -5301,10 +5465,10 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     >
                       <TouchableOpacity
                         testID={`checklist-item-${item.id}`}
-                        disabled={!canEditTrip}
-                        style={{ flexDirection: 'row', alignItems: 'center', flex: 1, opacity: canEditTrip ? 1 : 0.85 }}
-                        onPress={() => handleTogglePacking(item.id)}
-                        activeOpacity={canEditTrip ? 0.7 : 1}
+                        disabled={!canToggleThisItem}
+                        style={{ flexDirection: 'row', alignItems: 'center', flex: 1, opacity: canToggleThisItem ? 1 : 0.6 }}
+                        onPress={() => handleTogglePacking(item.id, item)}
+                        activeOpacity={canToggleThisItem ? 0.7 : 1}
                       >
                         <View style={[styles.checkboxBox, item.checked && styles.checkboxBoxChecked]}>
                           {item.checked && <Text style={styles.checkboxTick}>✓</Text>}
@@ -5337,7 +5501,8 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                         </TouchableOpacity>
                       ) : null}
                     </View>
-                  ))
+                    );
+                  })
                 )}
 
                 {canEditTrip ? (
@@ -5420,17 +5585,19 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                       <Text style={[styles.assigneeLabel, { color: themeColors.textMuted }]}>
                         Assign to (multi-select):
                       </Text>
-                      {packingAssigneeOptions.map((assigneeName) => {
-                        const isSelected = selectedPackingAssignees.includes(assigneeName);
+                      {packingAssigneeEntries.map((entry) => {
+                        const isSelected =
+                          selectedPackingKeys.includes(entry.key) ||
+                          selectedPackingKeys.includes(entry.label);
                         return (
                           <TouchableOpacity
-                            key={assigneeName}
-                            testID={`packing-assignee-chip-${assigneeName}`}
+                            key={entry.key}
+                            testID={entry.testId}
                             style={[
                               styles.assigneeChip,
                               isSelected && styles.assigneeChipActive,
                             ]}
-                            onPress={() => togglePackingAssignee(assigneeName)}
+                            onPress={() => togglePackingAssignee(entry.key)}
                             activeOpacity={0.7}
                           >
                             <Text
@@ -5439,7 +5606,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                 isSelected && styles.assigneeChipTextActive,
                               ]}
                             >
-                              {isSelected ? `✓ ${assigneeName}` : assigneeName}
+                              {isSelected ? `✓ ${entry.displayLabel}` : entry.displayLabel}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -5536,10 +5703,9 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 />
               </View>
 
-              {/* Prominent 1-Tap Collapsible Trigger to Log Expense (Owners & Editors only) */}
-              {canEditTrip ? (
-                <TouchableOpacity
-                  testID="toggle-add-expense-form-btn"
+              {/* Prominent 1-Tap Collapsible Trigger to Log Expense (All accepted squad members: OWNER & USER) */}
+              <TouchableOpacity
+                testID="toggle-add-expense-form-btn"
                   accessibilityState={{ expanded: isExpenseFormExpanded }}
                   style={[
                     styles.toggleAddExpenseBtn,
@@ -5564,7 +5730,6 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     {isExpenseFormExpanded ? 'Hide Expense Form' : '+ Log New Expense'}
                   </Text>
                 </TouchableOpacity>
-              ) : null}
               {/* Export Expenses Analytics (CSV / Printable HTML-PDF Report) */}
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                 <TouchableOpacity
@@ -6314,15 +6479,13 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                     </Text>
                     <Text style={styles.settlementAmount}>{formatVND(st.amount)}</Text>
                   </View>
-                  {canEditTrip ? (
-                    <TouchableOpacity
-                      style={styles.settleButton}
-                      onPress={() => handleSettle(st)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.settleButtonText}>Settle Up</Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <TouchableOpacity
+                    style={styles.settleButton}
+                    onPress={() => handleSettle(st)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.settleButtonText}>Settle Up</Text>
+                  </TouchableOpacity>
                 </View>
               ))}
             </View>
@@ -6388,39 +6551,11 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                 ) : null}
 
                 <View style={styles.roleSelectionRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.roleOption,
-                      inviteRole === 'EDITOR' && styles.roleOptionActive,
-                    ]}
-                    onPress={() => setInviteRole('EDITOR')}
-                  >
-                    <Text
-                      style={[
-                        styles.roleOptionText,
-                        inviteRole === 'EDITOR' && styles.roleOptionTextActive,
-                      ]}
-                    >
-                      EDITOR
+                  <View style={[styles.roleOption, styles.roleOptionActive]}>
+                    <Text style={[styles.roleOptionText, styles.roleOptionTextActive]}>
+                      {t('wizard.roleUser')}
                     </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.roleOption,
-                      inviteRole === 'VIEWER' && styles.roleOptionActive,
-                    ]}
-                    onPress={() => setInviteRole('VIEWER')}
-                  >
-                    <Text
-                      style={[
-                        styles.roleOptionText,
-                        inviteRole === 'VIEWER' && styles.roleOptionTextActive,
-                      ]}
-                    >
-                      VIEWER
-                    </Text>
-                  </TouchableOpacity>
+                  </View>
                 </View>
 
                 <View style={styles.modalActionsRow}>
@@ -6621,6 +6756,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
         dayNumber={activeMemoryStop?.dayNumber || selectedDayIndex}
         isFromCompletion={Boolean(activeMemoryStop?.isFromCompletion)}
         canEdit={canEditTrip}
+        canAddPhoto={true}
         onDirections={(st) => {
           setActiveDirectionPlace(st);
           setDirectionsModalVisible(true);

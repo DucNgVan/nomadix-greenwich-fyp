@@ -16,8 +16,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { useBlueprintStore, PublicBlueprint } from '../../stores/blueprint.store';
-import { usePlacesStore, DiscoveredSpot } from '../../stores/places.store';
-import { useT } from '../../stores/language.store';
+import { usePlacesStore, DiscoveredSpot, resolveSpotImageUrl } from '../../stores/places.store';
+import { useT, translateLocateCategory } from '../../stores/language.store';
 import {
   EXACT_EMAIL_REGEX,
   getInitials,
@@ -284,14 +284,14 @@ export default function ExplorePage() {
               data-testid="web-locate-search-input"
               value={locateQuery}
               onChange={(e) => setLocateQuery(e.target.value)}
-              placeholder="Search any city or landmark on Locate..."
+              placeholder={t('explore.locateSearchPlaceholder')}
               className="flex-1 bg-transparent text-sm font-medium text-[#0E1B2C] dark:text-white placeholder:text-slate-400 focus:outline-none"
             />
             <button
               type="submit"
               className="px-3.5 py-1.5 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
             >
-              Find
+              {t('explore.locateFind')}
             </button>
           </form>
 
@@ -320,12 +320,12 @@ export default function ExplorePage() {
 
           <HorizontalDragScroll className="flex items-center gap-2 pb-1">
             {[
-              { id: 'all', label: 'All' },
-              { id: 'landmark', label: 'Sights' },
-              { id: 'food', label: 'Food' },
-              { id: 'nature', label: 'Nature' },
-              { id: 'culture', label: 'Culture' },
-              { id: 'beach', label: 'Beaches' },
+              { id: 'all', label: t('explore.cat.all') },
+              { id: 'landmark', label: t('explore.cat.landmark') },
+              { id: 'food', label: t('explore.cat.food') },
+              { id: 'nature', label: t('explore.cat.nature') },
+              { id: 'culture', label: t('explore.cat.culture') },
+              { id: 'beach', label: t('explore.cat.beach') },
             ].map((catOpt) => {
               const active = locateCategory === catOpt.id;
               return (
@@ -357,9 +357,9 @@ export default function ExplorePage() {
           ) : locateSpots.length === 0 ? (
             <div className="nx-card p-10 text-center space-y-2">
               <Compass className="w-6 h-6 mx-auto text-[#0E1B2C] dark:text-white" />
-              <h3 className="text-base font-extrabold">Explore Worldwide Locations</h3>
+              <h3 className="text-base font-extrabold">{t('explore.locateEmptyTitle')}</h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Pick a destination above or search any city on Earth to discover places and save favorites for your trip wizard.
+                {t('explore.locateEmptyDesc')}
               </p>
             </div>
           ) : (
@@ -368,6 +368,7 @@ export default function ExplorePage() {
                 const isFav = favoritePlaces.some(
                   (f) => f.id === spot.id || (f.name && spot.name && f.name.toLowerCase() === spot.name.toLowerCase())
                 );
+                const spotImgUrl = resolveSpotImageUrl(spot);
                 return (
                   <article
                     key={spot.id}
@@ -386,32 +387,30 @@ export default function ExplorePage() {
                         rating: spot.rating,
                         description: spot.description,
                         signatureDishes: spot.signatureDishes,
-                        image: spot.image,
-                        fallbackPhotoUri: spot.image,
+                        image: spotImgUrl,
+                        fallbackPhotoUri: spotImgUrl,
                       })
                     }
                     className="nx-card overflow-hidden cursor-pointer hover:shadow-md transition"
                   >
-                    {spot.image && (
-                      <div className="relative h-44 bg-slate-200 dark:bg-[#121316]">
-                        <img
-                          src={spot.image}
-                          alt={spot.name}
-                          onError={(e) => {
-                            const fallback = 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80';
-                            if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
-                          }}
-                          className="w-full h-full object-cover"
-                        />
-                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-extrabold">
-                          {spot.source === 'USER_CONTRIBUTED' ? 'Community Photo' : 'Locate'}
-                        </span>
-                      </div>
-                    )}
+                    <div className="relative h-44 bg-slate-200 dark:bg-[#121316]">
+                      <img
+                        src={spotImgUrl}
+                        alt={spot.name}
+                        onError={(e) => {
+                          const fallback = resolveSpotImageUrl({ category: spot.category });
+                          if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                        }}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-extrabold">
+                        {spot.source === 'USER_CONTRIBUTED' ? 'Community Photo' : 'Locate'}
+                      </span>
+                    </div>
                     <div className="p-4 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="text-[11px] font-bold text-[#0B7A75]">
-                          {spot.category || 'Sights'} · {spot.city || locateCity}
+                          {translateLocateCategory(spot.category, t)} · {spot.city || locateCity}
                         </div>
                         <h3 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white truncate">
                           {spot.name}

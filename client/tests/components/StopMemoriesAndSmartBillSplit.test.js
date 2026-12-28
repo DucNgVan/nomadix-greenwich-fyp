@@ -15,8 +15,8 @@ describe('TD-106 Frontend RED: Clean Header, No Sticky Footer, 3 Tabs, Stop-Atta
     privacyLevel: 'PRIVATE',
     collaborators: [
       { userId: 'u-minh', fullName: 'Minh Nguyen', role: 'OWNER', status: 'ACCEPTED' },
-      { userId: 'u-linh', fullName: 'Linh Tran', role: 'EDITOR', status: 'ACCEPTED' },
-      { userId: 'u-huy', fullName: 'Huy Le', role: 'EDITOR', status: 'ACCEPTED' },
+      { userId: 'u-linh', fullName: 'Linh Tran', role: 'USER', status: 'ACCEPTED' },
+      { userId: 'u-huy', fullName: 'Huy Le', role: 'USER', status: 'ACCEPTED' },
     ],
     days: [
       {
@@ -50,7 +50,7 @@ describe('TD-106 Frontend RED: Clean Header, No Sticky Footer, 3 Tabs, Stop-Atta
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({
-      user: { id: 'u-linh', fullName: 'Linh Tran', email: 'linh@nomadix.app', role: 'traveler' },
+      user: { id: 'u-minh', fullName: 'Minh Nguyen', email: 'minh@nomadix.app', role: 'traveler' },
       isAuthenticated: true,
       isGuest: false,
       accessToken: 'tok-106',
@@ -135,7 +135,13 @@ describe('TD-106 Frontend RED: Clean Header, No Sticky Footer, 3 Tabs, Stop-Atta
     expect(itemized.splits.find((s) => s.userId === 'u-linh')?.splitAmount).toBe(71500);
     expect(itemized.splits.find((s) => s.userId === 'u-huy')?.splitAmount).toBe(33000);
 
-    // 2. UI controls inside Expenses tab
+    // 2. UI controls inside Expenses tab (USER role also retains full expense access)
+    useAuthStore.setState({
+      user: { id: 'u-linh', fullName: 'Linh Tran', email: 'linh@nomadix.app', role: 'traveler' },
+      isAuthenticated: true,
+      isGuest: false,
+      accessToken: 'tok-106',
+    });
     const { getByTestId } = render(<PlanScreen />);
     fireEvent.press(getByTestId('plan-subtab-expenses'));
     fireEvent.press(getByTestId('toggle-add-expense-form-btn'));

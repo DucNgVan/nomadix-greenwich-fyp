@@ -218,6 +218,8 @@ export function handleTripRealtimeEvent(event) {
     const itinState = useItineraryStore.getState?.();
     if (!itinState) return;
 
+    itinState.applyRealtimeTripUpdate?.(event);
+
     if (eventType === 'TRIP_DELETED') {
       if (itinState.currentTrip && String(itinState.currentTrip.id || itinState.currentTrip._id) === tripId) {
         itinState.setCurrentTrip?.(null);

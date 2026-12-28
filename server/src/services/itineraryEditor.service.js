@@ -166,8 +166,8 @@ class ItineraryEditorService {
     const member = (trip.collaborators || []).find(
       (c) => c && String(c.userId) === uid && c.status !== 'DECLINED'
     );
-    if (!isOwnerField && (!member || (member.role !== 'OWNER' && member.role !== 'EDITOR'))) {
-      throw createHttpError(403, 'FORBIDDEN', 'Only trip owners or editors can modify this itinerary');
+    if (!isOwnerField && (!member || member.role !== 'OWNER')) {
+      throw createHttpError(403, 'FORBIDDEN', 'Only trip OWNER can modify this itinerary');
     }
     return trip;
   }

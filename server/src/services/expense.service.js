@@ -316,11 +316,21 @@ class ExpenseService {
     return created;
   }
 
-  async confirmSettlement({ settlementId, status = 'confirmed' }) {
-    const updated = await expenseRepository.updateSettlement(settlementId, {
-      status,
-      settledAt: status === 'confirmed' ? new Date() : null,
-    });
+  async confirmSettlement({ tripId = null, settlementId, status = 'confirmed' }) {
+    const updated = await expenseRepository.updateSettlement(
+      settlementId,
+      {
+        status,
+        settledAt: status === 'confirmed' ? new Date() : null,
+      },
+      tripId
+    );
+    if (!updated) {
+      const err = new Error('Settlement not found for this trip');
+      err.code = 'NOT_FOUND';
+      err.statusCode = 404;
+      throw err;
+    }
     if (updated?.tripId || updated?.trip_id) {
       await notifyTripExpenseChange(updated.tripId || updated.trip_id);
     }

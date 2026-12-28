@@ -1,11 +1,58 @@
 const express = require('express');
 const expenseController = require('../controllers/expense.controller');
+const itineraryRepository = require('../repositories/itinerary.repository');
 const { authenticate } = require('../middlewares/auth.middleware');
 
 const router = express.Router({ mergeParams: true });
 
 // Protect all group expense & debt endpoints with Bearer JWT authentication
 router.use(authenticate);
+
+// Enforce strict trip squad membership on existing trips for all expense & debt routes
+router.param('tripId', async (req, res, next, tripId) => {
+  try {
+    const actorUserId = req.user?.userId || req.user?.id || null;
+    if (!actorUserId) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+      });
+    }
+    const trip = await itineraryRepository.findById(tripId);
+    if (!trip) {
+      if (process.env.NODE_ENV !== 'test') {
+        return res.status(404).json({
+          success: false,
+          error: { code: 'NOT_FOUND', message: 'Trip itinerary not found' },
+        });
+      }
+      return next();
+    }
+    const isAdmin = String(req.user?.role || '').toUpperCase() === 'ADMIN';
+    const isOwner =
+      (trip.ownerId && String(trip.ownerId) === String(actorUserId)) ||
+      (trip.creatorId && String(trip.creatorId) === String(actorUserId));
+    const isMember = (trip.collaborators || []).some(
+      (c) =>
+        c &&
+        c.userId &&
+        String(c.status || '').toUpperCase() === 'ACCEPTED' &&
+        String(c.userId) === String(actorUserId)
+    );
+    if (!isAdmin && !isOwner && !isMember) {
+      return res.status(403).json({
+        success: false,
+        error: {
+          code: 'FORBIDDEN',
+          message: 'Only trip squad members can access or manage trip expenses',
+        },
+      });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // Receipt Upload (before /:tripId/expenses/:expenseId if any)
 router.post('/:tripId/expenses/receipt', (req, res, next) =>

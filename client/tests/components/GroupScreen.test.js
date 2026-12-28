@@ -7,7 +7,7 @@ describe('Component Test: GroupScreen (Squad Collaboration, Expenses & Packing L
     jest.clearAllMocks();
   });
 
-  test('RED-FE-GRP-01: should render squad members list with roles (Owner, Editor, Viewer)', () => {
+  test('RED-FE-GRP-01: should render squad members list with roles (Owner, User)', () => {
     const { getByTestId, getByText } = render(<GroupScreen />);
 
     expect(getByTestId('group-members-list')).toBeTruthy();

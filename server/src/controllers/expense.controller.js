@@ -147,7 +147,9 @@ class ExpenseController {
   async recordSettlement(req, res, next) {
     try {
       const { tripId } = req.params;
-      const { debtorId, creditorId, amount, currency, proofImageUrl } = req.body;
+      const { amount, currency, proofImageUrl } = req.body;
+      const debtorId = req.body.debtorId || req.body.payerId || req.user?.userId;
+      const creditorId = req.body.creditorId || req.body.receiverId;
 
       const settlement = await expenseService.recordSettlement({
         tripId,
@@ -169,10 +171,11 @@ class ExpenseController {
 
   async confirmSettlement(req, res, next) {
     try {
-      const { settlementId } = req.params;
+      const { tripId, settlementId } = req.params;
       const { status } = req.body;
 
       const settlement = await expenseService.confirmSettlement({
+        tripId,
         settlementId,
         status,
       });

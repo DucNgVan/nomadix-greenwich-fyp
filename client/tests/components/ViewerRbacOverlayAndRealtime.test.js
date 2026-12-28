@@ -62,14 +62,14 @@ describe('TDD RED (TD-118): Full-Screen MultiAgentLoadingOverlay, Strict VIEWER 
       ],
     };
 
-    // 1. TripCardHero hides Rename, Delete, and Share Invite bar for VIEWER
+    // 1. TripCardHero hides Rename, Delete, and Share Invite bar for non-owner USER
     const cardView = render(
       <TripCardHero trip={viewerTrip} onPress={jest.fn()} onRename={mockRename} onDelete={mockDelete} />
     );
     expect(cardView.queryByTestId('trip-card-rename-btn-trip-viewer-lock-1')).toBeNull();
     expect(cardView.queryByTestId('trip-card-delete-btn-trip-viewer-lock-1')).toBeNull();
     expect(cardView.queryByTestId('trip-card-copy-btn')).toBeNull();
-    expect(cardView.getByText('Viewer')).toBeTruthy();
+    expect(cardView.getByText('USER')).toBeTruthy();
 
     // 2. PlanScreen Trip Details enforces read-only for VIEWER across Header, Itinerary, Expenses & Manage
     useItineraryStore.setState({
@@ -104,9 +104,9 @@ describe('TDD RED (TD-118): Full-Screen MultiAgentLoadingOverlay, Strict VIEWER 
     fireEvent.press(screen.getByTestId('checklist-item-pck-v1'));
     expect(mockTogglePacking).not.toHaveBeenCalled();
 
-    // Expenses tab: hides + Log Expense button for VIEWER
+    // Expenses tab: USER members CAN log group expenses
     fireEvent.press(screen.getByTestId('plan-subtab-expenses'));
-    expect(screen.queryByTestId('toggle-add-expense-form-btn')).toBeNull();
+    expect(screen.getByTestId('toggle-add-expense-form-btn')).toBeTruthy();
   });
 
   test('RED-TD118-FE-03: Socket pub/sub delivers real-time chat:message to TripSquadChatCard and triggers instant trip:updated store refresh', () => {

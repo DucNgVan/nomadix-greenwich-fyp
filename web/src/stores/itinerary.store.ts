@@ -14,6 +14,10 @@ export interface StopItem {
   timeSlot?: string;
   isMeal?: boolean;
   isHotelMeal?: boolean;
+  mealType?: string;
+  estimatedCost?: number;
+  estimatedCostVnd?: number;
+  cost?: number;
   startTime?: string;
   endTime?: string;
   notes?: string;
@@ -71,7 +75,7 @@ export interface Collaborator {
   fullName?: string;
   email?: string;
   avatarUrl?: string | null;
-  role: 'OWNER' | 'EDITOR' | 'VIEWER';
+  role: 'OWNER' | 'USER' | 'EDITOR' | 'VIEWER';
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
   joinSource?: 'OWNER_INVITE' | 'JOIN_REQUEST';
 }
@@ -86,6 +90,7 @@ export interface PackingItem {
   assignedTo?: string;
   assignee?: string;
   assignees?: string[];
+  assigneeIds?: string[];
 }
 
 export interface TripItinerary {
@@ -115,7 +120,7 @@ export interface PendingInvite {
   title: string;
   destinationCity: string;
   ownerName?: string;
-  role: 'EDITOR' | 'VIEWER';
+  role: 'USER' | 'EDITOR' | 'VIEWER';
 }
 
 export interface AlternativeSpot {
@@ -127,6 +132,79 @@ export interface AlternativeSpot {
   rating?: number;
 }
 
+function normIdentity(val?: string | null): string {
+  return String(val || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function normalizeCollaboratorRole(role?: string | null): 'OWNER' | 'USER' {
+  return String(role || '').toUpperCase() === 'OWNER' ? 'OWNER' : 'USER';
+}
+
+export function isTripOwner(
+  trip?: Partial<TripItinerary> | null,
+  authUser?: { id?: string; email?: string; fullName?: string } | null
+): boolean {
+  if (!trip) return false;
+  const uid = authUser?.id ? String(authUser.id) : '';
+  const email = authUser?.email ? String(authUser.email).toLowerCase() : '';
+  if (uid && trip.ownerId && String(trip.ownerId) === uid) return true;
+  const collabs = trip.collaborators || [];
+  const me = collabs.find(
+    (c) =>
+      c &&
+      c.status !== 'DECLINED' &&
+      ((uid && String(c.userId) === uid) || (email && c.email && String(c.email).toLowerCase() === email))
+  );
+  if (me) return String(me.role || '').toUpperCase() === 'OWNER';
+  return !trip.ownerId && collabs.length === 0;
+}
+
+export function isPackingAssignedToUser(
+  item: PackingItem | Record<string, unknown>,
+  authUser?: { id?: string; email?: string; fullName?: string } | null,
+  trip?: Partial<TripItinerary> | null
+): boolean {
+  if (!item || !authUser) return false;
+  const uid = authUser.id ? String(authUser.id) : '';
+  const ids = Array.isArray((item as PackingItem).assigneeIds)
+    ? ((item as PackingItem).assigneeIds as string[])
+    : [];
+  if (uid && ids.some((id) => String(id) === uid)) return true;
+
+  const rawTargets: string[] = [];
+  if (Array.isArray((item as PackingItem).assignees)) {
+    for (const a of (item as PackingItem).assignees || []) rawTargets.push(String(a || ''));
+  }
+  if (typeof (item as PackingItem).assignee === 'string' && (item as PackingItem).assignee) {
+    for (const part of String((item as PackingItem).assignee).split(',')) rawTargets.push(part);
+  }
+  if (typeof (item as PackingItem).assignedTo === 'string' && (item as PackingItem).assignedTo) {
+    rawTargets.push(String((item as PackingItem).assignedTo));
+  }
+
+  const targetKeys = new Set(
+    rawTargets
+      .map(normIdentity)
+      .filter((k) => k && k !== 'all squad' && k !== 'all' && k !== 'ca nhom')
+  );
+  if (targetKeys.size === 0) return false;
+
+  const myCollab = (trip?.collaborators || []).find(
+    (c) => c && uid && String(c.userId) === uid
+  );
+  const myKeys = [authUser.fullName, authUser.email, myCollab?.fullName, myCollab?.email]
+    .map(normIdentity)
+    .filter(Boolean);
+
+  return myKeys.some((k) => targetKeys.has(k));
+}
+
 function normalizePackingItem(raw: Record<string, unknown>): PackingItem {
   return {
     id: String(raw.id || raw._id || `pk-${Date.now()}`),
@@ -135,7 +213,10 @@ function normalizePackingItem(raw: Record<string, unknown>): PackingItem {
     category: String(raw.category || 'Essentials'),
     packed: Boolean(raw.packed ?? raw.checked ?? false),
     checked: Boolean(raw.checked ?? raw.packed ?? false),
+    assignee: raw.assignee ? String(raw.assignee) : raw.assignedTo ? String(raw.assignedTo) : undefined,
     assignedTo: raw.assignedTo ? String(raw.assignedTo) : raw.assignee ? String(raw.assignee) : undefined,
+    assignees: Array.isArray(raw.assignees) ? raw.assignees.map(String) : undefined,
+    assigneeIds: Array.isArray(raw.assigneeIds) ? raw.assigneeIds.map(String) : undefined,
   };
 }
 
@@ -163,11 +244,18 @@ function normalizeStopItem(raw: Record<string, unknown>, idx: number): StopItem 
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
   const name = String(raw.name || raw.title || `Stop ${idx + 1}`);
 
+  const rawCost = raw.estimatedCost ?? raw.estimatedCostVnd ?? raw.cost;
+  const estimatedCost =
+    rawCost !== undefined && rawCost !== null && Number.isFinite(Number(rawCost))
+      ? Math.max(0, Number(rawCost))
+      : undefined;
+
   return {
     ...(raw as unknown as StopItem),
     id: String(raw.id || raw._id || `stop-${idx + 1}`),
     name,
     title: String(raw.title || name),
+    ...(estimatedCost !== undefined ? { estimatedCost } : {}),
     startTime: raw.startTime ? String(raw.startTime) : raw.time ? String(raw.time) : undefined,
     ...(hasCoords
       ? {
@@ -227,8 +315,8 @@ interface ItineraryState {
     status: 'ACCEPTED' | 'DECLINED',
     targetUserId?: string
   ) => Promise<boolean>;
-  inviteCollaborator: (tripId: string, email: string, role: 'EDITOR' | 'VIEWER') => Promise<{ ok: boolean; error?: string }>;
-  updateCollaboratorRole: (tripId: string, userId: string, role: 'EDITOR' | 'VIEWER') => Promise<boolean>;
+  inviteCollaborator: (tripId: string, email: string, role?: 'USER' | 'EDITOR' | 'VIEWER') => Promise<{ ok: boolean; error?: string }>;
+  updateCollaboratorRole: (tripId: string, userId: string, role: 'USER' | 'EDITOR' | 'VIEWER') => Promise<boolean>;
   removeCollaborator: (tripId: string, userId: string) => Promise<boolean>;
   addPackingItem: (
     tripId: string,
@@ -237,6 +325,7 @@ interface ItineraryState {
   togglePackingItem: (tripId: string, itemId: string, packed: boolean) => Promise<boolean>;
   deletePackingItem: (tripId: string, itemId: string) => Promise<boolean>;
   toggleStopCompleted: (tripId: string, dayNumber: number, stopId: string) => Promise<void>;
+  applyRealtimeTripUpdate: (evt: { tripId?: string; eventType?: string; payload?: Record<string, unknown> }) => void;
   fetchDayAlternatives: (tripId: string, dayNumber: number, stopId?: string) => Promise<AlternativeSpot[]>;
   editDayStop: (
     tripId: string,
@@ -336,7 +425,7 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
             destinationCity: t.destinationCity,
             ownerName:
               (t.collaborators || []).find((c) => c.role === 'OWNER')?.fullName || 'Squad Owner',
-            role: me.role === 'VIEWER' ? 'VIEWER' : 'EDITOR',
+            role: 'USER',
           });
         } else {
           activeOrHist.push(t);
@@ -617,6 +706,10 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
           category: item.category,
           assignees,
           assignee: assignees.join(', '),
+          ...(Array.isArray((item as { assigneeIds?: string[] }).assigneeIds) &&
+          (item as { assigneeIds?: string[] }).assigneeIds!.length > 0
+            ? { assigneeIds: (item as { assigneeIds?: string[] }).assigneeIds }
+            : {}),
         }
       )) as Record<string, unknown>;
       const rawList = Array.isArray(res?.packingList)
@@ -687,15 +780,61 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
     }
   },
 
+  applyRealtimeTripUpdate: (evt) => {
+    const tripId = evt?.tripId ? String(evt.tripId) : '';
+    if (!tripId || !evt?.payload) return;
+    const payload = evt.payload as Record<string, unknown>;
+    const rawDays = Array.isArray(payload.days) ? (payload.days as Record<string, unknown>[]) : null;
+    const rawPacking = Array.isArray(payload.packingList)
+      ? (payload.packingList as Record<string, unknown>[]).map(normalizePackingItem)
+      : null;
+
+    set((state) => {
+      const patchTrip = (t: TripItinerary): TripItinerary => {
+        if (t.id !== tripId) return t;
+        const nextDays: TripDay[] = rawDays
+          ? rawDays.map((d, dIdx) => ({
+              ...(d as unknown as TripDay),
+              dayNumber: Number(d.dayNumber ?? d.dayIndex ?? dIdx + 1),
+              items: Array.isArray(d.items)
+                ? (d.items as Record<string, unknown>[]).map((it, idx) => normalizeStopItem(it, idx))
+                : [],
+            }))
+          : t.days;
+        const nextStatus =
+          typeof payload.status === 'string' && (payload.status === 'COMPLETED' || payload.status === 'ACTIVE')
+            ? payload.status
+            : t.status;
+        return {
+          ...t,
+          days: nextDays,
+          status: nextStatus,
+          ...(rawPacking ? { packingList: rawPacking } : {}),
+        };
+      };
+      return {
+        selectedTrip: state.selectedTrip ? patchTrip(state.selectedTrip) : null,
+        trips: state.trips.map(patchTrip),
+      };
+    });
+  },
+
   toggleStopCompleted: async (tripId, dayNumber, stopId) => {
     const trip = get().selectedTrip;
     if (!trip || trip.id !== tripId) return;
+    const authUser = useAuthStore.getState().user;
+    if (!isTripOwner(trip, authUser)) return;
+    const targetStop = trip.days
+      .find((d) => d.dayNumber === dayNumber)
+      ?.items.find((it) => it.id === stopId);
+    const nextCompleted = targetStop ? !targetStop.completed : true;
+
     const updatedDays = trip.days.map((d) =>
       d.dayNumber !== dayNumber
         ? d
         : {
             ...d,
-            items: d.items.map((it) => (it.id === stopId ? { ...it, completed: !it.completed } : it)),
+            items: d.items.map((it) => (it.id === stopId ? { ...it, completed: nextCompleted } : it)),
           }
     );
     const total = updatedDays.reduce((acc, d) => acc + d.items.length, 0);
@@ -714,13 +853,34 @@ export const useItineraryStore = create<ItineraryState>((set, get) => ({
       trips: s.trips.map((t) => (t.id === tripId ? nextTrip : t)),
     }));
     try {
-      await apiClient.patch(`/itineraries/${encodeURIComponent(tripId)}`, {
-        days: updatedDays,
-        ...(allDone ? { status: 'COMPLETED', progressPercentage: 100 } : {}),
-      });
+      const res = (await apiClient.patch(
+        `/itineraries/${encodeURIComponent(tripId)}/stops/${encodeURIComponent(stopId)}/toggle`,
+        {
+          dayNumber,
+          completed: nextCompleted,
+        }
+      )) as Record<string, unknown>;
+      const rawUpdated = (res?.itinerary as Record<string, unknown>) || (res?.id || res?._id ? res : null);
+      if (rawUpdated) {
+        const normalized = normalizeTrip(rawUpdated);
+        set((s) => ({
+          selectedTrip: s.selectedTrip?.id === tripId ? normalized : s.selectedTrip,
+          trips: s.trips.map((t) => (t.id === tripId ? normalized : t)),
+        }));
+      }
       useGamificationStore.getState()?.fetchProfile?.().catch?.(() => {});
     } catch {
-      // keep optimistic
+      try {
+        await apiClient.patch(`/itineraries/${encodeURIComponent(tripId)}`, {
+          days: updatedDays,
+          ...(allDone ? { status: 'COMPLETED', progressPercentage: 100 } : {}),
+        });
+      } catch {
+        set((s) => ({
+          selectedTrip: trip,
+          trips: s.trips.map((t) => (t.id === tripId ? trip : t)),
+        }));
+      }
     }
   },
 

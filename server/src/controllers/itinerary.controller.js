@@ -213,6 +213,26 @@ class ItineraryController {
     }
   }
 
+  async toggleStop(req, res, next) {
+    try {
+      const userId = req.user.userId || req.user.id;
+      const updated = await itineraryService.toggleStopCompleted(
+        req.params.id,
+        req.params.stopId,
+        userId,
+        req.body || {}
+      );
+      return res.status(200).json({
+        success: true,
+        data: {
+          itinerary: updated,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async delete(req, res, next) {
     try {
       const userId = req.user.userId || req.user.id;

@@ -63,8 +63,8 @@ export default function GroupScreen() {
   // Mock squad collaborators
   const collaborators = currentTrip?.collaborators || [
     { id: 'u1', fullName: user?.fullName || 'Guest Traveler', email: user?.email || 'guest@nomadix.app', role: 'OWNER' },
-    { id: 'u2', fullName: 'Linh Hoang', email: 'linh@gmail.com', role: 'EDITOR' },
-    { id: 'u3', fullName: 'Nam Tran', email: 'nam@gmail.com', role: 'VIEWER' },
+    { id: 'u2', fullName: 'Linh Hoang', email: 'linh@gmail.com', role: 'USER' },
+    { id: 'u3', fullName: 'Nam Tran', email: 'nam@gmail.com', role: 'USER' },
   ];
 
   return (
@@ -141,11 +141,9 @@ export default function GroupScreen() {
                 >
                   {member.role === 'OWNER'
                     ? 'Trip Owner'
-                    : member.role === 'EDITOR'
-                    ? 'Editor'
-                    : member.role === 'VIEWER'
-                    ? 'Viewer'
-                    : member.role}
+                    : member.role === 'USER'
+                    ? 'User'
+                    : 'User'}
                 </Text>
               </View>
             </View>

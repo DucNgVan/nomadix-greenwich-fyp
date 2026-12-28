@@ -20,8 +20,10 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useGoogleOAuth } from '../../utils/googleAuth.util';
+import { useT } from '../../stores/language.store';
 
 export default function RegisterScreen({ navigation }) {
+  const { t } = useT();
   const { colors: themeColors } = useThemeStore();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
 
@@ -293,10 +295,10 @@ export default function RegisterScreen({ navigation }) {
               </Text>
             </View>
             <View style={styles.heroTextContainer}>
-              <Text style={styles.heroTitle}>Join the squad.</Text>
-              <Text style={styles.heroTitle}>Share the journey.</Text>
+              <Text style={styles.heroTitle}>{t('auth.regHero1')}</Text>
+              <Text style={styles.heroTitle}>{t('auth.regHero2')}</Text>
               <Text style={styles.heroSubtitle}>
-                Create an account to start planning and splitting expenses seamlessly.
+                {t('auth.regHeroSub')}
               </Text>
               <Text style={{ position: 'absolute', opacity: 0, height: 0, width: 0 }}>
                 Create a new account
@@ -315,8 +317,8 @@ export default function RegisterScreen({ navigation }) {
             <ServerStatusBanner />
             {/* 1. Full Name */}
             <Input
-              label="Full Name"
-              placeholder="Full Name (e.g. John Doe)"
+              label={t('auth.fullName')}
+              placeholder={t('auth.fullNamePlaceholder')}
               value={fullName}
               onChangeText={(text) => {
                 setFullName(text);
@@ -333,7 +335,7 @@ export default function RegisterScreen({ navigation }) {
 
             {/* 3. Phone Number with Auto-Detect Country Flag & Dropdown */}
             <PhoneNumberInput
-              label="Phone Number"
+              label={t('auth.phoneNumber')}
               placeholder="Phone Number (e.g. +84 912 345 678)"
               value={phoneNumber}
               onChangeText={(text) => {
@@ -345,7 +347,7 @@ export default function RegisterScreen({ navigation }) {
 
             {/* 4. Email Address */}
             <Input
-              label="Email Address"
+              label={t('auth.emailLabel')}
               placeholder="Enter your email (e.g. alex@example.com)"
               value={email}
               onChangeText={(text) => {
@@ -359,8 +361,8 @@ export default function RegisterScreen({ navigation }) {
             {/* 5. Password */}
             <Input
               testID="register-password-input"
-              label="Password"
-              placeholder="Enter your password (e.g. ••••••••)"
+              label={t('auth.passwordLabel')}
+              placeholder={t('auth.passwordPlaceholder')}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
@@ -432,8 +434,8 @@ export default function RegisterScreen({ navigation }) {
 
             {/* 6. Confirm Password */}
             <Input
-              label="Confirm Password"
-              placeholder="Re-enter to confirm (e.g. ••••••••)"
+              label={t('auth.confirmPassword')}
+              placeholder={t('auth.confirmPlaceholder')}
               value={confirmPassword}
               onChangeText={(text) => {
                 setConfirmPassword(text);
@@ -448,7 +450,7 @@ export default function RegisterScreen({ navigation }) {
             {googleError ? <Text style={styles.authError}>{googleError}</Text> : null}
 
             <Button
-              title="Sign Up"
+              title={t('auth.signUp')}
               onPress={handleSubmit}
               loading={isLoading}
               style={styles.submitBtn}
@@ -457,7 +459,7 @@ export default function RegisterScreen({ navigation }) {
             {/* Social Registration */}
             <View style={styles.socialDivider}>
               <View style={[styles.dividerLine, { backgroundColor: '#E2E8F0' }]} />
-              <Text style={[styles.dividerText, { color: '#64748B' }]}>or continue with</Text>
+              <Text style={[styles.dividerText, { color: '#64748B' }]}>{t('auth.orContinue')}</Text>
               <View style={[styles.dividerLine, { backgroundColor: '#E2E8F0' }]} />
             </View>
 
@@ -469,17 +471,17 @@ export default function RegisterScreen({ navigation }) {
                 activeOpacity={0.7}
               >
                 <Text style={styles.googleIconText}>G</Text>
-                <Text style={styles.socialBtnText}>Continue with Google</Text>
+                <Text style={styles.socialBtnText}>{t('auth.googleContinue')}</Text>
               </TouchableOpacity>
             </View>
 
             {/* Footer Navigation Link */}
             <View style={styles.footer}>
               <Text style={[styles.footerText, { color: themeColors.textMuted }]}>
-                Already have an account?{' '}
+                {t('auth.haveAccount')}{' '}
               </Text>
               <TouchableOpacity onPress={() => navigation && navigation.navigate('Login')}>
-                <Text style={[styles.loginLink, { color: themeColors.text }]}>Login</Text>
+                <Text style={[styles.loginLink, { color: themeColors.text }]}>{t('auth.loginBtn')}</Text>
               </TouchableOpacity>
             </View>
 

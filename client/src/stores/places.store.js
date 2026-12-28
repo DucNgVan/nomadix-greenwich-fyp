@@ -1,6 +1,30 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
 
+export function resolveMobileSpotImage(place) {
+  const raw = String(
+    place?.image || place?.imageUrl || place?.photoUrl || place?.photoUri || ''
+  ).trim();
+  if (/^https?:\/\//i.test(raw) || raw.startsWith('data:image/')) return raw;
+  const c = String(place?.category || place?.categoryName || '').toLowerCase();
+  if (c.includes('restaurant') || c.includes('food')) {
+    return 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80';
+  }
+  if (c.includes('drink') || c.includes('cafe') || c.includes('coffee')) {
+    return 'https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=80';
+  }
+  if (c.includes('beach') || c.includes('coast')) {
+    return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80';
+  }
+  if (c.includes('nature') || c.includes('park')) {
+    return 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80';
+  }
+  if (c.includes('museum') || c.includes('culture')) {
+    return 'https://images.unsplash.com/photo-1555921015-5532091f6026?w=800&q=80';
+  }
+  return 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80';
+}
+
 export const usePlacesStore = create((set, get) => ({
   places: [],
   favoritePlaces: [],
@@ -86,7 +110,11 @@ export const usePlacesStore = create((set, get) => ({
           query: query && String(query).trim() ? String(query).trim() : undefined,
         },
       });
-      const places = response.data || response || [];
+      const rawList = response.data || response || [];
+      const places = (Array.isArray(rawList) ? rawList : []).map((p) => {
+        const img = resolveMobileSpotImage(p);
+        return { ...p, image: img, imageUrl: img };
+      });
       set({ places, isLoading: false });
       return places;
     } catch (err) {

@@ -23,7 +23,12 @@ import {
   ChevronUp,
   Utensils,
 } from 'lucide-react';
-import { StopItem, useItineraryStore } from '../../stores/itinerary.store';
+import {
+  StopItem,
+  isTripOwner,
+  normalizeCollaboratorRole,
+  useItineraryStore,
+} from '../../stores/itinerary.store';
 import { useMemoryStore } from '../../stores/memory.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { joinTripRoom, leaveTripRoom, subscribeSocketEvent } from '../../realtime/socket';
@@ -56,6 +61,7 @@ export default function PlanDetailPage() {
     lastUndoSnapshot,
     selectTrip,
     toggleStopCompleted,
+    applyRealtimeTripUpdate,
     editDayStop,
     undoLastStopEdit,
   } = useItineraryStore();
@@ -95,8 +101,9 @@ export default function PlanDetailPage() {
     fetchTripMemories(tripId);
     joinTripRoom(tripId);
     const unsub = subscribeSocketEvent('trip:updated', (evt) => {
-      const payload = evt as { tripId?: string };
+      const payload = evt as { tripId?: string; eventType?: string; payload?: Record<string, unknown> };
       if (payload?.tripId === tripId) {
+        applyRealtimeTripUpdate(payload);
         selectTrip(tripId);
         fetchTripMemories(tripId);
       }
@@ -105,7 +112,7 @@ export default function PlanDetailPage() {
       leaveTripRoom(tripId);
       unsub();
     };
-  }, [tripId, selectTrip, fetchTripMemories]);
+  }, [tripId, selectTrip, applyRealtimeTripUpdate, fetchTripMemories]);
 
   const requestGpsLocation = React.useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -172,11 +179,10 @@ export default function PlanDetailPage() {
       (authUser?.id && String(c.userId) === String(authUser.id)) ||
       (authEmail && c.email && String(c.email).toLowerCase() === authEmail)
   );
-  const myRole = String(myCollab?.role || '').toUpperCase();
-  const isOwnerSelf =
-    Boolean(authUser?.id && trip.ownerId && String(trip.ownerId) === String(authUser.id)) ||
-    myRole === 'OWNER';
-  const isViewerReadOnly = myRole === 'VIEWER' && !isOwnerSelf;
+  const myRole = normalizeCollaboratorRole(myCollab?.role);
+  const isOwnerSelf = isTripOwner(trip, authUser);
+  const isMemberUserOnly = !isOwnerSelf;
+  void myRole;
   const tripMemories = memoriesByTrip[trip.id] || [];
   const activeDay =
     trip.days.find((d) => d.dayNumber === selectedDayNumber) || trip.days[0];
@@ -202,9 +208,9 @@ export default function PlanDetailPage() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg lg:text-xl font-extrabold truncate">{trip.title}</h1>
-              {isViewerReadOnly && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold inline-flex items-center gap-1">
-                  <Eye className="w-3 h-3" /> {t('plan.viewOnly')}
+              {isMemberUserOnly && (
+                <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 text-[10px] font-extrabold inline-flex items-center gap-1">
+                  <Eye className="w-3 h-3" /> {t('plan.userBadge')}
                 </span>
               )}
             </div>
@@ -239,7 +245,7 @@ export default function PlanDetailPage() {
               <span>{trip.linkedBookings.hotelBooking.hotelName}</span>
             </button>
           )}
-          {!isViewerReadOnly && (
+          {isOwnerSelf && (
             <button
               type="button"
               data-testid="web-plan-privacy-btn"
@@ -498,7 +504,7 @@ export default function PlanDetailPage() {
                   </div>
                 )}
                 {/* Undo Direct Edit Bar */}
-                {lastUndoSnapshot && !isViewerReadOnly && (
+                {lastUndoSnapshot && isOwnerSelf && (
                   <div className="rounded-xl bg-[#0E1B2C] text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
                     <span>{t('plan.routeUpdated')}</span>
                     <button
@@ -533,7 +539,7 @@ export default function PlanDetailPage() {
                       </div>
                     )}
                   </div>
-                  {!isViewerReadOnly && (
+                  {isOwnerSelf && (
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -660,6 +666,34 @@ export default function PlanDetailPage() {
                                     Open {stop.openingHours}
                                   </span>
                                 )}
+                                {(() => {
+                                  const rawCost =
+                                    stop.estimatedCost ?? stop.estimatedCostVnd ?? stop.cost;
+                                  const numericCost =
+                                    rawCost !== undefined && rawCost !== null && Number.isFinite(Number(rawCost))
+                                      ? Math.max(0, Number(rawCost))
+                                      : stop.isHotelMeal
+                                      ? 0
+                                      : isMealStop
+                                      ? 85000
+                                      : stop.activityType === 'FLIGHT_ARRIVAL' ||
+                                        stop.activityType === 'FLIGHT_DEPARTURE' ||
+                                        stop.category === 'Flight'
+                                      ? null
+                                      : 0;
+                                  if (numericCost === null) return null;
+                                  return (
+                                    <span
+                                      data-testid={`web-stop-cost-${stop.id}`}
+                                      className="px-2 py-0.5 rounded-full bg-[#0B7A75]/10 dark:bg-emerald-950/40 text-[#0B7A75] dark:text-emerald-300 font-mono text-[10px] font-extrabold"
+                                    >
+                                      {t('plan.estCost')}:{' '}
+                                      {numericCost > 0
+                                        ? formatDisplayMoney(numericCost, 'VND')
+                                        : t('plan.freeEntry')}
+                                    </span>
+                                  );
+                                })()}
                               </div>
                               {stop.insiderTip && (
                                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">
@@ -690,7 +724,7 @@ export default function PlanDetailPage() {
                             >
                               <Navigation className="w-3 h-3" />
                             </a>
-                            {!isViewerReadOnly && (
+                            {isOwnerSelf && (
                               <>
                                 <button
                                   type="button"
@@ -776,13 +810,14 @@ export default function PlanDetailPage() {
       )}
 
       {activeTab === 'expenses' && (
-        <ExpensesTab trip={trip} isViewerReadOnly={isViewerReadOnly} />
+        <ExpensesTab trip={trip} isOwner={isOwnerSelf} isViewerReadOnly={false} />
       )}
       {activeTab === 'chat' && <SquadChatTab trip={trip} />}
       {activeTab === 'manage' && (
         <ManageTab
           trip={trip}
-          isViewerReadOnly={isViewerReadOnly}
+          isOwner={isOwnerSelf}
+          isViewerReadOnly={isMemberUserOnly}
           onTripDeletedOrLeft={() => navigate('/plan')}
         />
       )}
@@ -803,9 +838,10 @@ export default function PlanDetailPage() {
         dayNumber={detailTarget?.dayNumber || 1}
         stop={detailTarget?.stop || null}
         memories={tripMemories}
-        isViewerReadOnly={isViewerReadOnly}
+        canAddPhoto={true}
+        canCompleteStop={isOwnerSelf}
         onToggleComplete={
-          detailTarget
+          detailTarget && isOwnerSelf
             ? () => toggleStopCompleted(trip.id, detailTarget.dayNumber, detailTarget.stop.id)
             : undefined
         }

@@ -265,7 +265,7 @@ const createItinerarySchema = Joi.object({
 const inviteCollaboratorSchema = Joi.object({
   userId: Joi.string().optional(),
   email: Joi.string().email({ tlds: { allow: false } }).optional(),
-  role: Joi.string().valid('OWNER', 'EDITOR', 'VIEWER').default('VIEWER'),
+  role: Joi.string().valid('OWNER', 'USER').default('USER'),
 }).or('userId', 'email').messages({
   'object.missing': 'Either userId or email is required',
 });
@@ -277,9 +277,9 @@ const updateStatusSchema = Joi.object({
 });
 
 const updateRoleSchema = Joi.object({
-  role: Joi.string().valid('EDITOR', 'VIEWER').required().messages({
+  role: Joi.string().valid('USER').required().messages({
     'any.required': 'role is required',
-    'any.only': 'role must be EDITOR or VIEWER',
+    'any.only': 'role must be USER',
   }),
 });
 

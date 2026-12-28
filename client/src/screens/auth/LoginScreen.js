@@ -9,8 +9,10 @@ import { useAuthStore } from '../../stores/auth.store';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useGoogleOAuth } from '../../utils/googleAuth.util';
+import { useT } from '../../stores/language.store';
 
 export default function LoginScreen({ navigation }) {
+  const { t } = useT();
   const { colors: themeColors } = useThemeStore();
   const styles = React.useMemo(() => getStyles(themeColors), [themeColors]);
   const [email, setEmail] = useState('');
@@ -112,11 +114,11 @@ export default function LoginScreen({ navigation }) {
               <Text style={{ position: 'absolute', opacity: 0, height: 0, width: 0 }}>NOMADIX</Text>
             </View>
             <View style={styles.heroTextContainer}>
-              <Text style={styles.heroTitle}>Travel together.</Text>
-              <Text style={styles.heroTitle}>Split nothing</Text>
-              <Text style={styles.heroTitle}>but joy.</Text>
+              <Text style={styles.heroTitle}>{t('auth.heroLine1')}</Text>
+              <Text style={styles.heroTitle}>{t('auth.heroLine2')}</Text>
+              <Text style={styles.heroTitle}>{t('auth.heroLine3')}</Text>
               <Text style={styles.heroSubtitle}>
-                Flights, stays, shared itineraries and smart expense splitting.
+                {t('auth.heroSub')}
               </Text>
             </View>
           </View>
@@ -125,8 +127,8 @@ export default function LoginScreen({ navigation }) {
           <View testID="login-card" style={[styles.card, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
             <ServerStatusBanner />
             <Input
-              label="Email Address"
-              placeholder="Enter your email (e.g. traveler@example.com)"
+              label={t('auth.emailLabel')}
+              placeholder={t('auth.emailPlaceholder')}
               value={email}
               onChangeText={(text) => {
                 setEmail(text);
@@ -138,8 +140,8 @@ export default function LoginScreen({ navigation }) {
 
             <Input
               testID="login-password-input"
-              label="Password"
-              placeholder="Enter your password (e.g. ••••••••)"
+              label={t('auth.passwordLabel')}
+              placeholder={t('auth.passwordPlaceholder')}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
@@ -155,7 +157,7 @@ export default function LoginScreen({ navigation }) {
               style={{ alignSelf: 'flex-end', marginBottom: 10, marginTop: -4 }}
             >
               <Text style={{ fontSize: 13, fontWeight: '600', color: themeColors.text }}>
-                Forgot Password?
+                {t('auth.forgotPassword')}
               </Text>
             </TouchableOpacity>
 
@@ -164,7 +166,7 @@ export default function LoginScreen({ navigation }) {
 
             <Button
               testID="login-submit-button"
-              title="Login"
+              title={t('auth.loginBtn')}
               onPress={handleSubmit}
               loading={isLoading}
               style={styles.submitBtn}
@@ -173,7 +175,7 @@ export default function LoginScreen({ navigation }) {
             {/* Social Login Options */}
             <View style={styles.socialDivider}>
               <View style={[styles.dividerLine, { backgroundColor: '#E2E8F0' }]} />
-              <Text style={[styles.dividerText, { color: '#64748B' }]}>or continue with</Text>
+              <Text style={[styles.dividerText, { color: '#64748B' }]}>{t('auth.orContinue')}</Text>
               <View style={[styles.dividerLine, { backgroundColor: '#E2E8F0' }]} />
             </View>
 
@@ -185,12 +187,12 @@ export default function LoginScreen({ navigation }) {
                 activeOpacity={0.7}
               >
                 <Text style={styles.googleIconText}>G</Text>
-                <Text style={styles.socialBtnText}>Continue with Google</Text>
+                <Text style={styles.socialBtnText}>{t('auth.googleContinue')}</Text>
               </TouchableOpacity>
             </View>
 
             <Button
-              title="Continue as guest (Viewer)"
+              title={t('auth.guestContinue')}
               variant="outline"
               onPress={() => continueAsGuest && continueAsGuest()}
               style={styles.guestBtn}
@@ -198,10 +200,10 @@ export default function LoginScreen({ navigation }) {
 
             <View style={styles.footer}>
               <Text style={[styles.footerText, { color: themeColors.textMuted }]}>
-                Don't have an account?{' '}
+                {t('auth.noAccount')}{' '}
               </Text>
               <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-                <Text style={[styles.registerLink, { color: themeColors.text }]}>Sign Up</Text>
+                <Text style={[styles.registerLink, { color: themeColors.text }]}>{t('auth.signUp')}</Text>
               </TouchableOpacity>
             </View>
           </View>

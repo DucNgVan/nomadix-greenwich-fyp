@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import apiClient from '../../api/client';
 import ServerStatusBanner from '../../components/common/ServerStatusBanner';
+import { useT } from '../../stores/language.store';
 
 const COUNTRY_CODES = [
   { code: '+84', label: '🇻🇳 Vietnam (+84)' },
@@ -18,6 +19,7 @@ const COUNTRY_CODES = [
 ];
 
 export default function ForgotPasswordPage() {
+  const { t } = useT();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [countryCode, setCountryCode] = useState('+84');
   const [phoneLocal, setPhoneLocal] = useState('');
@@ -106,11 +108,11 @@ export default function ForgotPasswordPage() {
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#0E1B2C] dark:hover:text-white mb-5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Sign In
+            {t('auth.backToSignIn')}
           </Link>
 
           <h1 className="text-2xl font-extrabold text-[#0E1B2C] dark:text-white">
-            Reset Password
+            {t('auth.forgotTitle')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-6">
             Step {step} of 3 · Verify via your registered phone number
@@ -131,7 +133,7 @@ export default function ForgotPasswordPage() {
           ) : step === 1 ? (
             <form onSubmit={handleRequestOtp} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1.5">Phone Number</label>
+                <label className="block text-xs font-bold mb-1.5">{t('auth.phoneNumber')}</label>
                 <div className="flex gap-2">
                   <select
                     data-testid="web-country-code-select"
@@ -160,7 +162,7 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 className="w-full h-12 rounded-2xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] font-extrabold text-sm"
               >
-                {loading ? 'Sending OTP...' : 'Send Verification Code'}
+                {loading ? 'Sending OTP...' : t('auth.sendCode')}
               </button>
             </form>
           ) : step === 2 ? (
@@ -187,13 +189,13 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 className="w-full h-12 rounded-2xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] font-extrabold text-sm"
               >
-                {loading ? 'Verifying...' : 'Verify Code'}
+                {loading ? 'Verifying...' : t('auth.verifyCode')}
               </button>
             </form>
           ) : (
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1.5">New Password</label>
+                <label className="block text-xs font-bold mb-1.5">{t('auth.newPassword')}</label>
                 <input
                   type="password"
                   value={newPassword}
@@ -207,7 +209,7 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 className="w-full h-12 rounded-2xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] font-extrabold text-sm"
               >
-                {loading ? 'Updating...' : 'Save New Password'}
+                {loading ? 'Updating...' : t('auth.saveNewPassword')}
               </button>
             </form>
           )}

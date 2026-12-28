@@ -53,6 +53,10 @@ router.patch('/:id', authenticate, (req, res, next) => {
   itineraryController.update(req, res, next);
 });
 
+router.patch('/:id/stops/:stopId/toggle', authenticate, (req, res, next) => {
+  itineraryController.toggleStop(req, res, next);
+});
+
 router.delete('/:id', authenticate, (req, res, next) => {
   itineraryController.delete(req, res, next);
 });

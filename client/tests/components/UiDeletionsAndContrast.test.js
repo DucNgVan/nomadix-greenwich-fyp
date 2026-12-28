@@ -30,7 +30,7 @@ describe('UI Deletions & Dark Mode Contrast Fixes (RED Phase)', () => {
         id: 'trip-1',
         title: 'Trip to Da Nang',
         days: [{ dayNumber: 1, stops: [] }],
-        collaborators: [{ userId: 'usr-1', role: 'VIEWER', status: 'ACCEPTED' }],
+        collaborators: [{ userId: 'usr-1', role: 'USER', status: 'ACCEPTED' }],
       },
     });
 
@@ -43,19 +43,19 @@ describe('UI Deletions & Dark Mode Contrast Fixes (RED Phase)', () => {
     expect(queryByText(/1-Tap: Vào ngay Demo/i)).toBeNull();
   });
 
-  test('RED-CONTRAST-01: PlanScreen VIEWER badge in dark mode has readable light text (#FFFFFF)', () => {
+  test('RED-CONTRAST-01: PlanScreen USER badge in dark mode has readable light text (#FFFFFF)', () => {
     useThemeStore.getState().setThemeMode('dark');
     useItineraryStore.setState({
       currentTrip: {
         id: 'trip-1',
         title: 'Trip to Da Nang',
         days: [{ dayNumber: 1, stops: [] }],
-        collaborators: [{ userId: 'usr-1', fullName: 'Viewer User', role: 'VIEWER', status: 'ACCEPTED' }],
+        collaborators: [{ userId: 'usr-1', fullName: 'Squad User', role: 'USER', status: 'ACCEPTED' }],
       },
     });
 
     const { getByText } = render(<PlanScreen />);
-    const roleText = getByText('VIEWER');
+    const roleText = getByText('USER');
     const flatStyle = StyleSheet.flatten(roleText.props.style);
     expect(flatStyle.color).toBe('#FFFFFF');
 

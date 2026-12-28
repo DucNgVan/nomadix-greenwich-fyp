@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Heart, MapPin, Star, Camera, Compass } from 'lucide-react';
 import { usePlacesStore, ResolvedLocationData } from '../../stores/places.store';
+import { useT, translateLocateCategory } from '../../stores/language.store';
 
 export interface LocationCardTarget {
   id?: string;
@@ -45,6 +46,7 @@ export default function LocationDetailModal({
   target,
   onClose,
 }: LocationDetailModalProps) {
+  const { t } = useT();
   const { favoritePlaces, toggleFavoritePlace, resolveLocationCard } = usePlacesStore();
   const [resolved, setResolved] = useState<ResolvedLocationData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -142,7 +144,7 @@ export default function LocationDetailModal({
       >
         <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3.5 bg-white/95 dark:bg-[#1C1D21]/95 backdrop-blur-xs border-b border-[#E3E6E0] dark:border-[#2A2D35]">
           <span className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-            Location Card · {place.city || 'Explore'}
+            {t('locateModal.cardPrefix')} · {place.city || t('nav.explore')}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -157,7 +159,7 @@ export default function LocationDetailModal({
               }`}
             >
               <Heart className={`w-3.5 h-3.5 ${isFavorited ? 'fill-current' : ''}`} />
-              <span>{isFavorited ? 'Saved' : 'Favorite'}</span>
+              <span>{isFavorited ? t('locateModal.saved') : t('locateModal.favorite')}</span>
             </button>
             <button
               type="button"
@@ -173,7 +175,7 @@ export default function LocationDetailModal({
         <div className="p-5 space-y-4">
           {loading ? (
             <div className="h-52 rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-center text-xs font-bold text-slate-500">
-              Loading community &amp; Locate photos...
+              {t('locateModal.loadingPhotos')}
             </div>
           ) : photos.length > 0 ? (
             <div className="flex gap-3 overflow-x-auto pb-1">
@@ -197,7 +199,7 @@ export default function LocationDetailModal({
                       }`}
                     >
                       {isCommunity ? <Camera className="w-3 h-3" /> : <Compass className="w-3 h-3" />}
-                      {isCommunity ? 'Community Photo' : 'Locate Photo'}
+                      {isCommunity ? t('locateModal.communityPhoto') : t('locateModal.locatePhoto')}
                     </span>
                   </div>
                 );
@@ -206,14 +208,14 @@ export default function LocationDetailModal({
           ) : (
             <div className="h-44 rounded-2xl bg-slate-100 dark:bg-[#16181D] flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
               <MapPin className="w-6 h-6 text-[#0B7A75]" />
-              <span>No photos available for this location</span>
+              <span>{t('locateModal.noPhotos')}</span>
             </div>
           )}
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-lg bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[10px] font-black uppercase">
-                {place.category || 'Sights'}
+                {translateLocateCategory(place.category, t)}
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-600">
                 <Star className="w-3.5 h-3.5 fill-current" /> {Number(place.rating || 4.7).toFixed(1)}

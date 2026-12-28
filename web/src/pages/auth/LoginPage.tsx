@@ -4,11 +4,13 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth.store';
 import ServerStatusBanner from '../../components/common/ServerStatusBanner';
 import { launchGoogleOAuth } from '../../utils/googleOAuth';
+import { useT } from '../../stores/language.store';
 
 const HERO_BG_URL =
   'https://images.unsplash.com/photo-1528127269322-539801943592?q=80&w=1400&auto=format&fit=crop';
 
 export default function LoginPage() {
+  const { t } = useT();
   const { login, continueAsGuest, isLoading, error, clearError } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -67,12 +69,12 @@ export default function LoginPage() {
 
             <div className="space-y-0.5">
               <h1 className="text-[36px] lg:text-[52px] font-black text-white tracking-tight leading-[1.12]">
-                <span className="block">Travel together.</span>
-                <span className="block">Split nothing</span>
-                <span className="block">but joy.</span>
+                <span className="block">{t('auth.heroLine1')}</span>
+                <span className="block">{t('auth.heroLine2')}</span>
+                <span className="block">{t('auth.heroLine3')}</span>
               </h1>
               <p className="text-[13px] lg:text-base font-medium text-slate-300 pt-3 max-w-sm leading-relaxed">
-                Flights, stays, shared itineraries and smart expense splitting.
+                {t('auth.heroSub')}
               </p>
             </div>
           </div>
@@ -94,21 +96,21 @@ export default function LoginPage() {
               <form onSubmit={handleSubmit} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-bold mb-1.5 text-[#0F172A] dark:text-slate-200">
-                    Email Address
+                    {t('auth.emailLabel')}
                   </label>
                   <input
                     data-testid="web-login-email-input"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your email (e.g. traveler@example.com)"
+                    placeholder={t('auth.emailPlaceholder')}
                     className="w-full h-12 px-4 rounded-2xl border border-slate-200 dark:border-[#2A2D35] bg-[#F8FAFC] dark:bg-[#121316] text-sm text-[#0F172A] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/20 dark:focus:ring-white/25"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold mb-1.5 text-[#0F172A] dark:text-slate-200">
-                    Password
+                    {t('auth.passwordLabel')}
                   </label>
                   <div className="relative">
                     <input
@@ -116,7 +118,7 @@ export default function LoginPage() {
                       type={showPass ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password (e.g. ••••••••)"
+                      placeholder={t('auth.passwordPlaceholder')}
                       className="w-full h-12 pl-4 pr-11 rounded-2xl border border-slate-200 dark:border-[#2A2D35] bg-[#F8FAFC] dark:bg-[#121316] text-sm text-[#0F172A] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/20 dark:focus:ring-white/25"
                     />
                     <button
@@ -135,7 +137,7 @@ export default function LoginPage() {
                     to="/forgot-password"
                     className="text-[13px] font-semibold text-[#0F172A] dark:text-slate-200 hover:underline"
                   >
-                    Forgot Password?
+                    {t('auth.forgotPassword')}
                   </Link>
                 </div>
 
@@ -145,14 +147,14 @@ export default function LoginPage() {
                   disabled={isLoading}
                   className="w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 disabled:opacity-60 transition"
                 >
-                  {isLoading ? 'Logging in...' : 'Login'}
+                  {isLoading ? t('auth.loggingIn') : t('auth.loginBtn')}
                 </button>
               </form>
 
               {/* Social Login Divider matching Mobile */}
               <div className="flex items-center gap-3 py-0.5">
                 <div className="h-px flex-1 bg-slate-200 dark:bg-[#2A2D35]" />
-                <span className="text-[11px] font-semibold text-slate-500">or continue with</span>
+                <span className="text-[11px] font-semibold text-slate-500">{t('auth.orContinue')}</span>
                 <div className="h-px flex-1 bg-slate-200 dark:bg-[#2A2D35]" />
               </div>
 
@@ -163,7 +165,7 @@ export default function LoginPage() {
                 className="w-full h-11 rounded-2xl border border-slate-200 dark:border-[#2A2D35] bg-[#F8FAFC] dark:bg-[#121316] font-bold text-[13px] text-[#1E293B] dark:text-white flex items-center justify-center gap-2 hover:bg-slate-100 dark:hover:bg-[#24262C] transition"
               >
                 <span className="font-black text-sm text-[#EA4335]">G</span>
-                <span>Continue with Google</span>
+                <span>{t('auth.googleContinue')}</span>
               </button>
 
               <button
@@ -175,16 +177,16 @@ export default function LoginPage() {
                 }}
                 className="w-full h-11 rounded-[18px] border border-slate-300 dark:border-[#2A2D35] bg-transparent font-bold text-[13px] text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#24262C] transition"
               >
-                Continue as guest (Viewer)
+                {t('auth.guestContinue')}
               </button>
 
               <p className="pt-1 text-center text-xs text-slate-500 dark:text-slate-400">
-                Don&apos;t have an account?{' '}
+                {t('auth.noAccount')}{' '}
                 <Link
                   to="/register"
                   className="font-extrabold text-[#0F172A] dark:text-white hover:underline"
                 >
-                  Sign Up
+                  {t('auth.signUp')}
                 </Link>
               </p>
             </div>

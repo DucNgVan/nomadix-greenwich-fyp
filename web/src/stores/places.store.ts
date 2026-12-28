@@ -29,6 +29,7 @@ export interface DiscoveredSpot {
   description?: string;
   signatureDishes?: string[];
   checkInCount?: number;
+  estimatedCost?: number;
   lat?: number;
   lng?: number;
   image?: string | null;
@@ -206,17 +207,54 @@ function normalizeItineraryTitle(rawTitle: string, cleanCity: string, daysCount:
   return chosen.length > 100 ? chosen.slice(0, 100).trim() : chosen;
 }
 
+export function resolveSpotImageUrl(spot?: {
+  image?: string | null;
+  imageUrl?: string | null;
+  photoUrl?: string | null;
+  photoUri?: string | null;
+  category?: string;
+}): string {
+  const raw = String(spot?.image || spot?.imageUrl || spot?.photoUrl || spot?.photoUri || '').trim();
+  if (/^https?:\/\//i.test(raw) || raw.startsWith('data:image/')) return raw;
+  const c = String(spot?.category || '').toLowerCase();
+  if (c.includes('restaurant') || c.includes('food')) {
+    return 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80';
+  }
+  if (c.includes('drink') || c.includes('cafe') || c.includes('coffee')) {
+    return 'https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=80';
+  }
+  if (c.includes('beach') || c.includes('coast')) {
+    return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80';
+  }
+  if (c.includes('nature') || c.includes('park')) {
+    return 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80';
+  }
+  if (c.includes('museum') || c.includes('culture')) {
+    return 'https://images.unsplash.com/photo-1555921015-5532091f6026?w=800&q=80';
+  }
+  return 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80';
+}
+
 function normalizeSpot(raw: Record<string, unknown>, idx: number): DiscoveredSpot {
   const lat = Number(raw.lat ?? (raw.coordinates as { lat?: number } | undefined)?.lat);
   const lng = Number(raw.lng ?? (raw.coordinates as { lng?: number } | undefined)?.lng);
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+  const category = raw.category ? String(raw.category) : 'Attraction';
+  const rawImage = raw.image || raw.imageUrl || raw.photoUrl || raw.photoUri;
+  const resolvedImage = resolveSpotImageUrl({ image: rawImage ? String(rawImage) : null, category });
+  const rawCost = raw.estimatedCost ?? raw.estimatedCostVnd ?? raw.cost;
+  const estimatedCost =
+    rawCost !== undefined && rawCost !== null && Number.isFinite(Number(rawCost))
+      ? Math.max(0, Number(rawCost))
+      : undefined;
   return {
     id: String(raw.id || `spot-${idx + 1}`),
     name: String(raw.name || raw.title || 'Travel Stop'),
-    category: raw.category ? String(raw.category) : 'Attraction',
+    category,
     rating: Number(raw.rating || 4.6),
     address: raw.address ? String(raw.address) : undefined,
-    image: raw.image ? String(raw.image) : null,
+    ...(estimatedCost !== undefined ? { estimatedCost } : {}),
+    image: resolvedImage,
     ...(hasCoords ? { lat, lng, coordinates: { lat, lng } } : {}),
   };
 }

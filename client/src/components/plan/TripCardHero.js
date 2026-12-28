@@ -114,16 +114,12 @@ export default function TripCardHero({ trip, onPress, onRename, onDelete, isComp
   const myCollab = authUser?.id
     ? rawCollaborators.find((c) => c && String(c.userId) === String(authUser.id))
     : null;
-  const isTripOwner = !myCollab || myCollab.role === 'OWNER';
-  const isTripViewer = Boolean(myCollab && myCollab.role === 'VIEWER');
-  const canEditTrip = !isTripViewer;
-  const accessLabel = myCollab?.role
-    ? myCollab.role === 'OWNER'
-      ? 'Owner'
-      : myCollab.role === 'VIEWER'
-      ? 'Viewer'
-      : 'Editor'
-    : 'Editor';
+  const isTripOwner =
+    Boolean(authUser?.id && trip?.ownerId && String(trip.ownerId) === String(authUser.id)) ||
+    (!myCollab ? !trip?.ownerId : String(myCollab.role || '').toUpperCase() === 'OWNER');
+  const isTripViewer = !isTripOwner;
+  const canEditTrip = isTripOwner;
+  const accessLabel = isTripOwner ? 'Owner' : 'USER';
 
   const [copied, setCopied] = React.useState(false);
   const copyTimerRef = React.useRef(null);

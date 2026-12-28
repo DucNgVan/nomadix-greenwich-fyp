@@ -18,6 +18,7 @@ import TravelerProfileModal from '../common/TravelerProfileModal';
 import apiClient from '../../api/client';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
+import { useT } from '../../stores/language.store';
 import {
   joinTripRoom,
   leaveTripRoom,
@@ -56,6 +57,7 @@ export default function TripSquadChatCard({
   fullScreen = true,
   initialMessages = [],
 }) {
+  const { t } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
   const authUser = useAuthStore((s) => s.user);
@@ -394,7 +396,7 @@ export default function TripSquadChatCard({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: textColor }]} numberOfLines={1}>
-              Private Squad Chat
+              {t('chat.title')}
             </Text>
             <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={1}>
               {membersDisplay.length} {membersDisplay.length === 1 ? 'member' : 'members'} · Trip-only channel
@@ -407,7 +409,7 @@ export default function TripSquadChatCard({
             ]}
           >
             <LucideIcon name="shield-check" size={12} color="#10B981" />
-            <Text style={styles.privacyChipText}>Private</Text>
+            <Text style={styles.privacyChipText}>{t('plan.private')}</Text>
           </View>
         </View>
 
@@ -768,7 +770,7 @@ export default function TripSquadChatCard({
             testID="trip-squad-chat-input"
             value={draftText}
             onChangeText={setDraftText}
-            placeholder="Message your trip squad..."
+            placeholder={t('chat.composerPlaceholder')}
             placeholderTextColor={mutedColor}
             onSubmitEditing={handleSend}
             returnKeyType="send"

@@ -6,12 +6,14 @@ import { useAuthStore } from '../../stores/auth.store';
 import { subscribeSocketEvent } from '../../realtime/socket';
 import { colorForUser, getInitials } from '../../utils/format';
 import TravelerProfileModal, { PublicTravelerSeed } from '../common/TravelerProfileModal';
+import { useT } from '../../stores/language.store';
 
 interface Props {
   trip: TripItinerary;
 }
 
 export default function SquadChatTab({ trip }: Props) {
+  const { t } = useT();
   const authUser = useAuthStore((s) => s.user);
   const {
     messagesByTrip,
@@ -112,13 +114,13 @@ export default function SquadChatTab({ trip }: Props) {
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-extrabold">Private Squad Chat</h3>
+          <h3 className="text-sm font-extrabold">{t('chat.title')}</h3>
           <p className="text-[11px] text-slate-500">
-            Encrypted room strictly for invited trip members · Real-time Socket.IO
+            {t('chat.subtitle')}
           </p>
         </div>
         <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1">
-          <ShieldCheck className="w-3.5 h-3.5" /> Squad Only
+          <ShieldCheck className="w-3.5 h-3.5" /> {t('chat.squadOnly')}
         </span>
       </div>
 
@@ -126,7 +128,7 @@ export default function SquadChatTab({ trip }: Props) {
       <div className="flex-1 overflow-y-auto p-4 lg:p-5 space-y-3.5 bg-[#F5F6F2]/60 dark:bg-[#121316]/60">
         {messages.length === 0 ? (
           <div className="h-full flex items-center justify-center text-xs text-slate-500">
-            Start coordinating meeting spots, photos &amp; live GPS pins with your squad.
+            {t('chat.emptySubtitle')}
           </div>
         ) : (
           messages.map((msg) => {
@@ -270,7 +272,7 @@ export default function SquadChatTab({ trip }: Props) {
           data-testid="web-chat-text-input"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Message your squad..."
+          placeholder={t('chat.composerPlaceholder')}
           className="flex-1 h-10 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-medium"
         />
         <button
@@ -279,7 +281,7 @@ export default function SquadChatTab({ trip }: Props) {
           className="h-10 px-4 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           <Send className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Send</span>
+          <span className="hidden sm:inline">{t('chat.send')}</span>
         </button>
       </form>
 

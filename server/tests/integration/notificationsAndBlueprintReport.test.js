@@ -88,7 +88,7 @@ describe('TDD RED (TD-120): Blueprint Reports (Fake Location / Offensive Content
     const inviteRes = await request(app)
       .post(`/api/v1/itineraries/${trip.id}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ email: member.email, role: 'EDITOR' });
+      .send({ email: member.email, role: 'USER' });
     expect([200, 201]).toContain(inviteRes.status);
 
     // 2. Owner sends Squad Chat message -> member gets CHAT notification

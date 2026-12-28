@@ -233,4 +233,29 @@ describe('TD-124: 4-Phase Product & Engineering Documentation Suite + Updated Ro
     expect(ciYaml).toMatch(/vitest run/);
     expect(ciYaml).toMatch(/node-version:\s*['"]?22['"]?/);
   });
+
+  test('RED-TD184-DOC-01: Root README.md highlights release TD-184 while preserving TD-165/TD-171 milestones and valid Web/Mobile showcase PNG captures', () => {
+    const readmePath = path.join(rootDir, 'README.md');
+    expect(fs.existsSync(readmePath)).toBe(true);
+    const readme = fs.readFileSync(readmePath, 'utf8');
+
+    expect(readme).toMatch(/TD-184/i);
+    expect(readme).toMatch(/TD-165/i);
+    expect(readme).toMatch(/TD-171/i);
+    expect(readme).toMatch(/VI\s*↔\s*EN|bilingual|Vietnamese/i);
+
+    const webImgs = [...readme.matchAll(/docs\/screenshots\/(web-[a-zA-Z0-9._-]+\.png)/g)].map((m) => m[1]);
+    const mobileImgs = [...readme.matchAll(/docs\/screenshots\/(mobile-[a-zA-Z0-9._-]+\.png)/g)].map((m) => m[1]);
+    expect(webImgs.length).toBeGreaterThanOrEqual(4);
+    expect(mobileImgs.length).toBeGreaterThanOrEqual(2);
+
+    for (const fileName of [...webImgs, ...mobileImgs]) {
+      const imgPath = path.join(rootDir, 'docs', 'screenshots', fileName);
+      expect(fs.existsSync(imgPath)).toBe(true);
+      const buf = fs.readFileSync(imgPath);
+      expect(buf.length).toBeGreaterThan(5000);
+      // Verify real PNG magic header
+      expect(buf.subarray(0, 4).toString('hex')).toBe('89504e47');
+    }
+  });
 });

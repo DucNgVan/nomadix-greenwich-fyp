@@ -15,9 +15,9 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useItineraryStore } from '../../stores/itinerary.store';
 import { useCurrencyStore } from '../../stores/currency.store';
-import { useT } from '../../stores/language.store';
+import { useT, translateLocateCategory } from '../../stores/language.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
-import { usePlacesStore } from '../../stores/places.store';
+import { usePlacesStore, resolveMobileSpotImage } from '../../stores/places.store';
 import { useNotificationStore } from '../../stores/notification.store';
 import apiClient from '../../api/client';
 import NotificationModal from '../../components/common/NotificationModal';
@@ -172,6 +172,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
   };
 
   const [emailSearchApplied, setEmailSearchApplied] = useState(false);
+  const [brokenLocateImageIds, setBrokenLocateImageIds] = useState({});
 
   const handleBlueprintSearchSubmit = () => {
     const trimmed = searchQuery.trim();
@@ -539,7 +540,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                   }
                 }}
                 returnKeyType="search"
-                placeholder="Search any city or landmark on Locate..."
+                placeholder={t('explore.locateSearchPlaceholder')}
                 placeholderTextColor={textMuted}
                 style={{ flex: 1, fontSize: 13.5, color: textColor }}
               />
@@ -559,7 +560,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                 }}
               >
                 <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#0E1B2C' : '#FFFFFF' }}>
-                  Find
+                  {t('explore.locateFind')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -601,12 +602,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {[
-                { id: 'all', label: 'All' },
-                { id: 'landmark', label: 'Sights' },
-                { id: 'food', label: 'Food' },
-                { id: 'nature', label: 'Nature' },
-                { id: 'culture', label: 'Culture' },
-                { id: 'beach', label: 'Beaches' },
+                { id: 'all', label: t('explore.cat.all') },
+                { id: 'landmark', label: t('explore.cat.landmark') },
+                { id: 'food', label: t('explore.cat.food') },
+                { id: 'nature', label: t('explore.cat.nature') },
+                { id: 'culture', label: t('explore.cat.culture') },
+                { id: 'beach', label: t('explore.cat.beach') },
               ].map((catOpt) => {
                 const active = locateCategory === catOpt.id;
                 return (
@@ -638,14 +639,14 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             {isLoadingLocate ? (
               <View style={{ backgroundColor: cardBg, borderColor, borderWidth: 1, borderRadius: 20, padding: 26, alignItems: 'center', gap: 10 }}>
                 <ActivityIndicator size="small" color={isDark ? '#FFFFFF' : '#0E1B2C'} />
-                <Text style={{ fontSize: 13, fontWeight: '700', color: textMuted }}>Searching places on Locate...</Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: textMuted }}>{t('explore.locateSearching')}</Text>
               </View>
             ) : locatePlaces.length === 0 ? (
               <View style={{ backgroundColor: cardBg, borderColor, borderWidth: 1, borderRadius: 20, padding: 24, alignItems: 'center', gap: 8 }}>
                 <LucideIcon name="map" size={24} color={textMuted} />
-                <Text style={{ fontSize: 15, fontWeight: '800', color: textColor }}>Explore Worldwide Locations</Text>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: textColor }}>{t('explore.locateEmptyTitle')}</Text>
                 <Text style={{ fontSize: 12.5, color: textMuted, textAlign: 'center', lineHeight: 18 }}>
-                  Pick a destination above or search any city to discover verified attractions and favorite places for your next plan.
+                  {t('explore.locateEmptyDesc')}
                 </Text>
               </View>
             ) : (
@@ -654,7 +655,16 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                   const isFav = favoritePlaces.some(
                     (f) => f.id === place.id || (f.name && place.name && f.name.toLowerCase() === place.name.toLowerCase())
                   );
-                  const photoUri = place.image || place.imageUrl || place.photoUri || null;
+                  const fallbackPhotoUri = resolveMobileSpotImage({
+                    ...place,
+                    image: '',
+                    imageUrl: '',
+                    photoUrl: '',
+                    photoUri: '',
+                  });
+                  const photoUri = brokenLocateImageIds[place.id]
+                    ? fallbackPhotoUri
+                    : resolveMobileSpotImage(place);
                   return (
                     <TouchableOpacity
                       key={place.id || place.name}
@@ -686,16 +696,24 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                         overflow: 'hidden',
                       }}
                     >
-                      {photoUri ? (
-                        <View style={{ height: 164, width: '100%', backgroundColor: isDark ? '#121316' : '#E2E8F0' }}>
-                          <Image source={{ uri: photoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                        </View>
-                      ) : null}
+                      <View style={{ height: 164, width: '100%', backgroundColor: isDark ? '#121316' : '#E2E8F0' }}>
+                        <Image
+                          testID={`locate-place-image-${place.id}`}
+                          source={{ uri: photoUri }}
+                          onError={() =>
+                            setBrokenLocateImageIds((prev) =>
+                              place.id && !prev[place.id] ? { ...prev, [place.id]: true } : prev
+                            )
+                          }
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="cover"
+                        />
+                      </View>
                       <View style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                             <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#2563EB' }}>
-                              {place.category || 'Sights'}
+                              {translateLocateCategory(place.category, t)}
                             </Text>
                             <Text style={{ fontSize: 10.5, fontWeight: '700', color: textMuted }}>
                               · {place.city || locateCity}

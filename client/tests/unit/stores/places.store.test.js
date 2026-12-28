@@ -60,8 +60,13 @@ describe('Unit Test: usePlacesStore (Client Map Places & Wishlist)', () => {
     expect(apiClient.get).toHaveBeenCalledWith('/places/search', {
       params: { city: 'Đà Nẵng', category: 'landmark' },
     });
-    expect(result).toEqual(mockPlacesResponse);
-    expect(usePlacesStore.getState().places).toEqual(mockPlacesResponse);
+    expect(result).toEqual([
+      expect.objectContaining(mockPlacesResponse[0]),
+      expect.objectContaining(mockPlacesResponse[1]),
+    ]);
+    expect(result[0].image).toBeTruthy();
+    expect(result[1].image).toBeTruthy();
+    expect(usePlacesStore.getState().places).toEqual(result);
     expect(usePlacesStore.getState().isLoading).toBe(false);
   });
 

@@ -313,9 +313,15 @@ class ExpenseRepository {
     return memorySettlements.get(settlementId) || null;
   }
 
-  async updateSettlement(settlementId, updates) {
+  async updateSettlement(settlementId, updates, expectedTripId = null) {
     const settlement = await this.findSettlementById(settlementId);
     if (!settlement) return null;
+    if (
+      expectedTripId &&
+      String(settlement.tripId || settlement.trip_id || '') !== String(expectedTripId)
+    ) {
+      return null;
+    }
 
     const updated = {
       ...settlement,
@@ -325,10 +331,16 @@ class ExpenseRepository {
 
     if (this.pool) {
       try {
-        await this.pool.query(
-          `UPDATE trip_settlements SET status = $1, settled_at = $2 WHERE id = $3`,
-          [updated.status, updated.settledAt, settlementId]
-        );
+        const res = expectedTripId
+          ? await this.pool.query(
+              `UPDATE trip_settlements SET status = $1, settled_at = $2 WHERE id = $3 AND trip_id = $4 RETURNING id`,
+              [updated.status, updated.settledAt, settlementId, expectedTripId]
+            )
+          : await this.pool.query(
+              `UPDATE trip_settlements SET status = $1, settled_at = $2 WHERE id = $3 RETURNING id`,
+              [updated.status, updated.settledAt, settlementId]
+            );
+        if (res?.rowCount === 0) return null;
         return updated;
       } catch (err) {
         // Fallback to memory

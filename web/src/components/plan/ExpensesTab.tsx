@@ -13,15 +13,19 @@ import { TripItinerary } from '../../stores/itinerary.store';
 import { useExpenseStore } from '../../stores/expense.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 
 interface Props {
   trip: TripItinerary;
-  isViewerReadOnly: boolean;
+  isOwner?: boolean;
+  isViewerReadOnly?: boolean;
 }
 
 type SplitMode = 'EQUAL' | 'EXACT' | 'ITEMIZED';
 
-export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
+export default function ExpensesTab({ trip, isOwner, isViewerReadOnly = false }: Props) {
+  void isOwner;
+  const { t } = useT();
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
   const authUser = useAuthStore((s) => s.user);
@@ -160,7 +164,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
           </div>
           <div>
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-              Total Squad Spend
+              {t('expenses.totalSquadSpend')}
             </div>
             <div className="font-mono text-2xl font-extrabold text-[#0B7A75] dark:text-emerald-400">
               {formatDisplayMoney(summary.totalSpend, 'VND')}
@@ -175,7 +179,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
             onClick={() => exportTripExpenses(trip.id, 'csv')}
             className="h-9 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-extrabold inline-flex items-center gap-1.5 hover:border-[#0B7A75]"
           >
-            <Download className="w-3.5 h-3.5 text-[#0B7A75]" /> Export CSV
+            <Download className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('expenses.exportCsv')}
           </button>
           <button
             type="button"
@@ -183,7 +187,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
             onClick={() => exportTripExpenses(trip.id, 'html')}
             className="h-9 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-extrabold inline-flex items-center gap-1.5 hover:border-[#0B7A75]"
           >
-            <FileText className="w-3.5 h-3.5 text-[#0B7A75]" /> Export Report
+            <FileText className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('expenses.exportReport')}
           </button>
           {!isViewerReadOnly && (
             <button
@@ -192,7 +196,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
               onClick={() => setAddOpen(true)}
               className="h-9 px-4 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
             >
-              <Plus className="w-4 h-4" /> Add Expense
+              <Plus className="w-4 h-4" /> {t('expenses.addExpense')}
             </button>
           )}
         </div>
@@ -202,11 +206,11 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-5 nx-card p-5 space-y-3">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-            Greedy Settle-Up Plan (Min Transfers)
+            {t('expenses.greedyTitle')}
           </h3>
           {summary.settlements.length === 0 ? (
             <p className="text-xs text-slate-500 py-4">
-              All squad balances are settled! Zero pending transfers.
+              {t('expenses.allSettled')}
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -237,7 +241,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                       }
                       className="px-3 py-1.5 rounded-lg bg-[#0E1B2C] text-white text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Settle
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {t('expenses.settle')}
                     </button>
                   )}
                 </div>
@@ -249,11 +253,11 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
         {/* Ledger */}
         <div className="lg:col-span-7 nx-card p-5 space-y-3">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-            Expense Ledger ({expenses.length})
+            {t('expenses.ledger')} ({expenses.length})
           </h3>
           {expenses.length === 0 ? (
             <p className="text-xs text-slate-500 py-6 text-center">
-              No shared bills logged yet.
+              {t('expenses.noBills')}
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -291,7 +295,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
             className="w-full max-w-lg max-h-[90vh] overflow-y-auto nx-card p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">Log Shared Bill</h3>
+              <h3 className="text-lg font-extrabold">{t('expenses.logBill')}</h3>
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
@@ -311,7 +315,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                   splitMode === 'EQUAL' ? 'bg-[#0E1B2C] text-white' : 'text-slate-500'
                 }`}
               >
-                Equal
+                {t('expenses.splitEqual')}
               </button>
               <button
                 type="button"
@@ -321,7 +325,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                   splitMode === 'EXACT' ? 'bg-[#0E1B2C] text-white' : 'text-slate-500'
                 }`}
               >
-                By Amount
+                {t('expenses.splitExact')}
               </button>
               <button
                 type="button"
@@ -331,7 +335,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                   splitMode === 'ITEMIZED' ? 'bg-[#0E1B2C] text-white' : 'text-slate-500'
                 }`}
               >
-                By Items
+                {t('expenses.splitItemized')}
               </button>
             </div>
 
@@ -346,7 +350,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold mb-1">Description</label>
+                <label className="block text-xs font-bold mb-1">{t('expenses.description')}</label>
                 <input
                   type="text"
                   data-testid="web-expense-title-input"
@@ -358,7 +362,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">Category</label>
+                <label className="block text-xs font-bold mb-1">{t('expenses.category')}</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -374,7 +378,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
             </div>
 
             <div>
-              <label className="block text-xs font-bold mb-1">Paid By</label>
+              <label className="block text-xs font-bold mb-1">{t('expenses.paidBy')}</label>
               <select
                 value={payerId || authUser?.id || participantPool[0]?.userId || ''}
                 onChange={(e) => setPayerId(e.target.value)}
@@ -390,7 +394,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
 
             {splitMode !== 'ITEMIZED' && (
               <div>
-                <label className="block text-xs font-bold mb-1">Total Amount (VND)</label>
+                <label className="block text-xs font-bold mb-1">{t('expenses.totalAmount')}</label>
                 <input
                   type="number"
                   data-testid="web-expense-amount-input"
@@ -476,7 +480,7 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                   }
                   className="text-xs font-extrabold text-[#0B7A75]"
                 >
-                  + Add Line Item
+                  {t('expenses.addLineItem')}
                 </button>
               </div>
             )}
@@ -496,14 +500,14 @@ export default function ExpensesTab({ trip, isViewerReadOnly }: Props) {
                 className="px-3 py-1.5 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <Camera className="w-3.5 h-3.5 text-[#0B7A75]" />
-                {receiptData ? 'Receipt Attached ✓' : 'Attach Receipt Photo'}
+                {receiptData ? t('expenses.receiptAttached') : t('expenses.attachReceipt')}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
                 className="px-5 h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096460] disabled:opacity-60 text-white text-xs font-extrabold"
               >
-                {submitting ? 'Saving...' : 'Save Expense'}
+                {submitting ? t('expenses.saving') : t('expenses.saveExpense')}
               </button>
             </div>
           </form>

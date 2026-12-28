@@ -20,6 +20,7 @@ import LegalPrivacyModal from './LegalPrivacyModal';
 import SavedAndFavoritesModal from './SavedAndFavoritesModal';
 import { useBlueprintStore } from '../../stores/blueprint.store';
 import { usePlacesStore } from '../../stores/places.store';
+import { useT } from '../../stores/language.store';
 import {
   CardIcon,
   TicketIcon,
@@ -43,6 +44,7 @@ import { getLevelFrameSpec } from '../../utils/levelFrame.util';
 import { pickImageFromDevice } from '../../utils/imagePicker.util';
 
 export default function ProfileScreen({ onLogout } = {}) {
+  const { t } = useT();
   const { user, logout, updateProfile, fetchCurrentUser, accessToken, isGuest } = useAuthStore();
   const [avatarUpdating, setAvatarUpdating] = useState(false);
   const { mode, colors: themeColors, toggleTheme } = useThemeStore();
@@ -229,8 +231,8 @@ export default function ProfileScreen({ onLogout } = {}) {
         {/* Header with Title and Edit Settings Button */}
         <View style={styles.headerRow}>
           <View>
-            <Text style={[styles.eyebrow, { color: textMuted }]}>ACCOUNT</Text>
-            <Text style={[styles.title, { color: textColor }]}>Profile</Text>
+            <Text style={[styles.eyebrow, { color: textMuted }]}>{t('profile.shortEyebrow')}</Text>
+            <Text style={[styles.title, { color: textColor }]}>{t('profile.title')}</Text>
             <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
               Travel profile, explorer rank & account settings
             </Text>
@@ -364,7 +366,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               ]}
             >
               <Text style={[styles.statCount, { color: textColor }]}>{tripsCount}</Text>
-              <Text style={[styles.statSubLabel, { color: textMuted }]}>Trips</Text>
+              <Text style={[styles.statSubLabel, { color: textMuted }]}>{t('profile.statTrips')}</Text>
             </View>
             <View
               testID="profile-stat-checkins"
@@ -378,7 +380,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               ]}
             >
               <Text style={[styles.statCount, { color: textColor }]}>{checkinsCount}</Text>
-              <Text style={[styles.statSubLabel, { color: textMuted }]}>Check-ins</Text>
+              <Text style={[styles.statSubLabel, { color: textMuted }]}>{t('profile.statCheckins')}</Text>
             </View>
             <View
               testID="profile-stat-badges"
@@ -392,7 +394,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               ]}
             >
               <Text style={[styles.statCount, { color: textColor }]}>{badgesCount}</Text>
-              <Text style={[styles.statSubLabel, { color: textMuted }]}>Badges</Text>
+              <Text style={[styles.statSubLabel, { color: textMuted }]}>{t('profile.statBadges')}</Text>
             </View>
           </View>
         </View>
@@ -407,7 +409,7 @@ export default function ProfileScreen({ onLogout } = {}) {
         />
 
         {/* Region 1: SERVICES & BOOKINGS */}
-        <Text style={[styles.sectionGroupTitle, { color: textMuted }]}>SERVICES & BOOKINGS</Text>
+        <Text style={[styles.sectionGroupTitle, { color: textMuted }]}>{t('profile.groupServices')}</Text>
         <View style={[styles.menuContainer, { backgroundColor: cardBg, borderColor }]}>
           {/* Row 1: My Tickets */}
           <TouchableOpacity
@@ -420,7 +422,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               <TicketIcon size={20} color={menuIconColor} />
             </View>
             <View style={styles.menuTextGroup}>
-              <Text style={[styles.menuTitle, { color: textColor }]}>My Tickets</Text>
+              <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuTickets')}</Text>
               <Text style={[styles.menuSubtitle, { color: textMuted }]}>{ticketSubtitle}</Text>
             </View>
             {bookedTickets.length > 0 && (
@@ -442,7 +444,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               <BedIcon size={20} color={menuIconColor} />
             </View>
             <View style={styles.menuTextGroup}>
-              <Text style={[styles.menuTitle, { color: textColor }]}>My Bookings</Text>
+              <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuBookings')}</Text>
               <Text style={[styles.menuSubtitle, { color: textMuted }]}>{hotelSubtitle}</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
@@ -459,7 +461,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               <LucideIcon name="bookmark" size={20} color={menuIconColor} />
             </View>
             <View style={styles.menuTextGroup}>
-              <Text style={[styles.menuTitle, { color: textColor }]}>Saved & Favorites</Text>
+              <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuSaved')}</Text>
               <Text style={[styles.menuSubtitle, { color: textMuted }]}>{savedSummarySubtitle}</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
@@ -467,7 +469,7 @@ export default function ProfileScreen({ onLogout } = {}) {
         </View>
 
         {/* Region 2: PAYMENT & FINANCE */}
-        <Text style={[styles.sectionGroupTitle, { color: textMuted }]}>PAYMENT & FINANCE</Text>
+        <Text style={[styles.sectionGroupTitle, { color: textMuted }]}>{t('profile.groupPayment')}</Text>
         <View style={[styles.menuContainer, { backgroundColor: cardBg, borderColor }]}>
           {/* Row 3: Payment Methods */}
           <TouchableOpacity
@@ -481,7 +483,7 @@ export default function ProfileScreen({ onLogout } = {}) {
                 <CardIcon size={20} color={menuIconColor} />
               </View>
               <View style={styles.menuTextGroup}>
-                <Text style={[styles.menuTitle, { color: textColor }]}>Payment Methods</Text>
+                <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuPayments')}</Text>
                 <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>Payment Cards & Methods</Text>
                 <Text style={[styles.menuSubtitle, { color: textMuted }]}>{cardSubtitle}</Text>
               </View>
@@ -500,7 +502,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               <ProfileIcon size={20} color={menuIconColor} />
             </View>
             <View style={styles.menuTextGroup}>
-              <Text style={[styles.menuTitle, { color: textColor }]}>Account Settings</Text>
+              <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuAccount')}</Text>
               <Text style={[styles.menuSubtitle, { color: textMuted }]}>Personal details, security & password</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
@@ -508,7 +510,7 @@ export default function ProfileScreen({ onLogout } = {}) {
         </View>
 
         {/* Region 3: SYSTEM & SUPPORT */}
-        <Text style={[styles.sectionGroupTitle, { color: textMuted }]}>SYSTEM & SUPPORT</Text>
+        <Text style={[styles.sectionGroupTitle, { color: textMuted }]}>{t('profile.groupSystem')}</Text>
         <View style={[styles.menuContainer, { backgroundColor: cardBg, borderColor }]}>
           {/* Row 5: Preferences & Settings */}
           <TouchableOpacity
@@ -521,7 +523,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               <SettingsIcon size={20} color={menuIconColor} />
             </View>
             <View style={styles.menuTextGroup}>
-              <Text style={[styles.menuTitle, { color: textColor }]}>Preferences & Settings</Text>
+              <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuPreferences')}</Text>
               <Text style={[styles.menuSubtitle, { color: textMuted }]}>Theme, currency, language & alerts</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
@@ -541,7 +543,7 @@ export default function ProfileScreen({ onLogout } = {}) {
                 </View>
                 <View style={styles.menuTextGroup}>
                   <Text style={[styles.menuTitle, { color: textColor }]}>
-                    <Text>Help & Support</Text> · <Text>Ticket Support & Refunds</Text>
+                    <Text>{t('profile.menuHelp')}</Text> · <Text>Ticket Support & Refunds</Text>
                   </Text>
                   <Text style={[styles.menuSubtitle, { color: textMuted }]}>24/7 hotline 1900 6868 & refunds</Text>
                 </View>
@@ -561,7 +563,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               <ShieldLockIcon size={20} color={menuIconColor} />
             </View>
             <View style={styles.menuTextGroup}>
-              <Text style={[styles.menuTitle, { color: textColor }]}>Legal & Privacy</Text>
+              <Text style={[styles.menuTitle, { color: textColor }]}>{t('profile.menuLegal')}</Text>
               <Text style={[styles.menuSubtitle, { color: textMuted }]}>Terms of service, GDPR & data rights</Text>
             </View>
             <ChevronRightIcon size={18} color={textMuted} />
@@ -569,7 +571,7 @@ export default function ProfileScreen({ onLogout } = {}) {
         </View>
         {/* Appearance Switcher Card */}
         <View style={[styles.appearanceCard, { backgroundColor: cardBg, borderColor }]}>
-          <Text style={[styles.appearanceTitle, { color: textColor }]}>Appearance</Text>
+          <Text style={[styles.appearanceTitle, { color: textColor }]}>{t('settings.appearance')}</Text>
           <View
             testID="app-theme-segmented"
             style={[styles.themePillsRow, { backgroundColor: isDark ? '#1C1D21' : '#EAECEF' }]}
@@ -584,7 +586,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               activeOpacity={0.8}
             >
               <Text style={[styles.themePillBtnText, { color: mode === 'light' ? '#FFFFFF' : textMuted }]}>
-                Light Mode
+                {t('settings.lightMode')}
               </Text>
             </TouchableOpacity>
 
@@ -598,7 +600,7 @@ export default function ProfileScreen({ onLogout } = {}) {
               activeOpacity={0.8}
             >
               <Text style={[styles.themePillBtnText, { color: mode === 'dark' ? '#111827' : textMuted }]}>
-                Dark Mode
+                {t('settings.darkMode')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -617,7 +619,7 @@ export default function ProfileScreen({ onLogout } = {}) {
           }}
           activeOpacity={0.82}
         >
-          <Text style={styles.logoutText}>Log Out</Text>
+          <Text style={styles.logoutText}>{t('settings.logout')}</Text>
         </TouchableOpacity>
       </ScrollView>
 

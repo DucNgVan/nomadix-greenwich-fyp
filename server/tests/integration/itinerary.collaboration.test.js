@@ -30,14 +30,14 @@ describe('Integration Test: Squad Collaboration & Permissions', () => {
     tripId = res.body.data.itinerary.id || res.body.data.itinerary._id;
   });
 
-  test('RED-IT-09: POST /:id/collaborators should allow OWNER to invite squad members with PENDING status', async () => {
-    // Invite editor
+  test('RED-IT-09: POST /:id/collaborators should allow OWNER to invite USER squad members with PENDING status', async () => {
+    // Invite user
     const res = await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({
         userId: editor.userId,
-        role: 'EDITOR',
+        role: 'USER',
       });
 
     expect(res.status).toBe(200);
@@ -46,19 +46,19 @@ describe('Integration Test: Squad Collaboration & Permissions', () => {
       expect.arrayContaining([
         expect.objectContaining({
           userId: editor.userId,
-          role: 'EDITOR',
+          role: 'USER',
           status: 'PENDING',
         }),
       ])
     );
 
-    // Also invite viewer
+    // Also invite second user
     await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({
         userId: viewer.userId,
-        role: 'VIEWER',
+        role: 'USER',
       });
   });
 
@@ -75,7 +75,7 @@ describe('Integration Test: Squad Collaboration & Permissions', () => {
     expect(updatedEditor.status).toBe('ACCEPTED');
   });
 
-  test('RED-IT-10: VIEWER role should be blocked from adding stops (403 Forbidden)', async () => {
+  test('RED-IT-10: USER role should be blocked from adding stops (403 Forbidden)', async () => {
     const stopPayload = {
       title: 'Diem Den Thu Nghiem',
       activityType: 'ATTRACTION',
@@ -96,11 +96,11 @@ describe('Integration Test: Squad Collaboration & Permissions', () => {
     expect(res.body.error.code).toBe('FORBIDDEN');
   });
 
-  test('should return 403 when VIEWER attempts to invite collaborators', async () => {
+  test('should return 403 when USER attempts to invite collaborators', async () => {
     const res = await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${viewerToken}`)
-      .send({ userId: 'random-uuid', role: 'VIEWER' });
+      .send({ userId: 'random-uuid', role: 'USER' });
 
     expect(res.status).toBe(403);
     expect(res.body.success).toBe(false);

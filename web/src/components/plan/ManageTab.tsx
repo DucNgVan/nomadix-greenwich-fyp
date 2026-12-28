@@ -14,22 +14,35 @@ import {
   Lock,
   LogOut,
 } from 'lucide-react';
-import { TripItinerary, useItineraryStore } from '../../stores/itinerary.store';
+import {
+  TripItinerary,
+  isPackingAssignedToUser,
+  isTripOwner,
+  normalizeCollaboratorRole,
+  useItineraryStore,
+} from '../../stores/itinerary.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { colorForUser, getInitials } from '../../utils/format';
 import TravelerProfileModal, { PublicTravelerSeed } from '../common/TravelerProfileModal';
+import { useT } from '../../stores/language.store';
 
 interface Props {
   trip: TripItinerary;
-  isViewerReadOnly: boolean;
+  isOwner?: boolean;
+  isViewerReadOnly?: boolean;
   onTripDeletedOrLeft?: () => void;
 }
 
-export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft }: Props) {
+export default function ManageTab({
+  trip,
+  isOwner: isOwnerProp,
+  isViewerReadOnly = false,
+  onTripDeletedOrLeft,
+}: Props) {
+  const { t } = useT();
   const authUser = useAuthStore((s) => s.user);
   const {
     inviteCollaborator,
-    updateCollaboratorRole,
     removeCollaborator,
     deleteTrip,
     respondToInvite,
@@ -39,7 +52,6 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
   } = useItineraryStore();
 
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'EDITOR' | 'VIEWER'>('EDITOR');
   const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -47,24 +59,16 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
 
   const [packingName, setPackingName] = useState('');
   const [packingCat, setPackingCat] = useState('Essentials');
-  const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
+  const [selectedAssigneeKeys, setSelectedAssigneeKeys] = useState<string[]>([]);
 
   const [profileTarget, setProfileTarget] = useState<{
     userId?: string | null;
     seed?: PublicTravelerSeed;
   } | null>(null);
 
-  // Detect OWNER accurately from BOTH collaborators array (MongoDB schema) & optional trip.ownerId
   const allCollabs = trip.collaborators || [];
-  const authEmail = String(authUser?.email || '').toLowerCase();
-  const isOwner =
-    Boolean(authUser?.id && trip.ownerId && String(trip.ownerId) === String(authUser.id)) ||
-    allCollabs.some(
-      (c) =>
-        ((authUser?.id && String(c.userId) === String(authUser.id)) ||
-          (authEmail && c.email && String(c.email).toLowerCase() === authEmail)) &&
-        String(c.role || '').toUpperCase() === 'OWNER'
-    );
+  const computedOwner = isTripOwner(trip, authUser);
+  const isOwner = isOwnerProp !== undefined ? isOwnerProp : computedOwner && !isViewerReadOnly;
 
   const pendingJoinRequests = allCollabs.filter(
     (c) => c.status === 'PENDING' && c.joinSource === 'JOIN_REQUEST'
@@ -74,20 +78,49 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
   );
   const packingList = trip.packingList || [];
 
-  const assigneeOptions = useMemo(() => {
-    const names = members
-      .map((m) => m.fullName || m.email || 'Squad Member')
-      .filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
-    if (!names.includes('All Squad')) names.push('All Squad');
-    return names;
+  const assigneeEntries = useMemo(() => {
+    const labelCounts = new Map<string, number>();
+    const raw = members.map((m, idx) => {
+      const baseLabel = m.fullName || m.email || `Squad Member ${idx + 1}`;
+      labelCounts.set(baseLabel, (labelCounts.get(baseLabel) || 0) + 1);
+      return {
+        key: m.userId ? `uid-${m.userId}` : `name-${baseLabel}-${idx}`,
+        label: baseLabel,
+        email: m.email || '',
+        userId: m.userId ? String(m.userId) : null,
+      };
+    });
+    const list = raw.map((item) => {
+      const isDuplicateName = (labelCounts.get(item.label) || 0) > 1;
+      const shortEmail = item.email ? item.email.split('@')[0] : item.userId;
+      return {
+        key: item.key,
+        label: item.label,
+        displayLabel:
+          isDuplicateName && shortEmail ? `${item.label} (${shortEmail})` : item.label,
+        userId: item.userId,
+        testId:
+          isDuplicateName && item.userId
+            ? `web-packing-assignee-uid-${item.userId}`
+            : `web-packing-assignee-${item.label}`,
+      };
+    });
+    list.push({
+      key: '__ALL_SQUAD__',
+      label: 'All Squad',
+      displayLabel: 'All Squad',
+      userId: null,
+      testId: 'web-packing-assignee-All Squad',
+    });
+    return list;
   }, [members]);
 
-  const toggleAssignee = (name: string) => {
-    setSelectedAssignees((prev) => {
-      if (name === 'All Squad') return ['All Squad'];
-      const withoutAll = prev.filter((x) => x !== 'All Squad');
-      if (withoutAll.includes(name)) return withoutAll.filter((x) => x !== name);
-      return [...withoutAll, name];
+  const toggleAssignee = (entryKey: string) => {
+    setSelectedAssigneeKeys((prev) => {
+      if (entryKey === '__ALL_SQUAD__') return ['__ALL_SQUAD__'];
+      const withoutAll = prev.filter((k) => k !== '__ALL_SQUAD__');
+      if (withoutAll.includes(entryKey)) return withoutAll.filter((k) => k !== entryKey);
+      return [...withoutAll, entryKey];
     });
   };
 
@@ -116,7 +149,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
     e.preventDefault();
     if (!inviteEmail.trim()) return;
     setInviteFeedback(null);
-    const res = await inviteCollaborator(trip.id, inviteEmail.trim(), inviteRole);
+    const res = await inviteCollaborator(trip.id, inviteEmail.trim(), 'USER');
     if (res.ok) {
       setInviteEmail('');
       setInviteFeedback('Invitation sent!');
@@ -128,16 +161,21 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
   const handleAddPacking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!packingName.trim()) return;
-    const chosen = selectedAssignees.length > 0 ? selectedAssignees : ['All Squad'];
+    const picked = assigneeEntries.filter((entry) => selectedAssigneeKeys.includes(entry.key));
+    const chosen = picked.length > 0 ? picked.map((entry) => entry.label) : ['All Squad'];
+    const assigneeIds = picked
+      .filter((entry) => entry.key !== '__ALL_SQUAD__' && entry.userId)
+      .map((entry) => String(entry.userId));
     const ok = await addPackingItem(trip.id, {
       name: packingName.trim(),
       category: packingCat,
       assignees: chosen,
       assignee: chosen.join(', '),
+      ...(assigneeIds.length > 0 ? { assigneeIds } : {}),
     });
     if (ok) {
       setPackingName('');
-      setSelectedAssignees([]);
+      setSelectedAssigneeKeys([]);
     }
   };
 
@@ -154,11 +192,11 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
             <div className="flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-[#0B7A75]" />
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-                Join Requests Pending Your Approval ({pendingJoinRequests.length})
+                {t('manage.pendingTitle')} ({pendingJoinRequests.length})
               </h3>
             </div>
             <p className="text-[11px] text-slate-500">
-              Travelers joining via Share Link or Invite Code wait here until you approve.
+              {t('manage.pendingDesc')}
             </p>
             <div className="space-y-2">
               {pendingJoinRequests.map((req) => (
@@ -181,7 +219,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                       onClick={() => respondToInvite(trip.id, 'ACCEPTED', req.userId)}
                       className="h-8 px-3 rounded-lg bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center gap-1"
                     >
-                      <Check className="w-3.5 h-3.5" /> Approve
+                      <Check className="w-3.5 h-3.5" /> {t('manage.approve')}
                     </button>
                     <button
                       type="button"
@@ -189,7 +227,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                       onClick={() => respondToInvite(trip.id, 'DECLINED', req.userId)}
                       className="h-8 px-2.5 rounded-lg bg-slate-200 dark:bg-[#2A2D35] text-xs font-bold inline-flex items-center gap-1"
                     >
-                      <X className="w-3.5 h-3.5" /> Reject
+                      <X className="w-3.5 h-3.5" /> {t('manage.reject')}
                     </button>
                   </div>
                 </div>
@@ -198,31 +236,31 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
           </div>
         )}
 
-        {/* Clear View-Only Access Explanation for VIEWER */}
-        {isViewerReadOnly && (
+        {/* Clear Role Explanation for non-OWNER USER Collaborators */}
+        {!isOwner && (
           <div
             data-testid="web-viewer-access-notice"
-            className="nx-card p-4 border-amber-300/70 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200"
+            className="nx-card p-4 border-sky-300/70 dark:border-sky-800/70 bg-sky-50/70 dark:bg-sky-950/30 flex items-start gap-2.5 text-xs text-sky-900 dark:text-sky-200"
           >
             <Lock className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
-              <div className="font-extrabold">View-Only Access</div>
+              <div className="font-extrabold">{t('manage.memberAccessTitle')}</div>
               <p className="mt-0.5 font-medium opacity-90">
-                Ask the trip owner to switch your role to Editor to invite members, edit packing, or log expenses.
+                {t('manage.memberAccessDesc')}
               </p>
             </div>
           </div>
         )}
 
-        {/* Invite Code, Share Link & Exact-Email Invite */}
-        {!isViewerReadOnly && (
+        {/* Invite Code, Share Link & Exact-Email Invite (OWNER ONLY) */}
+        {isOwner && (
           <div className="nx-card p-5 space-y-4">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <KeyRound className="w-4 h-4 text-[#0B7A75]" />
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    Share Link &amp; Invite Code (Owner Approval Required)
+                    {t('manage.inviteCodeLabel')}
                   </h3>
                 </div>
                 {trip.inviteCode && (
@@ -249,7 +287,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                     onClick={handleCopyShareLink}
                     className="px-3 py-1 rounded-lg bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-[11px] font-extrabold shrink-0"
                   >
-                    {copiedLink ? 'Copied Link' : 'Share Link'}
+                    {copiedLink ? t('manage.copiedLink') : t('manage.shareLink')}
                   </button>
                 </div>
               )}
@@ -261,7 +299,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
               className="space-y-2.5 pt-2 border-t border-[#E3E6E0] dark:border-[#2A2D35]"
             >
               <label className="block text-xs font-extrabold flex items-center gap-1.5">
-                <UserPlus className="w-4 h-4 text-[#0B7A75]" /> Invite by Exact Email
+                <UserPlus className="w-4 h-4 text-[#0B7A75]" /> {t('manage.inviteByEmail')}
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -270,22 +308,17 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                   autoComplete="off"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="Enter exact registered email..."
+                  placeholder={t('manage.inviteEmailPlaceholder')}
                   className="flex-1 h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-semibold"
                 />
-                <select
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as 'EDITOR' | 'VIEWER')}
-                  className="h-10 px-2.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold"
-                >
-                  <option value="EDITOR">Editor</option>
-                  <option value="VIEWER">Viewer</option>
-                </select>
+                <span className="h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-bold inline-flex items-center text-slate-600 dark:text-slate-300 shrink-0">
+                  {t('wizard.roleUser')}
+                </span>
                 <button
                   type="submit"
                   className="h-10 px-4 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold"
                 >
-                  Invite
+                  {t('manage.inviteBtn')}
                 </button>
               </div>
               {inviteFeedback && (
@@ -298,7 +331,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
         {/* Squad Roster */}
         <div className="nx-card p-5 space-y-3">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <Users className="w-4 h-4 text-[#0B7A75]" /> Squad Members ({members.length})
+            <Users className="w-4 h-4 text-[#0B7A75]" /> {t('manage.squadMembers')} ({members.length})
           </h3>
           <div className="space-y-2.5">
             {members.map((m) => (
@@ -339,28 +372,16 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                       {m.fullName || 'Squad Member'}
                     </div>
                     <div className="text-[10px] font-bold text-slate-500">
-                      {m.role} · {m.status}
+                      {normalizeCollaboratorRole(m.role)} · {m.status}
                     </div>
                   </div>
                 </button>
 
-                {isOwner && m.role !== 'OWNER' && !isViewerReadOnly && (
+                {isOwner && normalizeCollaboratorRole(m.role) !== 'OWNER' && (
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <select
-                      aria-label="Member role"
-                      value={m.role}
-                      onChange={(e) =>
-                        updateCollaboratorRole(
-                          trip.id,
-                          m.userId,
-                          e.target.value as 'EDITOR' | 'VIEWER'
-                        )
-                      }
-                      className="h-8 px-2 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-[11px] font-bold"
-                    >
-                      <option value="EDITOR">EDITOR</option>
-                      <option value="VIEWER">VIEWER</option>
-                    </select>
+                    <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-[#2A2D35] text-[10px] font-extrabold text-slate-700 dark:text-slate-200">
+                      USER
+                    </span>
                     <button
                       type="button"
                       data-testid={`web-kick-member-${m.userId}`}
@@ -368,7 +389,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                       onClick={() => removeCollaborator(trip.id, m.userId)}
                       className="h-8 px-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 text-red-600 dark:text-red-400 text-[11px] font-extrabold inline-flex items-center gap-1"
                     >
-                      <Trash2 className="w-3 h-3" /> Kick
+                      <Trash2 className="w-3 h-3" /> {t('manage.kick')}
                     </button>
                   </div>
                 )}
@@ -379,12 +400,12 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
         {/* Trip Actions: Delete Plan (Owner) or Leave Trip (Invited Member/Viewer) */}
         <div className="nx-card p-5 space-y-3 border-red-200/70 dark:border-red-900/50">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-            Trip Management
+            {t('manage.tripManagement')}
           </h3>
           {isOwner ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Permanently delete this itinerary and remove access for all squad members.
+                {t('manage.deleteMemberDesc')}
               </p>
               <button
                 type="button"
@@ -392,13 +413,13 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                 onClick={() => setConfirmDeleteOpen(true)}
                 className="h-9 px-4 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shrink-0 transition"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Delete Plan
+                <Trash2 className="w-3.5 h-3.5" /> {t('manage.deletePlan')}
               </button>
             </div>
           ) : authUser?.id ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Remove yourself from this shared squad trip.
+                {t('manage.leaveTripDesc')}
               </p>
               <button
                 type="button"
@@ -409,7 +430,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                 }}
                 className="h-9 px-4 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shrink-0 transition"
               >
-                <LogOut className="w-3.5 h-3.5" /> Leave Trip
+                <LogOut className="w-3.5 h-3.5" /> {t('manage.leaveTrip')}
               </button>
             </div>
           ) : null}
@@ -420,12 +441,12 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
       <div className="lg:col-span-6 nx-card p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <PackageCheck className="w-4 h-4 text-[#0B7A75]" /> Collaborative Packing Checklist (
+            <PackageCheck className="w-4 h-4 text-[#0B7A75]" /> {t('manage.packingChecklist')} (
             {packingList.filter((p) => p.packed).length}/{packingList.length})
           </h3>
         </div>
 
-        {!isViewerReadOnly && (
+        {isOwner && (
           <form onSubmit={handleAddPacking} className="space-y-3">
             <div className="flex gap-2">
               <input
@@ -433,7 +454,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                 data-testid="web-add-packing-input"
                 value={packingName}
                 onChange={(e) => setPackingName(e.target.value)}
-                placeholder="Add gear, documents, clothing..."
+                placeholder={t('manage.packingPlaceholder')}
                 className="flex-1 h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs font-semibold"
               />
               <select
@@ -450,31 +471,31 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                 type="submit"
                 className="h-10 px-3.5 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold inline-flex items-center gap-1"
               >
-                <Plus className="w-4 h-4" /> Add
+                <Plus className="w-4 h-4" /> {t('manage.add')}
               </button>
             </div>
 
             {/* Multi-Assignee Member Selector (pick 1, 2 of 3, or All Squad) */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold text-slate-500">
-                Assign to (select multiple):
+                {t('manage.assignTo')}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {assigneeOptions.map((name) => {
-                  const selected = selectedAssignees.includes(name);
+                {assigneeEntries.map((entry) => {
+                  const selected = selectedAssigneeKeys.includes(entry.key);
                   return (
                     <button
-                      key={name}
+                      key={entry.key}
                       type="button"
-                      data-testid={`web-packing-assignee-${name}`}
-                      onClick={() => toggleAssignee(name)}
+                      data-testid={entry.testId}
+                      onClick={() => toggleAssignee(entry.key)}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition ${
                         selected
                           ? 'bg-[#0E1B2C] text-white border-[#0E1B2C] dark:bg-white dark:text-[#0E1B2C]'
                           : 'bg-[#F5F6F2] dark:bg-[#121316] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {selected ? `✓ ${name}` : name}
+                      {selected ? `✓ ${entry.displayLabel}` : entry.displayLabel}
                     </button>
                   );
                 })}
@@ -485,7 +506,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
 
         {packingList.length === 0 ? (
           <p className="text-xs text-slate-500 py-6 text-center">
-            No items in your trip packing list yet.
+            {t('manage.emptyPacking')}
           </p>
         ) : (
           <div className="space-y-2">
@@ -494,17 +515,26 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                 Array.isArray(item.assignees) && item.assignees.length > 0
                   ? item.assignees.join(', ')
                   : item.assignee || item.assignedTo || '';
+              const canToggleItem = isOwner || isPackingAssignedToUser(item, authUser, trip);
               return (
                 <div
                   key={item.id}
                   className="p-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] flex items-center justify-between gap-2"
                 >
-                  <label className="flex items-center gap-2.5 text-xs font-bold cursor-pointer flex-1 min-w-0">
+                  <label
+                    className={`flex items-center gap-2.5 text-xs font-bold flex-1 min-w-0 ${
+                      canToggleItem ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'
+                    }`}
+                    title={!canToggleItem ? t('manage.assignedOnlyHint') : undefined}
+                  >
                     <input
                       type="checkbox"
-                      disabled={isViewerReadOnly}
+                      data-testid={`web-packing-checkbox-${item.id}`}
+                      disabled={!canToggleItem}
                       checked={Boolean(item.packed)}
-                      onChange={() => togglePackingItem(trip.id, item.id, !item.packed)}
+                      onChange={() => {
+                        if (canToggleItem) togglePackingItem(trip.id, item.id, !item.packed);
+                      }}
                     />
                     <div className="min-w-0 flex-1">
                       <span className={item.packed ? 'line-through text-slate-400' : ''}>
@@ -524,7 +554,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                       </div>
                     </div>
                   </label>
-                  {!isViewerReadOnly && (
+                  {isOwner && (
                     <button
                       type="button"
                       aria-label="Delete packing item"
@@ -550,9 +580,9 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm nx-card p-5 space-y-4"
           >
-            <h3 className="text-base font-extrabold">Delete &ldquo;{trip.title}&rdquo;?</h3>
+            <h3 className="text-base font-extrabold">{t('manage.deleteConfirmPrefix')} &ldquo;{trip.title}&rdquo;?</h3>
             <p className="text-xs text-slate-500">
-              This action permanently deletes the plan and cannot be undone.
+              {t('manage.deleteConfirmDesc')}
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -560,7 +590,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                 onClick={() => setConfirmDeleteOpen(false)}
                 className="px-3.5 h-9 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
               >
-                Cancel
+                {t('manage.cancel')}
               </button>
               <button
                 type="button"
@@ -572,7 +602,7 @@ export default function ManageTab({ trip, isViewerReadOnly, onTripDeletedOrLeft 
                 }}
                 className="px-4 h-9 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-extrabold"
               >
-                Delete Plan
+                {t('manage.deletePlan')}
               </button>
             </div>
           </div>

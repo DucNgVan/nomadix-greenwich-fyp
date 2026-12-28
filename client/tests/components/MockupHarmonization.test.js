@@ -75,7 +75,7 @@ describe('Component Test: Mockup Harmonization (Matching nomadix_app_mockup.html
   });
 
   test('RED-FE-MOCKUP-04: GroupScreen renders squad members, expenses, and packing snippet matching mockup', () => {
-    const { getByText, getByTestId } = render(<GroupScreen />);
+    const { getByText, getAllByText, getByTestId } = render(<GroupScreen />);
 
     // Header
     expect(getByText(/Group & Sổ Quỹ|Squad & Shared Ledger/i)).toBeTruthy();
@@ -89,11 +89,10 @@ describe('Component Test: Mockup Harmonization (Matching nomadix_app_mockup.html
 
     expect(getByText(/Linh Hoàng|Linh Hoang/i)).toBeTruthy();
     expect(getByText('linh@gmail.com')).toBeTruthy();
-    expect(getByText('Editor')).toBeTruthy();
+    expect(getAllByText('User').length).toBeGreaterThanOrEqual(2);
 
     expect(getByText(/Nam Trần|Nam Tran/i)).toBeTruthy();
     expect(getByText('nam@gmail.com')).toBeTruthy();
-    expect(getByText('Viewer')).toBeTruthy();
 
     // Expenses
     expect(getByText(/12\.450\.000 ₫|12,450,000 ₫/i)).toBeTruthy();

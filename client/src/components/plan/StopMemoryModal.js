@@ -18,6 +18,7 @@ import { MOCK_SPOTS_BY_CITY } from '../../data/mockPlanData';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useMemoryStore } from '../../stores/memory.store';
+import { useT } from '../../stores/language.store';
 
 function normalizeLookup(str) {
   return String(str || '')
@@ -90,10 +91,12 @@ export default function StopMemoryModal({
   dayNumber = 1,
   isFromCompletion = false,
   canEdit = true,
+  canAddPhoto = true,
   onDirections,
   onSwapStop,
   onClose,
 }) {
+  const { t } = useT();
   const { mode } = useThemeStore();
   const isDark = mode === 'dark';
   const authUser = useAuthStore((s) => s.user);
@@ -371,7 +374,7 @@ export default function StopMemoryModal({
                     style={[styles.actionChip, { backgroundColor: surfaceBg, borderColor }]}
                   >
                     <LucideIcon name="navigation" size={14} color={textColor} />
-                    <Text style={[styles.actionChipText, { color: textColor }]}>Directions</Text>
+                    <Text style={[styles.actionChipText, { color: textColor }]}>{t('plan.directions')}</Text>
                   </TouchableOpacity>
                 ) : null}
 
@@ -383,21 +386,21 @@ export default function StopMemoryModal({
                     style={[styles.actionChip, { backgroundColor: surfaceBg, borderColor }]}
                   >
                     <LucideIcon name="compass" size={14} color={textColor} />
-                    <Text style={[styles.actionChipText, { color: textColor }]}>Swap Stop</Text>
+                    <Text style={[styles.actionChipText, { color: textColor }]}>{t('plan.swap')}</Text>
                   </TouchableOpacity>
                 ) : null}
 
-                {canEdit ? (
+                {canAddPhoto || canEdit ? (
                   <TouchableOpacity
                     testID="stop-memory-add-photo-btn"
                     accessibilityRole="button"
-                    accessibilityLabel="Add photo"
+                    accessibilityLabel={t('plan.addPhoto')}
                     onPress={() => setPhotoSourcePopupVisible(true)}
                     activeOpacity={0.85}
                     style={[styles.actionChip, { backgroundColor: primaryBg, borderColor: primaryBg }]}
                   >
                     <LucideIcon name="camera" size={14} color={primaryText} />
-                    <Text style={[styles.actionChipText, { color: primaryText }]}>Add Photo</Text>
+                    <Text style={[styles.actionChipText, { color: primaryText }]}>{t('plan.addPhoto')}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -424,7 +427,7 @@ export default function StopMemoryModal({
                     testID="stop-memory-note-input"
                     value={note}
                     onChangeText={setNote}
-                    placeholder="Add a short caption (optional)..."
+                    placeholder={t('stopModal.captionPlaceholder')}
                     placeholderTextColor={mutedColor}
                     style={[
                       styles.noteInput,

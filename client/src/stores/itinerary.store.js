@@ -5,6 +5,77 @@ import {
   loadOfflineTripsSnapshot,
 } from '../utils/offlineCache.util';
 
+function normIdentityKey(val) {
+  return String(val || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function normalizeCollaboratorRole(role) {
+  return String(role || '').toUpperCase() === 'OWNER' ? 'OWNER' : 'USER';
+}
+
+export function isTripOwner(trip, authUser) {
+  if (!trip) return false;
+  const uid = authUser?.id ? String(authUser.id) : '';
+  const email = authUser?.email ? String(authUser.email).toLowerCase() : '';
+  if (uid && trip.ownerId && String(trip.ownerId) === uid) return true;
+  const collabs = Array.isArray(trip.collaborators) ? trip.collaborators : [];
+  const me = collabs.find(
+    (c) =>
+      c &&
+      c.status !== 'DECLINED' &&
+      ((uid && String(c.userId) === uid) || (email && c.email && String(c.email).toLowerCase() === email))
+  );
+  if (me) return String(me.role || '').toUpperCase() === 'OWNER';
+  return !trip.ownerId && collabs.length === 0;
+}
+
+export function isPackingAssignedToUser(item, authUser, trip) {
+  if (!item || !authUser) return false;
+  const uid = authUser.id ? String(authUser.id) : '';
+  if (Array.isArray(item.assigneeIds) && uid && item.assigneeIds.some((id) => String(id) === uid)) {
+    return true;
+  }
+
+  const rawTargets = [];
+  if (Array.isArray(item.assignees)) {
+    for (const a of item.assignees) rawTargets.push(String(a || ''));
+  }
+  if (typeof item.assignee === 'string' && item.assignee.trim()) {
+    for (const part of item.assignee.split(',')) rawTargets.push(part);
+  }
+  if (typeof item.assignedTo === 'string' && item.assignedTo.trim()) {
+    rawTargets.push(item.assignedTo);
+  }
+
+  const targetKeys = new Set(
+    rawTargets
+      .map(normIdentityKey)
+      .filter((k) => k && k !== 'all squad' && k !== 'all' && k !== 'ca nhom')
+  );
+  if (targetKeys.size === 0) return false;
+
+  const myCollab = (trip?.collaborators || []).find(
+    (c) => c && uid && String(c.userId) === uid
+  );
+  const myKeys = [
+    authUser.fullName,
+    authUser.full_name,
+    authUser.email,
+    myCollab?.fullName,
+    myCollab?.email,
+  ]
+    .map(normIdentityKey)
+    .filter(Boolean);
+
+  return myKeys.some((k) => targetKeys.has(k));
+}
+
 function getCurrentAuthUserId() {
   try {
     const { useAuthStore } = require('./auth.store');
@@ -589,6 +660,9 @@ export const useItineraryStore = create((set, get) => ({
       category: itemData.category || 'General',
       assignee: assigneesList.join(', '),
       assignees: assigneesList,
+      ...(Array.isArray(itemData.assigneeIds) && itemData.assigneeIds.length > 0
+        ? { assigneeIds: itemData.assigneeIds.map((id) => String(id)) }
+        : {}),
       checked: !!itemData.checked,
     };
     if (!newItem.title) return null;
@@ -762,6 +836,30 @@ export const useItineraryStore = create((set, get) => ({
     }
   },
 
+  applyRealtimeTripUpdate: (evt) => {
+    const tripId = evt?.tripId ? String(evt.tripId) : '';
+    const payload = evt?.payload;
+    if (!tripId || !payload) return;
+    set((state) => {
+      const patchTrip = (t) => {
+        if (!t || String(t.id || t._id) !== tripId) return t;
+        return {
+          ...t,
+          ...(Array.isArray(payload.days) ? { days: payload.days } : {}),
+          ...(Array.isArray(payload.packingList) ? { packingList: payload.packingList } : {}),
+          ...(typeof payload.progressPercentage === 'number'
+            ? { progressPercentage: payload.progressPercentage }
+            : {}),
+          ...(typeof payload.status === 'string' ? { status: payload.status } : {}),
+        };
+      };
+      return {
+        currentTrip: state.currentTrip ? patchTrip(state.currentTrip) : state.currentTrip,
+        trips: (state.trips || []).map(patchTrip),
+      };
+    });
+  },
+
   toggleStopCompleted: async (tripId, dayNumber, stopId, completedOverride) => {
     if (!tripId || !stopId) return null;
     const stateSnapshot = get();
@@ -772,26 +870,69 @@ export const useItineraryStore = create((set, get) => ({
       (stateSnapshot.trips || []).find((t) => String(t.id || t._id) === String(tripId));
     if (!targetTrip || !Array.isArray(targetTrip.days)) return null;
 
-    const updatedDays = targetTrip.days.map((day, dIdx) => {
+    let matchedLocation = null;
+    let previousCompleted = false;
+    targetTrip.days.forEach((day, dIdx) => {
+      if (matchedLocation) return;
       const resolvedDayNum = Number(day.dayNumber || day.dayIndex || dIdx + 1);
-      if (Number(dayNumber) && resolvedDayNum !== Number(dayNumber)) return day;
-      let nonMealCounter = 0;
-      const items = (day.items || []).map((item) => {
-        if (!item) return item;
-        if (!item.isMeal) nonMealCounter += 1;
-        const fallbackId = `stop-${nonMealCounter}`;
-        const matches =
-          (item.id && String(item.id) === String(stopId)) ||
-          (!item.isMeal && fallbackId === String(stopId));
-        if (!matches) return item;
-        const nextCompleted =
-          typeof completedOverride === 'boolean' ? completedOverride : !item.completed;
-        return { ...item, completed: nextCompleted };
-      });
-      return { ...day, items };
+      if (Number(dayNumber) && resolvedDayNum !== Number(dayNumber)) return;
+      const items = day.items || [];
+      let exactIdx = items.findIndex((item) => item?.id && String(item.id) === String(stopId));
+      if (exactIdx === -1) {
+        let nonMealCounter = 0;
+        exactIdx = items.findIndex((item, sIdx) => {
+          if (!item) return false;
+          if (!item.isMeal) nonMealCounter += 1;
+          const fallbackId = item.isMeal ? `meal-${sIdx}` : `stop-${nonMealCounter}`;
+          return (
+            fallbackId === String(stopId) ||
+            (!item.id && !item.isMeal && `stop-${sIdx + 1}` === String(stopId))
+          );
+        });
+      }
+      if (exactIdx !== -1) {
+        matchedLocation = {
+          dayIndex: dIdx,
+          dayNum: resolvedDayNum,
+          itemIndex: exactIdx,
+          stopIdKey: items[exactIdx]?.id ? String(items[exactIdx].id) : null,
+        };
+        previousCompleted = Boolean(items[exactIdx]?.completed);
+      }
     });
 
-    const optimisticTrip = { ...targetTrip, days: updatedDays };
+    const patchExactStop = (trip, completedVal) => {
+      if (!trip || !Array.isArray(trip.days) || !matchedLocation) {
+        return { trip, nextVal: typeof completedVal === 'boolean' ? completedVal : true };
+      }
+      let resolvedVal = typeof completedVal === 'boolean' ? completedVal : true;
+      const days = trip.days.map((day, dIdx) => {
+        const curDayNum = Number(day.dayNumber || day.dayIndex || dIdx + 1);
+        const sameDay =
+          matchedLocation.dayNum && Number(curDayNum)
+            ? Number(curDayNum) === Number(matchedLocation.dayNum)
+            : dIdx === matchedLocation.dayIndex;
+        if (!sameDay) return day;
+        const items = (day.items || []).map((item, sIdx) => {
+          const isTarget = matchedLocation.stopIdKey
+            ? Boolean(item?.id && String(item.id) === matchedLocation.stopIdKey)
+            : sIdx === matchedLocation.itemIndex;
+          if (!isTarget) return item;
+          const nextCompleted =
+            typeof completedVal === 'boolean' ? completedVal : !item.completed;
+          resolvedVal = nextCompleted;
+          return { ...item, completed: nextCompleted };
+        });
+        return { ...day, items };
+      });
+      return { trip: { ...trip, days }, nextVal: resolvedVal };
+    };
+
+    const optRes = patchExactStop(targetTrip, completedOverride);
+    const optimisticTrip = optRes.trip;
+    const resolvedCompleted = optRes.nextVal;
+    const updatedDays = optimisticTrip.days;
+
     set((state) => ({
       currentTrip:
         state.currentTrip &&
@@ -803,11 +944,7 @@ export const useItineraryStore = create((set, get) => ({
       ),
     }));
 
-    try {
-      const res = await apiClient.patch(`/itineraries/${encodeURIComponent(tripId)}`, {
-        days: updatedDays,
-      });
-      const updated = res?.data?.itinerary || res?.itinerary || res?.data || res;
+    const applyServerSuccess = (updated) => {
       if (updated && (updated.id || updated._id)) {
         const normalized = { ...updated, id: updated.id || String(updated._id) };
         set((state) => ({
@@ -826,8 +963,55 @@ export const useItineraryStore = create((set, get) => ({
         useGamificationStore.getState()?.fetchProfile?.();
       } catch (_) {}
       return updated || optimisticTrip;
-    } catch (_) {
-      return optimisticTrip;
+    };
+
+    const rollbackSingleStop = () => {
+      set((state) => ({
+        currentTrip:
+          state.currentTrip &&
+          String(state.currentTrip.id || state.currentTrip._id) === String(tripId)
+            ? patchExactStop(state.currentTrip, previousCompleted).trip
+            : state.currentTrip,
+        trips: (state.trips || []).map((t) =>
+          String(t.id || t._id) === String(tripId)
+            ? patchExactStop(t, previousCompleted).trip
+            : t
+        ),
+      }));
+      return null;
+    };
+
+    const isUnreachableOffline = (err) =>
+      err?.code === 'SERVER_UNREACHABLE' ||
+      err?.code === 'ERR_NETWORK' ||
+      err?.code === 'ECONNABORTED';
+
+    try {
+      const res = await apiClient.patch(
+        `/itineraries/${encodeURIComponent(tripId)}/stops/${encodeURIComponent(stopId)}/toggle`,
+        {
+          dayNumber: Number(dayNumber) || 1,
+          completed: resolvedCompleted,
+        }
+      );
+      const updated = res?.data?.itinerary || res?.itinerary || res?.data || res;
+      return applyServerSuccess(updated);
+    } catch (primaryErr) {
+      if (primaryErr?.status === 401 || primaryErr?.status === 403) {
+        return rollbackSingleStop();
+      }
+      try {
+        const res = await apiClient.patch(`/itineraries/${encodeURIComponent(tripId)}`, {
+          days: updatedDays,
+        });
+        const updated = res?.data?.itinerary || res?.itinerary || res?.data || res;
+        return applyServerSuccess(updated);
+      } catch (fallbackErr) {
+        if (isUnreachableOffline(primaryErr) && isUnreachableOffline(fallbackErr)) {
+          return optimisticTrip;
+        }
+        return rollbackSingleStop();
+      }
     }
   },
 

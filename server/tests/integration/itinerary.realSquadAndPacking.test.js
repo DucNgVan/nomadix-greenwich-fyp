@@ -96,7 +96,7 @@ describe('TDD RED (TD-117): Real Squad Collaboration, Invite Codes & DB Packing 
     const unknownRes = await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ email: 'not-registered-anywhere@nomadix.vn', role: 'EDITOR' });
+      .send({ email: 'not-registered-anywhere@nomadix.vn', role: 'USER' });
     expect(unknownRes.status).toBe(404);
     expect(unknownRes.body.error.code).toBe('USER_NOT_FOUND');
 
@@ -104,7 +104,7 @@ describe('TDD RED (TD-117): Real Squad Collaboration, Invite Codes & DB Packing 
     const selfRes = await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ email: ownerUser.email, role: 'EDITOR' });
+      .send({ email: ownerUser.email, role: 'USER' });
     expect(selfRes.status).toBe(400);
     expect(selfRes.body.error.code).toBe('CANNOT_INVITE_SELF');
 
@@ -112,7 +112,7 @@ describe('TDD RED (TD-117): Real Squad Collaboration, Invite Codes & DB Packing 
     const inviteRes = await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ email: friendBUser.email, role: 'EDITOR' });
+      .send({ email: friendBUser.email, role: 'USER' });
     expect(inviteRes.status).toBe(200);
     expect(inviteRes.body.data.collaborators).toEqual(
       expect.arrayContaining([
@@ -120,7 +120,7 @@ describe('TDD RED (TD-117): Real Squad Collaboration, Invite Codes & DB Packing 
           userId: friendBUser.id,
           email: friendBUser.email,
           fullName: 'Tran Minh Anh',
-          role: 'EDITOR',
+          role: 'USER',
           status: 'PENDING',
         }),
       ])
@@ -183,7 +183,7 @@ describe('TDD RED (TD-117): Real Squad Collaboration, Invite Codes & DB Packing 
     await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ email: outsiderUser.email, role: 'VIEWER' });
+      .send({ email: outsiderUser.email, role: 'USER' });
 
     const declineRes = await request(app)
       .patch(`/api/v1/itineraries/${tripId}/collaborators/${outsiderUser.id}/status`)
@@ -197,27 +197,33 @@ describe('TDD RED (TD-117): Real Squad Collaboration, Invite Codes & DB Packing 
     expect(listOutsider.body.data.itineraries.some((t) => (t.id || t._id) === tripId)).toBe(false);
   });
 
-  test('RED-TD117-BE-03: Owner updates role / removes member, member leaves trip, and packing-list enforces real DB CRUD + squad auth', async () => {
-    // Owner changes Friend B role to VIEWER
+  test('RED-TD117-BE-03: Owner updates role / removes member, member leaves trip, and packing-list enforces real DB CRUD + assigned-name toggles + squad auth', async () => {
+    // Owner keeps Friend B as canonical USER role; legacy EDITOR role rejected (400)
+    const legacyRoleRes = await request(app)
+      .patch(`/api/v1/itineraries/${tripId}/collaborators/${friendBUser.id}/role`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ role: 'EDITOR' });
+    expect(legacyRoleRes.status).toBe(400);
+
     const roleRes = await request(app)
       .patch(`/api/v1/itineraries/${tripId}/collaborators/${friendBUser.id}/role`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ role: 'VIEWER' });
+      .send({ role: 'USER' });
     expect(roleRes.status).toBe(200);
     const updatedB = roleRes.body.data.collaborators.find((c) => c.userId === friendBUser.id);
-    expect(updatedB.role).toBe('VIEWER');
+    expect(updatedB.role).toBe('USER');
 
     // Non-owner cannot change roles
     const forbiddenRoleRes = await request(app)
       .patch(`/api/v1/itineraries/${tripId}/collaborators/${friendCUser.id}/role`)
       .set('Authorization', `Bearer ${friendBToken}`)
-      .send({ role: 'VIEWER' });
+      .send({ role: 'USER' });
     expect(forbiddenRoleRes.status).toBe(403);
 
-    // Squad member can add, toggle, read, and delete real DB packing items; outsider blocked with 403
+    // Owner adds real DB packing item assigned to Le Quoc Bao (friendC); assigned USER toggles it; outsider blocked with 403
     const addPackRes = await request(app)
       .post(`/api/v1/itineraries/${tripId}/packing-list`)
-      .set('Authorization', `Bearer ${friendCToken}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
       .send({ title: 'Portable WiFi Router', category: 'Electronics', assignee: 'Le Quoc Bao' });
     expect(addPackRes.status).toBe(201);
     const createdItemId = addPackRes.body.data.id;
@@ -229,7 +235,7 @@ describe('TDD RED (TD-117): Real Squad Collaboration, Invite Codes & DB Packing 
 
     const togglePackRes = await request(app)
       .patch(`/api/v1/itineraries/${tripId}/packing-list/${createdItemId}/toggle`)
-      .set('Authorization', `Bearer ${ownerToken}`);
+      .set('Authorization', `Bearer ${friendCToken}`);
     expect(togglePackRes.status).toBe(200);
     expect(togglePackRes.body.data.checked).toBe(true);
 

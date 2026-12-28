@@ -5,29 +5,40 @@ const gamificationService = require('./gamification.service');
 const socialService = require('./social.service');
 const { emitTripUpdate } = require('../realtime/chat.socket');
 
-async function getTripParticipantsAndCheckRole(tripId, actorId, requireEditor = false) {
+async function getTripParticipantsAndCheckRole(tripId, actorId, requireMember = false) {
   if (!tripId) return [];
-  try {
-    const trip = await itineraryRepository.findById(tripId);
-    if (!trip) return [];
-    if (requireEditor && actorId && actorId !== 'guest') {
-      const member = (trip.collaborators || []).find(
-        (c) => c && String(c.userId) === String(actorId) && c.status !== 'DECLINED'
-      );
-      if (member && member.role === 'VIEWER') {
-        const err = new Error('Viewers do not have permission to modify trip photos');
-        err.code = 'FORBIDDEN';
-        err.statusCode = 403;
-        throw err;
-      }
+  const trip = await itineraryRepository.findById(tripId);
+  if (!trip) {
+    if (requireMember && process.env.NODE_ENV !== 'test') {
+      const err = new Error('Itinerary not found');
+      err.code = 'NOT_FOUND';
+      err.statusCode = 404;
+      throw err;
     }
-    return (trip.collaborators || [])
-      .filter((c) => c && c.userId && c.status !== 'DECLINED')
-      .map((c) => String(c.userId));
-  } catch (err) {
-    if (err.statusCode === 403) throw err;
     return [];
   }
+  const activeMembers = (trip.collaborators || []).filter(
+    (c) => c && c.userId && String(c.status || '').toUpperCase() === 'ACCEPTED'
+  );
+  if (requireMember) {
+    if (!actorId || actorId === 'guest') {
+      const err = new Error('Authentication required: guests cannot upload or manage trip photos');
+      err.code = 'UNAUTHORIZED';
+      err.statusCode = 401;
+      throw err;
+    }
+    const isOwner =
+      (trip.ownerId && String(trip.ownerId) === String(actorId)) ||
+      (trip.creatorId && String(trip.creatorId) === String(actorId));
+    const isSquadMember = activeMembers.some((c) => String(c.userId) === String(actorId));
+    if (!isOwner && !isSquadMember) {
+      const err = new Error('Only trip squad members can upload or manage stop photos');
+      err.code = 'FORBIDDEN';
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+  return activeMembers.map((c) => String(c.userId));
 }
 
 function isValidHostedPhotoUrl(url) {

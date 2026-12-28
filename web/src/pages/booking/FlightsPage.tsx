@@ -34,6 +34,7 @@ import {
 } from '../../stores/payment.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
+import { useT } from '../../stores/language.store';
 import apiClient from '../../api/client';
 import FlightTicketCard from '../../components/booking/FlightTicketCard';
 
@@ -162,6 +163,7 @@ const formatDealPrice = (priceObj?: { amount: number; currency: string } | numbe
 };
 
 export default function FlightsPage() {
+  const { t } = useT();
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency);
   void displayCurrency;
   const navigate = useNavigate();
@@ -488,7 +490,7 @@ export default function FlightsPage() {
             }}
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0B7A75] hover:underline"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Return to Plan
+            <ArrowLeft className="w-3.5 h-3.5" /> {t('flights.returnToPlan')}
           </button>
         </div>
       )}
@@ -497,10 +499,10 @@ export default function FlightsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            BOOKING
+            {t('flights.bookingEyebrow')}
           </p>
           <h1 className="text-2xl font-black tracking-tight text-[#0E1B2C] dark:text-white">
-            Find Flights
+            {t('flights.findTitle')}
           </h1>
         </div>
         <div className="inline-flex rounded-full bg-white dark:bg-[#1C1D21] p-1 border border-[#E3E6E0] dark:border-[#2A2D35] self-start sm:self-auto">
@@ -515,7 +517,7 @@ export default function FlightsPage() {
                   : 'text-slate-500'
               }`}
             >
-              {mode === 'ONE_WAY' ? 'One-Way' : 'Round-Trip'}
+              {mode === 'ONE_WAY' ? t('flights.oneWay') : t('flights.roundTrip')}
             </button>
           ))}
         </div>
@@ -550,7 +552,7 @@ export default function FlightsPage() {
         <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2.5 items-end relative">
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              From (Origin Airport)
+              {t('flights.fromOrigin')}
             </label>
             <input
               type="text"
@@ -558,7 +560,7 @@ export default function FlightsPage() {
               value={originQuery}
               onFocus={() => setActiveAirportField('origin')}
               onChange={(e) => handleAirportInput('origin', e.target.value)}
-              placeholder="City or IATA (e.g. Zurich, ZRH, SGN)"
+              placeholder={t('flights.originPlaceholder')}
               className="w-full h-11 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-sm font-bold"
             />
           </div>
@@ -566,7 +568,7 @@ export default function FlightsPage() {
           <button
             type="button"
             onClick={handleSwapRoute}
-            aria-label="Swap origin and destination"
+            aria-label={t('flights.swapAria')}
             className="h-11 w-11 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] flex items-center justify-center hover:bg-slate-100 mx-auto"
           >
             <ArrowLeftRight className="w-4 h-4 text-[#0B7A75]" />
@@ -574,7 +576,7 @@ export default function FlightsPage() {
 
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              To (Destination Airport)
+              {t('flights.toDest')}
             </label>
             <input
               type="text"
@@ -582,7 +584,7 @@ export default function FlightsPage() {
               value={destQuery}
               onFocus={() => setActiveAirportField('dest')}
               onChange={(e) => handleAirportInput('dest', e.target.value)}
-              placeholder="City or IATA (e.g. Da Nang, DAD, NRT)"
+              placeholder={t('flights.destPlaceholder')}
               className="w-full h-11 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-sm font-bold"
             />
           </div>
@@ -641,7 +643,7 @@ export default function FlightsPage() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 items-end">
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Depart
+              {t('flights.depart')}
             </label>
             <input
               type="date"
@@ -653,7 +655,7 @@ export default function FlightsPage() {
           {tripType === 'ROUND_TRIP' && (
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Return
+                {t('flights.return')}
               </label>
               <input
                 type="date"
@@ -665,7 +667,7 @@ export default function FlightsPage() {
           )}
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Passengers
+              {t('flights.passengers')}
             </label>
             <select
               value={passengers}
@@ -681,7 +683,7 @@ export default function FlightsPage() {
           </div>
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Cabin
+              {t('flights.cabin')}
             </label>
             <select
               value={cabinClass}
@@ -700,7 +702,7 @@ export default function FlightsPage() {
             className="col-span-2 md:col-span-1 h-11 px-4 rounded-xl bg-[#0E1B2C] hover:bg-[#16273E] dark:bg-white dark:text-[#0E1B2C] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition"
           >
             <Search className="w-4 h-4" />
-            <span>{isLoadingFlights ? 'Searching...' : 'Search Flights'}</span>
+            <span>{isLoadingFlights ? t('flights.searching') : t('flights.searchCta')}</span>
           </button>
         </div>
       </form>
@@ -725,7 +727,7 @@ export default function FlightsPage() {
                     : 'bg-white dark:bg-[#1C1D21] border-[#E3E6E0] dark:border-[#2A2D35] text-slate-600 dark:text-slate-300'
                 }`}
               >
-                {s === 'ALL' ? 'All Stops' : s === 'DIRECT' ? 'Direct Only' : '1 Stop'}
+                {s === 'ALL' ? t('flights.allStops') : s === 'DIRECT' ? t('flights.directOnly') : t('flights.oneStop')}
               </button>
             ))}
             {maxPrice !== null && (
@@ -739,20 +741,20 @@ export default function FlightsPage() {
             )}
           </div>
           <div className="flex items-center gap-2 text-xs font-bold">
-            <span className="text-slate-500">Sort:</span>
+            <span className="text-slate-500">{t('flights.sortLabel')}</span>
             <button
               type="button"
               onClick={() => setSortBy('PRICE')}
               className={`px-2.5 py-1 rounded-lg ${sortBy === 'PRICE' ? 'bg-[#0B7A75] text-white' : 'bg-white dark:bg-[#1C1D21]'}`}
             >
-              Cheapest
+              {t('flights.cheapest')}
             </button>
             <button
               type="button"
               onClick={() => setSortBy('DURATION')}
               className={`px-2.5 py-1 rounded-lg ${sortBy === 'DURATION' ? 'bg-[#0B7A75] text-white' : 'bg-white dark:bg-[#1C1D21]'}`}
             >
-              Fastest
+              {t('flights.fastest')}
             </button>
           </div>
         </div>
@@ -779,7 +781,7 @@ export default function FlightsPage() {
         <div className="nx-card p-10 text-center space-y-3">
           <Plane className="w-9 h-9 text-slate-300 mx-auto" />
           <h3 className="text-base font-extrabold text-[#0E1B2C] dark:text-white">
-            No flights matching your filter criteria
+            {t('flights.noMatch')}
           </h3>
           <button
             type="button"
@@ -789,14 +791,14 @@ export default function FlightsPage() {
             }}
             className="px-4 h-9 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold"
           >
-            Reset Filters
+            {t('flights.resetFilters')}
           </button>
         </div>
       ) : filteredFlights.length > 0 ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 px-1">
-            <span>Available flights</span>
-            <span>{filteredFlights.length} results</span>
+            <span>{t('flights.available')}</span>
+            <span>{filteredFlights.length} {t('flights.resultsCount')}</span>
           </div>
           {filteredFlights.map((flight) => (
             <FlightTicketCard key={flight.id} flight={flight} onSelect={openCheckout} />
@@ -813,10 +815,10 @@ export default function FlightsPage() {
                 </span>
                 <div>
                   <h2 className="text-base font-black tracking-tight text-[#0E1B2C] dark:text-white">
-                    Trending Flight Deals
+                    {t('flights.trendingTitle')}
                   </h2>
                   <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Hot deals &amp; live lowest fares · click any card to search instantly
+                    {t('flights.trendingSub')}
                   </p>
                 </div>
               </div>
@@ -930,7 +932,7 @@ export default function FlightsPage() {
                         <div className="px-4 py-3 flex items-end justify-between gap-2">
                           <div>
                             <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                              LOWEST FARE
+                              {t('flights.lowestFare')}
                             </p>
                             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                               {deal.departureDate || departDate}
@@ -941,7 +943,7 @@ export default function FlightsPage() {
                               {formatDealPrice(deal.price)}
                             </p>
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#0B7A75]">
-                              Search deals <ArrowRight className="w-3 h-3" />
+                              {t('flights.searchDeals')} <ArrowRight className="w-3 h-3" />
                             </span>
                           </div>
                         </div>
@@ -960,10 +962,10 @@ export default function FlightsPage() {
                 </span>
                 <div>
                   <h2 className="text-base font-black tracking-tight text-[#0E1B2C] dark:text-white">
-                    Popular Direct Routes
+                    {t('flights.popularTitle')}
                   </h2>
                   <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Fastest non-stop corridors with instant availability
+                    {t('flights.popularSub')}
                   </p>
                 </div>
               </div>
@@ -1057,7 +1059,7 @@ export default function FlightsPage() {
               <div className="py-6 text-center space-y-4">
                 <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
                 <div>
-                  <h3 className="text-xl font-extrabold">E-Ticket &amp; Boarding Pass Issued!</h3>
+                  <h3 className="text-xl font-extrabold">{t('flights.ticketIssued')}</h3>
                   <p className="text-xs text-slate-500 mt-1">
                     PNR Reference: <span className="font-mono font-black text-[#0E1B2C] dark:text-white">{confirmedPnr}</span> · Seat {selectedSeat}
                   </p>
@@ -1093,7 +1095,7 @@ export default function FlightsPage() {
                       }}
                       className="px-5 h-10 rounded-xl bg-[#0E1B2C] text-white text-xs font-extrabold"
                     >
-                      Attach &amp; Return to Plan
+                      {t('flights.attachReturnPlan')}
                     </button>
                   )}
                   <button
@@ -1104,14 +1106,14 @@ export default function FlightsPage() {
                     }}
                     className="px-5 h-10 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold"
                   >
-                    View My Tickets
+                    {t('flights.viewMyTickets')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedFlight(null)}
                     className="px-4 h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
                   >
-                    Done
+                    {t('flights.done')}
                   </button>
                 </div>
               </div>
@@ -1119,7 +1121,7 @@ export default function FlightsPage() {
               <>
                 {/* Stepper */}
                 <div className="grid grid-cols-4 gap-2 text-[11px] font-extrabold">
-                  {['1. Fare', '2. Passenger', '3. A321 Seat', '4. Payment'].map((label, idx) => {
+                  {[t('flights.stepFare'), t('flights.stepPassenger'), t('flights.stepSeat'), t('flights.stepPayment')].map((label, idx) => {
                     const stepNum = (idx + 1) as 1 | 2 | 3 | 4;
                     return (
                       <div
@@ -1168,10 +1170,10 @@ export default function FlightsPage() {
                 {checkoutStep === 2 && (
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 text-xs font-bold text-[#0B7A75]">
-                      <Users className="w-4 h-4" /> Auto-synced from your Nomadix profile
+                      <Users className="w-4 h-4" /> {t('flights.autoSynced')}
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">Full Name (as on Passport)</label>
+                      <label className="block text-xs font-bold mb-1">{t('flights.passportName')}</label>
                       <input
                         type="text"
                         value={passengerName}
@@ -1180,7 +1182,7 @@ export default function FlightsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">E-Ticket Delivery Email</label>
+                      <label className="block text-xs font-bold mb-1">{t('flights.ticketEmail')}</label>
                       <input
                         type="email"
                         value={passengerEmail}
@@ -1272,7 +1274,7 @@ export default function FlightsPage() {
                               : 'border-[#E3E6E0] dark:border-[#2A2D35]'
                           }`}
                         >
-                          {m === 'STRIPE' ? 'Saved Card / Stripe' : m}
+                          {m === 'STRIPE' ? t('flights.savedCardStripe') : m}
                         </button>
                       ))}
                     </div>
@@ -1311,7 +1313,7 @@ export default function FlightsPage() {
                             onClick={() => setShowAddCard(true)}
                             className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0B7A75]"
                           >
-                            <Plus className="w-3.5 h-3.5" /> Add Payment Card
+                            <Plus className="w-3.5 h-3.5" /> {t('flights.addPaymentCard')}
                           </button>
                         ) : (
                           <div className="p-3 rounded-xl bg-[#F5F6F2] dark:bg-[#121316] space-y-2">
@@ -1319,21 +1321,21 @@ export default function FlightsPage() {
                               type="text"
                               value={newCardNumber}
                               onChange={(e) => setNewCardNumber(e.target.value)}
-                              placeholder="Card number (e.g. 4242 4242 4242 4242)"
+                              placeholder={t('flights.cardNumberPlaceholder')}
                               className="w-full h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
                             />
                             <input
                               type="text"
                               value={newCardHolder}
                               onChange={(e) => setNewCardHolder(e.target.value)}
-                              placeholder="Cardholder Name"
+                              placeholder={t('flights.cardHolderPlaceholder')}
                               className="w-full h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
                             />
                             <input
                               type="text"
                               value={newCardExpiry}
                               onChange={(e) => setNewCardExpiry(e.target.value)}
-                              placeholder="Expiry (MM/YY)"
+                              placeholder={t('flights.cardExpiryPlaceholder')}
                               maxLength={5}
                               className="w-full h-9 px-3 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
                             />
@@ -1368,7 +1370,7 @@ export default function FlightsPage() {
                               }}
                               className="px-3 py-1.5 rounded-lg bg-[#0E1B2C] text-white text-xs font-bold"
                             >
-                              Save Card
+                              {t('flights.saveCard')}
                             </button>
                           </div>
                         )}
@@ -1378,10 +1380,10 @@ export default function FlightsPage() {
                     {paymentMethod === 'VNPAY' && (
                       <div className="rounded-xl border border-[#0B7A75]/40 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 text-xs space-y-1">
                         <div className="font-extrabold text-[#0B7A75]">
-                          VNPay Secure Sandbox Checkout
+                          {t('flights.vnpayTitle')}
                         </div>
                         <p className="text-slate-600 dark:text-slate-300">
-                          Supports domestic ATM/NAPAS (NCB test card), Visa, Mastercard, JCB, and VNPAY-QR. You will return to Nomadix automatically once verified.
+                          {t('flights.vnpayDesc')}
                         </p>
                       </div>
                     )}
@@ -1393,7 +1395,7 @@ export default function FlightsPage() {
                     )}
 
                     <div className="rounded-xl bg-[#F5F6F2] dark:bg-[#121316] p-3.5 flex items-center justify-between text-xs font-bold">
-                      <span>Total Due ({passengers}x · Seat {selectedSeat})</span>
+                      <span>{t('flights.totalDue')} ({passengers}x · {selectedSeat})</span>
                       <span className="font-mono text-base font-extrabold text-[#0B7A75]">
                         {formatDisplayMoney(
                           computedTotal,
@@ -1408,7 +1410,7 @@ export default function FlightsPage() {
                 {/* Modal Footer */}
                 <div className="flex items-center justify-between pt-3 border-t border-[#E3E6E0] dark:border-[#2A2D35]">
                   <div>
-                    <div className="text-[10px] font-bold uppercase text-slate-500">Total</div>
+                    <div className="text-[10px] font-bold uppercase text-slate-500">{t('flights.totalLabel')}</div>
                     <div className="font-mono text-base font-extrabold text-[#0B7A75]">
                       {formatDisplayMoney(
                         computedTotal,
@@ -1424,7 +1426,7 @@ export default function FlightsPage() {
                         onClick={() => setCheckoutStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
                         className="px-4 h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
                       >
-                        Back
+                        {t('flights.back')}
                       </button>
                     )}
                     {checkoutStep < 4 ? (
@@ -1434,7 +1436,7 @@ export default function FlightsPage() {
                         onClick={() => setCheckoutStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
                         className="px-5 h-10 rounded-xl bg-[#0B7A75] text-white text-xs font-extrabold hover:bg-[#096460]"
                       >
-                        Continue
+                        {t('flights.continue')}
                       </button>
                     ) : (
                       <button
@@ -1446,10 +1448,10 @@ export default function FlightsPage() {
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>
                           {isProcessing
-                            ? 'Authorizing...'
+                            ? t('flights.authorizing')
                             : paymentMethod === 'VNPAY'
-                            ? 'Proceed to VNPay'
-                            : 'Confirm & Issue Ticket'}
+                            ? t('flights.proceedVnpay')
+                            : t('flights.confirmIssue')}
                         </span>
                       </button>
                     )}

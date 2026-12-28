@@ -95,19 +95,19 @@ describe('TD-138 Backend RED: Join Approval Queue, Owner Kick Editor, Multi-Assi
     expect(detailAllowed.status).toBe(200);
   });
 
-  test('RED-TD138-BE-02: Owner can kick an accepted EDITOR collaborator cleanly', async () => {
-    // Invite and accept editorUser
+  test('RED-TD138-BE-02: Owner can kick an accepted USER collaborator cleanly', async () => {
+    // Invite and accept member
     await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ email: editorUser.email, role: 'EDITOR' });
+      .send({ email: editorUser.email, role: 'USER' });
 
     await request(app)
       .patch(`/api/v1/itineraries/${tripId}/collaborators/${editorUser.id}/status`)
       .set('Authorization', `Bearer ${editorToken}`)
       .send({ status: 'ACCEPTED' });
 
-    // Owner kicks EDITOR
+    // Owner kicks USER collaborator
     const kickRes = await request(app)
       .delete(`/api/v1/itineraries/${tripId}/collaborators/${editorUser.id}`)
       .set('Authorization', `Bearer ${ownerToken}`);

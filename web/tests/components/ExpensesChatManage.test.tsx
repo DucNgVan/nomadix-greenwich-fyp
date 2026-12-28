@@ -195,7 +195,7 @@ describe('Phase W4 RED: Group Expenses (3-Mode Split + Export), Rich Squad Chat 
 
     fireEvent.submit(emailInput.closest('form')!);
     await waitFor(() => {
-      expect(inviteMock).toHaveBeenCalledWith('trip-w4-1', 'friend@nomadix.app', 'EDITOR');
+      expect(inviteMock).toHaveBeenCalledWith('trip-w4-1', 'friend@nomadix.app', 'USER');
     });
   });
 

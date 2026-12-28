@@ -72,7 +72,7 @@ describe('TDD RED: HotelCard Whitespace & Plan Boarding Pass Card Overhaul', () 
     expect(nxBadge).toBeTruthy();
     expect(getByText('NX')).toBeTruthy();
 
-    // 4. 3-Column Stats Row: DURATION (3 Days) | SPOTS (3 Pinned) | ACCESS (Editor)
+    // 4. 3-Column Stats Row: DURATION (3 Days) | SPOTS (3 Pinned) | ACCESS (Owner)
     expect(getByText('DURATION')).toBeTruthy();
     expect(getByText('3 Days')).toBeTruthy();
 
@@ -80,7 +80,7 @@ describe('TDD RED: HotelCard Whitespace & Plan Boarding Pass Card Overhaul', () 
     expect(getByText('3 Pinned')).toBeTruthy();
 
     expect(getByText('ACCESS')).toBeTruthy();
-    expect(getByText('Editor')).toBeTruthy();
+    expect(getByText('Owner')).toBeTruthy();
 
     // 5. Squad Invite Link & Copy Button matching Image 12.23.36.png
     expect(getByText(/nomadix\.app\/join\/nx26/i)).toBeTruthy();

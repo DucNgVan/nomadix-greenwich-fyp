@@ -220,7 +220,7 @@ export function deoverlapScreenPoints<T extends { x: number; y: number }>(
 ): T[] {
   const placed = points.map((p) => ({ ...p }));
   const n = placed.length;
-  for (let iter = 0; iter < 18; iter += 1) {
+  for (let iter = 0; iter < 65; iter += 1) {
     let moved = false;
     for (let i = 0; i < n; i += 1) {
       for (let j = i + 1; j < n; j += 1) {
@@ -229,8 +229,12 @@ export function deoverlapScreenPoints<T extends { x: number; y: number }>(
         const dist = Math.hypot(dx, dy);
         if (dist < minDistPx) {
           moved = true;
-          const angle = dist > 0.5 ? Math.atan2(dy, dx) : (j * 2.3999632);
-          const push = (minDistPx - dist) * 0.55 + 1.5;
+          let angle = dist > 0.5 ? Math.atan2(dy, dx) : i * 2.3999632 + j * 1.1;
+          // Break 1D horizontal collinear symmetry (e.g. same-latitude waypoints) into 2D spread
+          if (Math.abs(dy) < 0.75 && dist > 0.5) {
+            angle += ((i + j) % 2 === 0 ? 1 : -1) * 0.68;
+          }
+          const push = (minDistPx - dist) * 0.58 + 1.2;
           const cos = Math.cos(angle);
           const sin = Math.sin(angle);
           placed[j].x = Math.min(bounds.maxX, Math.max(bounds.minX, placed[j].x + cos * push));
@@ -242,6 +246,125 @@ export function deoverlapScreenPoints<T extends { x: number; y: number }>(
     }
     if (!moved) break;
   }
+  return placed;
+}
+
+// Bounded SVG fallback stop-label bounding-box layout (prevents airport-skewed pin/label collisions)
+export interface SvgStopLabelLayout<T extends { stop: StopItem; index: number; lat: number; lng: number; x: number; y: number; dayNumber?: number }> {
+  point: T;
+  boxX: number;
+  boxY: number;
+  boxW: number;
+  boxH: number;
+  textX: number;
+  textY: number;
+  text: string;
+  needsLeader: boolean;
+}
+
+export function layoutSvgStopLabels<T extends { stop: StopItem; index: number; lat: number; lng: number; x: number; y: number; dayNumber?: number }>(
+  points: T[],
+  viewWidth = 400,
+  viewHeight = 240
+): SvgStopLabelLayout<T>[] {
+  const margin = 3;
+  const boxGap = 2;
+  const pinRadius = 13;
+  const placed: SvgStopLabelLayout<T>[] = [];
+
+  const overlapsBox = (
+    ax: number,
+    ay: number,
+    aw: number,
+    ah: number,
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number
+  ) =>
+    ax < bx + bw + boxGap &&
+    ax + aw + boxGap > bx &&
+    ay < by + bh + boxGap &&
+    ay + ah + boxGap > by;
+
+  const overlapsAnyPin = (bx: number, by: number, bw: number, bh: number) => {
+    // Pin circle r=13 + half stroke=1.5 => 14.5 outer edge; enforce >=16.5 clearance for all pins (own + peer)
+    const minClear = pinRadius + 3.5;
+    for (const q of points) {
+      const closestX = Math.max(bx, Math.min(q.x, bx + bw));
+      const closestY = Math.max(by, Math.min(q.y, by + bh));
+      const d = Math.hypot(q.x - closestX, q.y - closestY);
+      if (d < minClear) return true;
+    }
+    return false;
+  };
+
+  for (const p of points) {
+    const rawName = (p.stop.name || p.stop.title || 'Stop').trim();
+    const maxLen = points.length > 14 ? 12 : 18;
+    const text = rawName.length > maxLen ? `${rawName.slice(0, maxLen - 1)}…` : rawName;
+    const compactScale = points.length > 14 ? 4.4 : 5.6;
+    const boxW = Math.min(points.length > 14 ? 68 : 116, Math.max(36, Math.round(text.length * compactScale + 10)));
+    const boxH = points.length > 14 ? 13 : 15;
+    const maxBx = viewWidth - margin - boxW;
+    const maxBy = viewHeight - margin - boxH;
+
+    const candidates: Array<{ bx: number; by: number }> = [];
+    const radii = [25, 38, 54, 72, 92, 114];
+    const anglesDeg = [90, -90, 0, 180, -45, 45, -135, 135, -67, 67, -112, 112, -22, 22, 158, -158];
+    for (const r of radii) {
+      for (const deg of anglesDeg) {
+        const rad = (deg * Math.PI) / 180;
+        const cx = p.x + Math.cos(rad) * r;
+        const cy = p.y + Math.sin(rad) * r;
+        candidates.push({
+          bx: Math.round(Math.min(maxBx, Math.max(margin, cx - boxW / 2))),
+          by: Math.round(Math.min(maxBy, Math.max(margin, cy - boxH / 2))),
+        });
+      }
+    }
+    for (let gy = margin; gy <= maxBy; gy += 8) {
+      for (let gx = margin; gx <= maxBx; gx += 12) {
+        candidates.push({ bx: gx, by: gy });
+      }
+    }
+
+    let best = { bx: margin, by: margin, score: Number.POSITIVE_INFINITY };
+    for (const cand of candidates) {
+      let penalty = 0;
+      for (const prev of placed) {
+        if (overlapsBox(cand.bx, cand.by, boxW, boxH, prev.boxX, prev.boxY, prev.boxW, prev.boxH)) {
+          penalty += 20000;
+        }
+      }
+      if (overlapsAnyPin(cand.bx, cand.by, boxW, boxH)) {
+        penalty += 4000;
+      }
+      const cx = cand.bx + boxW / 2;
+      const cy = cand.by + boxH / 2;
+      const dist = Math.hypot(cx - p.x, cy - p.y);
+      const score = penalty + dist;
+      if (score < best.score) {
+        best = { bx: cand.bx, by: cand.by, score };
+        if (penalty === 0 && dist <= 28) break;
+      }
+    }
+
+    const cx = best.bx + boxW / 2;
+    const cy = best.by + boxH / 2;
+    placed.push({
+      point: p,
+      boxX: best.bx,
+      boxY: best.by,
+      boxW,
+      boxH,
+      textX: cx,
+      textY: best.by + 10.5,
+      text,
+      needsLeader: Math.hypot(cx - p.x, cy - p.y) > 25,
+    });
+  }
+
   return placed;
 }
 
@@ -706,11 +829,13 @@ export default function MapboxRouteMap({
 
     const projected = geoStops.map((s) => ({
       ...s,
-      x: 60 + ((s.lng - minLng) / lngSpan) * 280,
-      y: 200 - ((s.lat - minLat) / latSpan) * 140,
+      x: 52 + ((s.lng - minLng) / lngSpan) * 296,
+      y: 196 - ((s.lat - minLat) / latSpan) * 144,
     }));
-    return deoverlapScreenPoints(projected, 28, { minX: 24, maxX: 376, minY: 24, maxY: 216 });
+    return deoverlapScreenPoints(projected, 32, { minX: 24, maxX: 376, minY: 22, maxY: 204 });
   }, [geoStops]);
+
+  const svgLabelLayouts = useMemo(() => layoutSvgStopLabels(svgPoints, 400, 240), [svgPoints]);
 
   return (
     <div
@@ -788,19 +913,40 @@ export default function MapboxRouteMap({
                   points={svgPoints.map((p) => `${p.x},${p.y}`).join(' ')}
                 />
               )}
-              {svgPoints.map((p) => {
+              {svgLabelLayouts.map((layout) => {
+                const p = layout.point;
                 const isMealPin =
                   Boolean((p.stop as { isMeal?: boolean }).isMeal) ||
                   ['BREAKFAST', 'LUNCH', 'DINNER'].includes(
                     String(p.stop.timeSlot || '').toUpperCase()
                   );
                 const pinFill = p.stop.completed ? '#94A3B8' : isMealPin ? '#D97706' : dayColor;
+                const labelBg = theme === 'dark' ? 'rgba(18, 19, 22, 0.9)' : 'rgba(255, 255, 255, 0.94)';
+                const labelStroke = theme === 'dark' ? '#334155' : '#CBD5E1';
                 return (
                   <g
                     key={p.stop.id}
+                    data-testid={`web-svg-stop-label-${p.stop.id}`}
+                    data-stop-id={p.stop.id}
+                    data-box-x={layout.boxX}
+                    data-box-y={layout.boxY}
+                    data-box-w={layout.boxW}
+                    data-box-h={layout.boxH}
                     onClick={() => onSelectStop?.(p.stop, activeDay?.dayNumber || 1)}
                     className="cursor-pointer"
                   >
+                    {layout.needsLeader && (
+                      <line
+                        x1={p.x}
+                        y1={p.y}
+                        x2={layout.boxX + layout.boxW / 2}
+                        y2={layout.boxY + layout.boxH / 2}
+                        stroke={dayColor}
+                        strokeWidth="1"
+                        strokeDasharray="2 2"
+                        opacity="0.45"
+                      />
+                    )}
                     <circle cx={p.x} cy={p.y} r="13" fill={pinFill} stroke="#FFFFFF" strokeWidth="3" />
                     <text
                       x={p.x}
@@ -812,19 +958,25 @@ export default function MapboxRouteMap({
                     >
                       {p.index}
                     </text>
+                    <rect
+                      x={layout.boxX}
+                      y={layout.boxY}
+                      width={layout.boxW}
+                      height={layout.boxH}
+                      rx="5"
+                      fill={labelBg}
+                      stroke={labelStroke}
+                      strokeWidth="0.75"
+                    />
                     <text
-                      x={p.x}
-                      y={p.y + 27}
+                      x={layout.textX}
+                      y={layout.textY}
                       textAnchor="middle"
                       fill={theme === 'dark' ? '#E2E8F0' : '#0E1B2C'}
-                      stroke={theme === 'dark' ? '#121316' : '#FFFFFF'}
-                      strokeWidth="3"
-                      paintOrder="stroke"
-                      strokeLinejoin="round"
-                      fontSize="10"
+                      fontSize="9.5"
                       fontWeight="700"
                     >
-                      {(p.stop.name || p.stop.title || 'Stop').slice(0, 18)}
+                      {layout.text}
                     </text>
                   </g>
                 );

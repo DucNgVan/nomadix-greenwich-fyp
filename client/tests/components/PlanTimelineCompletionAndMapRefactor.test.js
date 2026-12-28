@@ -153,25 +153,29 @@ describe('TDD RED Phase: Plan Timeline Completion & Map Clean Refactor', () => {
     // Initially 0% completed because no stops are completed yet
     expect(progressPercentText.props.children).toContain('0% Completed');
 
-    // Tap first stop checkbox
+    // Tap first stop checkbox (1 of 3 actionable stops including Lunch meal => 33% Completed)
     const bridgeCheckbox = getByTestId('itinerary-stop-checkbox-stop-bridge-2');
     fireEvent.press(bridgeCheckbox);
 
-    // 1 of 2 actionable stops completed => 50% Completed
     expect(getByTestId('itinerary-stop-checkbox-checked-stop-bridge-2')).toBeTruthy();
-    expect(getByTestId('itinerary-progress-percent').props.children).toContain('50% Completed');
+    expect(getByTestId('itinerary-progress-percent').props.children).toContain('33% Completed');
 
-    // Tap second stop checkbox
+    // Tap meal stop checkbox (2 of 3 completed => 67% Completed)
+    const mealCheckbox = getByTestId('itinerary-stop-checkbox-meal-1');
+    fireEvent.press(mealCheckbox);
+    expect(getByTestId('itinerary-stop-checkbox-checked-meal-1')).toBeTruthy();
+    expect(getByTestId('itinerary-progress-percent').props.children).toContain('67% Completed');
+
+    // Tap third stop checkbox (3 of 3 completed => 100% Completed)
     const beachCheckbox = getByTestId('itinerary-stop-checkbox-stop-beach-3');
     fireEvent.press(beachCheckbox);
 
-    // 2 of 2 actionable stops completed => 100% Completed
     expect(getByTestId('itinerary-stop-checkbox-checked-stop-beach-3')).toBeTruthy();
     expect(getByTestId('itinerary-progress-percent').props.children).toContain('100% Completed');
 
-    // Unchecking reverts back to 50%
+    // Unchecking reverts back to 67%
     fireEvent.press(beachCheckbox);
-    expect(getByTestId('itinerary-progress-percent').props.children).toContain('50% Completed');
+    expect(getByTestId('itinerary-progress-percent').props.children).toContain('67% Completed');
   });
 
   test('RED-TIMELINE-04: Map & Places tab does not render redundant stops timeline list below map', () => {

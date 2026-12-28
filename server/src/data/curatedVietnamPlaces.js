@@ -17,6 +17,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: 'Open 24h (Fire Show Sat-Sun 21:00)',
     signatureDishes: [],
     checkInCount: 1420,
+    estimatedCost: 0,
+    image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -32,6 +34,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: 'Open 24h',
     signatureDishes: [],
     checkInCount: 1680,
+    estimatedCost: 0,
+    image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -47,6 +51,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '07:00 - 22:00',
     signatureDishes: ['Cà Phê Muối', 'Trà Đào Cam Sả', 'Cold Brew'],
     checkInCount: 3732,
+    estimatedCost: 65000,
+    image: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -62,6 +68,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '06:30 - 21:30',
     signatureDishes: ['Mì Quảng Gà', 'Mì Quảng Ếch', 'Bánh Tráng Cuốn Thịt Heo'],
     checkInCount: 2150,
+    estimatedCost: 65000,
+    image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -77,6 +85,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '09:30 - 21:30',
     signatureDishes: ['Bánh Xèo Giòn', 'Nem Lụi', 'Bún Thịt Nướng'],
     checkInCount: 1890,
+    estimatedCost: 85000,
+    image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -92,6 +102,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '07:00 - 17:30',
     signatureDishes: [],
     checkInCount: 1540,
+    estimatedCost: 40000,
+    image: 'https://images.unsplash.com/photo-1596422846543-75c6fc197f07?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
 
@@ -109,6 +121,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: 'Open 24h',
     signatureDishes: [],
     checkInCount: 2940,
+    estimatedCost: 120000,
+    image: 'https://images.unsplash.com/photo-1528127269322-539801943592?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -124,6 +138,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '06:30 - 21:30',
     signatureDishes: ['Bánh Mì Thập Cẩm', 'Bánh Mì Thịt Nướng'],
     checkInCount: 3120,
+    estimatedCost: 45000,
+    image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -139,6 +155,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '08:00 - 22:00',
     signatureDishes: ['Nước Mót Thảo Mộc Chanh Sả'],
     checkInCount: 2410,
+    estimatedCost: 25000,
+    image: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
 
@@ -158,6 +176,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Cà Phê Trứng', 'Cacao Trứng'],
     checkInCount: 4120,
+    estimatedCost: 45000,
+    image: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -175,6 +195,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Phở Tái Nạm', 'Phở Bò Chín'],
     checkInCount: 3560,
+    estimatedCost: 60000,
+    image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -192,6 +214,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Phở Tái Lăn Hà Nội'],
     checkInCount: 3290,
+    estimatedCost: 90000,
+    image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -209,6 +233,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Bánh Mì Pate Thịt Nướng', 'Bánh Mì Gà Nấm'],
     checkInCount: 4100,
+    estimatedCost: 50000,
+    image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -226,6 +252,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Xôi Xéo Gà Xé Pate', 'Xôi Thịt Kho Trứng'],
     checkInCount: 2880,
+    estimatedCost: 55000,
+    image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -243,6 +271,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: false,
     signatureDishes: [],
     checkInCount: 5200,
+    estimatedCost: 50000,
+    image: 'https://images.unsplash.com/photo-1509030450996-dd1a26dda07a?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -260,6 +290,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: false,
     signatureDishes: [],
     checkInCount: 4810,
+    estimatedCost: 70000,
+    image: 'https://images.unsplash.com/photo-1555921015-5532091f6026?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -277,6 +309,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: [],
     checkInCount: 3980,
+    estimatedCost: 50000,
+    image: 'https://images.unsplash.com/photo-1518998053901-5348d3961a04?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -295,6 +329,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: false,
     signatureDishes: [],
     checkInCount: 4400,
+    estimatedCost: 0,
+    image: 'https://images.unsplash.com/photo-1540611025311-01df3cef54b5?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -312,6 +348,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: [],
     checkInCount: 2850,
+    estimatedCost: 70000,
+    image: 'https://images.unsplash.com/photo-1544644181-1484b3fdfc62?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -329,6 +367,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: false,
     signatureDishes: [],
     checkInCount: 3670,
+    estimatedCost: 0,
+    image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -346,6 +386,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Combo Obama (Bún Chả & Nem Hải Sản)'],
     checkInCount: 3420,
+    estimatedCost: 110000,
+    image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -363,6 +405,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Chả Cá Lã Vọng', 'Bún Rối Mắm Tôm'],
     checkInCount: 2940,
+    estimatedCost: 220000,
+    image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -380,6 +424,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Bánh Xèo Tôm Thịt', 'Nem Cua Bể', 'Bún Thang Hà Nội'],
     checkInCount: 3750,
+    estimatedCost: 210000,
+    image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -397,6 +443,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Bún Bò Nam Bộ Đặc Biệt'],
     checkInCount: 3120,
+    estimatedCost: 85000,
+    image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -414,6 +462,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Burrata Parma Ham Pizza', 'Crab Tomato Cream Pasta'],
     checkInCount: 4680,
+    estimatedCost: 350000,
+    image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -431,6 +481,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Chả Cá Lăng Nướng Than'],
     checkInCount: 2540,
+    estimatedCost: 210000,
+    image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -448,6 +500,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Kem Tràng Tiền'],
     checkInCount: 2630,
+    estimatedCost: 50000,
+    image: 'https://images.unsplash.com/photo-1555921015-5532091f6026?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -466,6 +520,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: [],
     checkInCount: 2510,
+    estimatedCost: 40000,
+    image: 'https://images.unsplash.com/photo-1518998053901-5348d3961a04?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -483,6 +539,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: false,
     signatureDishes: [],
     checkInCount: 4190,
+    estimatedCost: 150000,
+    image: 'https://images.unsplash.com/photo-1509030450996-dd1a26dda07a?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -500,6 +558,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: true,
     signatureDishes: ['Cơm Chay Cung Đình', 'Chả Giò Chay'],
     checkInCount: 1980,
+    estimatedCost: 160000,
+    image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -517,6 +577,8 @@ const CURATED_VIETNAM_PLACES = [
     isIndoor: false,
     signatureDishes: [],
     checkInCount: 3110,
+    estimatedCost: 0,
+    image: 'https://images.unsplash.com/photo-1528127269322-539801943592?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
 
@@ -534,6 +596,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '07:30 - 20:30',
     signatureDishes: ['Cơm Tấm Sườn Bì Chả', 'Sườn Nướng Khổng Lồ'],
     checkInCount: 3890,
+    estimatedCost: 95000,
+    image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -549,6 +613,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '08:00 - 22:30',
     signatureDishes: ['Bạc Xỉu', 'Matcha Latte', 'Cà Phê Sữa Đá'],
     checkInCount: 4450,
+    estimatedCost: 75000,
+    image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
 
@@ -566,6 +632,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '07:45 - 21:45',
     signatureDishes: ['Cà Phê Nóng Đà Lạt', 'Trà Atiso', 'Bánh Mì Xíu Mại'],
     checkInCount: 2910,
+    estimatedCost: 75000,
+    image: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
   {
@@ -581,6 +649,8 @@ const CURATED_VIETNAM_PLACES = [
     openingHours: '06:30 - 22:00',
     signatureDishes: ['Cà Phê Muối Huế'],
     checkInCount: 3340,
+    estimatedCost: 35000,
+    image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80',
     source: 'CURATED_LOCAL_DB',
   },
 ];

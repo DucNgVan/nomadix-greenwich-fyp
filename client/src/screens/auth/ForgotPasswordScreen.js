@@ -15,8 +15,10 @@ import ServerStatusBanner from '../../components/common/ServerStatusBanner';
 import { useAuthStore } from '../../stores/auth.store';
 import { useConnectivityStore } from '../../stores/connectivity.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { useT } from '../../stores/language.store';
 
 export default function ForgotPasswordScreen({ navigation }) {
+  const { t } = useT();
   const { colors: themeColors, mode } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -122,7 +124,7 @@ export default function ForgotPasswordScreen({ navigation }) {
       >
       <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
         <ServerStatusBanner />
-        <Text style={[styles.title, { color: textColor }]}>Reset Password</Text>
+        <Text style={[styles.title, { color: textColor }]}>{t('auth.forgotTitle')}</Text>
         <Text style={[styles.subtitle, { color: mutedColor }]}>
           {step === 1 && 'Enter the phone number linked to your account to receive an SMS OTP.'}
           {step === 2 && `Enter the 6-digit verification code sent to ${phoneNumber}.`}
@@ -154,7 +156,7 @@ export default function ForgotPasswordScreen({ navigation }) {
         {step === 1 && (
           <View>
             <PhoneNumberInput
-              label="Phone Number"
+              label={t('auth.phoneNumber')}
               value={phoneNumber}
               onChangeText={(val) => {
                 setPhoneNumber(val);
@@ -164,7 +166,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             />
             <Button
               testID="fp-request-otp-btn"
-              title="Send Verification Code"
+              title={t('auth.sendCode')}
               onPress={handleRequestOtp}
               loading={isLoading}
             />
@@ -192,7 +194,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             />
             <Button
               testID="fp-verify-otp-btn"
-              title="Verify Code"
+              title={t('auth.verifyCode')}
               onPress={handleVerifyOtp}
               loading={isLoading}
             />
@@ -215,7 +217,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           <View>
             <Input
               testID="fp-new-password-input"
-              label="New Password"
+              label={t('auth.newPassword')}
               placeholder="Min 8 chars, 1 uppercase, 1 special"
               value={newPassword}
               onChangeText={(val) => {
@@ -238,7 +240,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             />
             <Button
               testID="fp-submit-reset-btn"
-              title="Update Password"
+              title={t('auth.updatePassword')}
               onPress={handleResetPassword}
               loading={isLoading}
             />
@@ -258,7 +260,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           onPress={() => navigation.navigate('Login')}
         >
           <Text style={[styles.backBtnText, { color: textColor }]}>
-            ← Back to Sign In
+            ← {t('auth.backToSignIn')}
           </Text>
         </TouchableOpacity>
       </View>

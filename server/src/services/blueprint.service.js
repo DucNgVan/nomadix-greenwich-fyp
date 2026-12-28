@@ -154,8 +154,8 @@ class BlueprintService {
     const member = (trip.collaborators || []).find(
       (c) => String(c.userId) === String(userId) && c.status !== 'DECLINED'
     );
-    if (!member || (member.role !== 'OWNER' && member.role !== 'EDITOR')) {
-      throw createHttpError(403, 'FORBIDDEN', 'Only trip owners or editors can change privacy settings');
+    if (!member || member.role !== 'OWNER') {
+      throw createHttpError(403, 'FORBIDDEN', 'Only trip OWNER can change privacy settings');
     }
     return trip;
   }

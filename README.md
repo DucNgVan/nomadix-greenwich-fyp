@@ -1,6 +1,6 @@
 # NOMADIX — Privacy-First Collaborative Travel Planning, Booking & Post-Booking Platform
 
-**Release `TD-171` · University of Greenwich — BSc (Hons) Computing Final Year Project**
+**Release `TD-185` · University of Greenwich — BSc (Hons) Computing Final Year Project**
 
 Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web App · Omnichannel Back-Office**) uniting Privacy-First collaborative itinerary planning, a **Multi-Pass Perfectionist AI Travel Concierge**, Explore **`Plans | Locate`** landmark discovery, real-time **Duffel NDC** flight & **Nuitée** hotel commerce, **VNPay 2.1.0 + Tokenized Card** payments, automated **Post-Booking** refunds/date-changes, and omnichannel Customer Operations.
 
@@ -16,7 +16,7 @@ Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web Ap
 
 ---
 
-## Release Evolution (`TD-165` → `TD-171`)
+## Release Evolution (`TD-165` → `TD-185`)
 
 | Release | Key Engineering Deliverables |
 | :--- | :--- |
@@ -24,6 +24,8 @@ Nomadix is a full-stack, cross-platform travel ecosystem (**Mobile App · Web Ap
 | **`TD-167` – `TD-168`** | Mobile password visibility toggles (`Auth` & `Account Settings`), vertical stacked `My Tickets` UI, unified real-time `Check-ins` aggregation across GPS + completed stops + memories |
 | **`TD-169`** | Explore **`Plans \| Locate`** discovery tabs, Location Detail Card (`Community Photo` priority → `Locate` fallback), PostgreSQL `user_favorite_places` synced across Explore, Profile & Plan Wizard |
 | **`TD-170` – `TD-171`** | **Perfectionist AI Planner** (`maxOutputTokens: 16k–24k`, `thinkingBudget: 6k–8k`, `45km` geo-fencing, 15-rule hard-constraint Critic up to 4 auto-repair passes, Concierge `Survival Kit` + rainy-day indoor backups, async polling jobs) + **100% Green GitHub Actions CI (`Server` + `Mobile` + `Web`)** |
+| **`TD-184`** | **Google Places Config + SVG Map De-Overlap + Complete `VI ↔ EN` Bilingual UI** — Declared `GOOGLE_PLACES_API_KEY` on `nomadix-api` in `render.yaml` with Curated Hanoi `429` fallback, upgraded Web `MapboxRouteMap` SVG fallback (`400x240`) with collision-free pin & label placement + leader lines, and synchronized 1:1 `VI ↔ EN` translations (374 keys) across Web & Mobile primary, Explore (`Plans \| Locate`), and secondary flows |
+| **`TD-185`** | **Dining Stop Checkboxes, Per-Stop Reference Costs, `OWNER`/`USER` RBAC, Real-Time Cross-Account Stop Sync & Locate Preview Photos** — Added Mobile tick checkboxes on all dining/meal stops (`Breakfast`/`Lunch`/`Dinner`), populated and displayed active-currency reference `estimatedCost` (`Free` when zero) across every sightseeing, dining, and stay stop card on Web & Mobile, replaced `EDITOR`/`VIEWER` with simplified **`OWNER` vs `USER`** RBAC (`OWNER`-only stop completion ticks & itinerary edits; `USER` can upload check-in photos, log/settle squad expenses & toggle packing items explicitly assigned to their account), fixed `PATCH /itineraries/:id` + added `PATCH /itineraries/:id/stops/:stopId/toggle` with serialized locking & verified `trip:updated` room membership, and guaranteed curated + `onError`-resilient Locate place preview photos across Backend, Web & Mobile |
 
 ---
 
@@ -33,9 +35,9 @@ Real rendered views captured from the booted **iOS Simulator (`iPhone 18 Pro Max
 
 ### Mobile Application (`./client` — Expo SDK 58 / React Native 0.88.2)
 
-| Onboarding Showcase | Traveler Profile & Real Check-ins |
-| :---: | :---: |
-| ![Nomadix Mobile Onboarding](docs/screenshots/mobile-onboarding.png) | ![Nomadix Mobile Profile](docs/screenshots/mobile-profile.png) |
+| Onboarding Showcase | Traveler Profile & Real Check-ins | Mobile Plan Detail (`iOS Simulator`) |
+| :---: | :---: | :---: |
+| ![Nomadix Mobile Onboarding](docs/screenshots/mobile-onboarding.png) | ![Nomadix Mobile Profile](docs/screenshots/mobile-profile.png) | ![Nomadix Mobile Plan Detail](docs/screenshots/mobile-plan-detail.png) |
 
 ### Customer Web Experience (`/web`)
 
@@ -44,6 +46,10 @@ Real rendered views captured from the booted **iOS Simulator (`iPhone 18 Pro Max
 | ![Nomadix Web Login](docs/screenshots/web-login.png) | ![Nomadix Web Explore Plans](docs/screenshots/web-explore.png) |
 | **Explore · Locate Landmarks & Favorites** | **Perfectionist AI Plan & Concierge Survival Kit** |
 | ![Nomadix Web Locate](docs/screenshots/web-locate.png) | ![Nomadix Web Plan Detail](docs/screenshots/web-plan-detail.png) |
+| **Collision-Free SVG Route Map (`VI`)** | **Vietnamese (`VI`) Flights & Auth (`VI ↔ EN`)** |
+| ![Nomadix Web SVG Map](docs/screenshots/web-plan-svg-map.png) | ![Nomadix Web Flights VI](docs/screenshots/web-flights.png) |
+| **Sign-In (`EN`)** | **Sign-In (`VI`)** |
+| ![Nomadix Web Login EN](docs/screenshots/web-login.png) | ![Nomadix Web Login VI](docs/screenshots/web-login-vi.png) |
 | **Global Flights Discovery (Duffel NDC)** | **Global Hotels Discovery (Nuitée & Curated)** |
 | ![Nomadix Web Flights](docs/screenshots/web-flights.png) | ![Nomadix Web Hotels](docs/screenshots/web-hotels.png) |
 | **Duffel Post-Booking Date Change & Cost Breakdown** | |
@@ -63,7 +69,7 @@ Real rendered views captured from the booted **iOS Simulator (`iPhone 18 Pro Max
 - **5-Agent Perfectionist Engine & Concierge Enrichment:** Expands research up to `36` diverse geo-fenced stops (`<= 45km` from geocoded city center), applies high-token Gemini 2.5 reasoning (`16k–24k` output tokens + `thinkingBudget`), audits schedules against a **15-Rule Critic** (dietary rules, `openingHours` windows, 100% `mustInclude` preservation, backtracking prevention) across up to **4 auto-repair passes**, estimates per-leg local ride fares, and appends a destination **`Survival Kit`** (`Transit`, `Cash & SIM`, scam alerts, rainy-day indoor fallbacks & smart packing list).
 - **Non-Blocking Async Planner Queue:** `POST /api/v1/places/multi-agent-plan/jobs` returns `202` immediately while Web & Mobile poll `GET .../jobs/:jobId` with live stage telemetry—eliminating reverse-proxy timeouts during deep planning passes.
 - **Explore `Plans | Locate` & Favorite Places (`user_favorite_places`):** Separates community travel blueprints (`Plans`) from global landmark discovery (`Locate`); clicking any blueprint photo or landmark opens `LocationDetailModal` (`Community Photo` priority → Wikipedia/`Locate` fallback), syncing saved plans & favorite stops directly into Profile and Step 1/Step 4 of the Trip Wizard.
-- **Zero-Default-Leakage Privacy (`PUBLIC_BLUEPRINT_WITH_PHOTOS`):** Private trips, personal notes, and expense ledgers never leak when publishing reusable community blueprints; collaborators operate under strict RBAC (`OWNER`, `EDITOR`, `VIEWER`) synced live via **Socket.IO**, feeding interactive Mapbox GL route maps.
+- **Zero-Default-Leakage Privacy (`PUBLIC_BLUEPRINT_WITH_PHOTOS`):** Private trips, personal notes, and expense ledgers never leak when publishing reusable community blueprints; collaborators operate under simplified strict RBAC (**`OWNER`** vs **`USER`**) with live stop/packing updates synced via **Socket.IO**, feeding interactive Mapbox GL route maps.
 
 ### 2. Global Flight & Hotel Commerce (Duffel NDC + Nuitée)
 - **Live NDC Flight Search & Order Issuance:** Searches real carrier offers (`SGN -> HAN`, international corridors, 186+ curated airports + live Duffel Places API), issues real Duffel Air Orders (`off_...` → `ord_...` PNR), and records full `providerPrice`, `fxRateApplied`, `conditionsSnapshot`, `sliceIds`, and `passengerIds`.
@@ -168,11 +174,11 @@ cd web && npx tsc --noEmit && npx vitest run && npm run build
 cd client && npx jest --maxWorkers=2 --no-coverage --forceExit
 ```
 
-| Test Layer | Runner | Verified `TD-171` Baseline |
+| Test Layer | Runner | Verified `TD-185` Baseline |
 | :--- | :--- | :--- |
-| **Backend (`server/`)** | Jest (`npx jest --runInBand --forceExit`) | **123/123 CI Suites (415/415 Tests PASS)** *(127 total incl. 4 live DB/Duffel suites)* — Security, 15-Rule AI Planner, Post-Booking Flow A/B/C, VNPay Refund, Ledger & Doc Integrity |
-| **Web (`web/`)** | Vitest + `tsc` + Vite Build | **25/25 Test Files (89/89 Tests PASS)** · 0 TS Errors · `vite build` Clean |
-| **Mobile (`client/`)** | Jest (React Native preset) | **225/225 Suites (829/829 Tests PASS)** — 100% Green Full Suite (`Plans \| Locate`, AI Planner, Post-Booking, Profile & Check-ins) |
+| **Backend (`server/`)** | Jest (`npx jest --maxWorkers=2 --no-coverage --forceExit`) | **132/132 CI Suites (446/446 Tests PASS)** *(136 total incl. 4 live DB/Duffel suites)* — Security, 15-Rule AI Planner, `OWNER`/`USER` RBAC + Real-Time Sync, Locate Preview Enrichment, Post-Booking Flow A/B/C, VNPay Refund, Ledger & Doc Integrity |
+| **Web (`web/`)** | Vitest + `tsc` + Vite Build | **31/31 Test Files (118/118 Tests PASS)** · 0 TS Errors · `vite build` Clean (`2.42s`) |
+| **Mobile (`client/`)** | Jest (React Native preset) | **236/236 Suites (857/857 Tests PASS)** — 100% Green Full Suite (Dining Stop Ticks, Reference Costs, `OWNER`/`USER` RBAC, `Plans \| Locate`, AI Planner, Post-Booking, Profile & Check-ins) |
 
 ---
 

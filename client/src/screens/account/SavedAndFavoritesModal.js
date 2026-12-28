@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Image, StyleSheet } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
-import { usePlacesStore } from '../../stores/places.store';
+import { usePlacesStore, resolveMobileSpotImage } from '../../stores/places.store';
+import { useT, translateLocateCategory } from '../../stores/language.store';
 import LucideIcon from '../../components/common/LucideIcon';
 import LocationDetailModal from '../../components/explore/LocationDetailModal';
 
 export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) {
+  const { t } = useT();
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
 
@@ -184,28 +186,13 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
                 }
                 style={[styles.placeRowCard, { backgroundColor: cardBg, borderColor }]}
               >
-                {pl.imageUrl || pl.image ? (
-                  <Image source={{ uri: pl.imageUrl || pl.image }} style={styles.placeThumb} />
-                ) : (
-                  <View
-                    style={[
-                      styles.placeThumb,
-                      {
-                        backgroundColor: isDark ? '#24262C' : '#F1F5F9',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      },
-                    ]}
-                  >
-                    <LucideIcon name="map-pin" size={18} color="#0B7A75" />
-                  </View>
-                )}
+                <Image source={{ uri: resolveMobileSpotImage(pl) }} style={styles.placeThumb} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.itemTitle, { color: textColor }]} numberOfLines={1}>
                     {pl.name}
                   </Text>
                   <Text style={[styles.itemSub, { color: textMuted }]} numberOfLines={1}>
-                    {pl.city || 'Worldwide'} · {pl.category || 'Sights'}
+                    {pl.city || 'Worldwide'} · {translateLocateCategory(pl.category, t)}
                   </Text>
                 </View>
                 <TouchableOpacity

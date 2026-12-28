@@ -356,9 +356,8 @@ export default function PlanHubPage() {
               !myCollab ||
               myRole === 'OWNER' ||
               Boolean(authUser?.id && trip.ownerId && String(trip.ownerId) === String(authUser.id));
-            const isViewer = myRole === 'VIEWER' && !isOwner;
-            const canEdit = !isViewer;
-            const accessLabel = isOwner ? 'Owner' : isViewer ? 'Viewer' : 'Editor';
+            const canEdit = isOwner;
+            const accessLabel = isOwner ? 'Owner' : 'User';
             const isCompleted = String(trip.status || '').toUpperCase() === 'COMPLETED';
             const rawCode = trip.inviteCode?.trim() || `nx${String(trip.id).slice(-4)}`;
 
@@ -509,7 +508,7 @@ export default function PlanHubPage() {
                       </div>
                       <div
                         className={`text-xs font-extrabold mt-0.5 ${
-                          isViewer ? 'text-slate-500' : 'text-emerald-600 dark:text-emerald-400'
+                          !isOwner ? 'text-slate-500' : 'text-emerald-600 dark:text-emerald-400'
                         }`}
                       >
                         {accessLabel}

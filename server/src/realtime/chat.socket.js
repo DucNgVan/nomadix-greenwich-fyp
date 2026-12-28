@@ -1,5 +1,6 @@
 const { Server } = require('socket.io');
 const tokenService = require('../services/token.service');
+const itineraryRepository = require('../repositories/itinerary.repository');
 
 let ioInstance = null;
 const userSocketCounts = new Map(); // userId -> active socket count (multi-device safe)
@@ -89,9 +90,35 @@ function attachChatSocket(httpServer) {
       }
     });
 
-    socket.on('trip:join', ({ tripId } = {}) => {
-      if (tripId && typeof tripId === 'string') {
+    socket.on('trip:join', async ({ tripId } = {}) => {
+      if (!tripId || typeof tripId !== 'string') return;
+      try {
+        if (socket.userRole === 'ADMIN') {
+          socket.join(`trip:${tripId}`);
+          return;
+        }
+        const trip = await itineraryRepository.findById(tripId);
+        if (!trip) {
+          socket.emit('trip:error', { tripId, code: 'NOT_FOUND' });
+          return;
+        }
+        const isOwner =
+          (trip.ownerId && String(trip.ownerId) === String(uid)) ||
+          (trip.creatorId && String(trip.creatorId) === String(uid));
+        const isMember = (trip.collaborators || []).some(
+          (c) =>
+            c &&
+            c.userId &&
+            String(c.status || '').toUpperCase() === 'ACCEPTED' &&
+            String(c.userId) === String(uid)
+        );
+        if (!isOwner && !isMember) {
+          socket.emit('trip:error', { tripId, code: 'FORBIDDEN' });
+          return;
+        }
         socket.join(`trip:${tripId}`);
+      } catch (_) {
+        socket.emit('trip:error', { tripId, code: 'FORBIDDEN' });
       }
     });
 

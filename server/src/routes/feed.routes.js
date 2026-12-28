@@ -68,9 +68,10 @@ memoryRouter.get('/:tripId/memories', optionalAuthenticate, async (req, res, nex
 // POST /api/v1/trips/:tripId/memories
 memoryRouter.post('/:tripId/memories', optionalAuthenticate, async (req, res, next) => {
   try {
+    const authenticatedUserId = req.user?.userId || req.user?.id || null;
     const memory = await feedService.addTripMemory(req.params.tripId, {
       ...req.body,
-      authorId: req.user?.userId || req.user?.id || req.body?.authorId || 'guest',
+      authorId: authenticatedUserId || 'guest',
       authorName: req.body?.authorName || req.user?.fullName || 'Nomadix Explorer',
     });
     return res.status(201).json({ success: true, data: memory });

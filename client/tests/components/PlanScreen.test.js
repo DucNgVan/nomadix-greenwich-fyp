@@ -97,11 +97,11 @@ describe('Component Test: PlanScreen (Itinerary & Group Expense Hub with Sub-Tab
     expect(getByText('Chùa Linh Ứng')).toBeTruthy();
     expect(getByText(/8\.5 km/)).toBeTruthy();
 
-    // Squad members & role badges
+    // Squad members & canonical OWNER/USER role badges
     expect(getByText('Đức Nguyễn (Bạn)')).toBeTruthy();
     expect(getByText('OWNER')).toBeTruthy();
     expect(getByText('Hoàng Nam')).toBeTruthy();
-    expect(getByText('EDITOR')).toBeTruthy();
+    expect(getByText('USER')).toBeTruthy();
   });
 
   test('RED-FE-PLAN-02: switches to sub-tab "Expenses & Splits" and renders expenses and greedy debt simplification', () => {
@@ -144,16 +144,14 @@ describe('Component Test: PlanScreen (Itinerary & Group Expense Hub with Sub-Tab
     fireEvent.press(getByText('+ Invite Friend'));
     expect(getByText(/Invite Squad Member|Invite Companion/i)).toBeTruthy();
 
-    // Type email & toggle role
+    // Type email (canonical role defaults to USER; no EDITOR toggle)
     fireEvent.changeText(getByPlaceholderText('e.g. friend@example.com'), 'friend@example.com');
-    fireEvent.press(getByText('VIEWER'));
-    fireEvent.press(getAllByText('EDITOR')[1]);
 
     // Submit invite
     fireEvent.press(getByText(/Send Invite|Send Invitation/i));
     expect(mockInvite).toHaveBeenCalledWith('trip-101', {
       email: 'friend@example.com',
-      role: 'EDITOR',
+      role: 'USER',
     });
 
     // Switch to expense tab & settle up

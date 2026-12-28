@@ -74,8 +74,8 @@ const collaboratorSchema = new mongoose.Schema(
     avatarUrl: { type: String, default: null },
     role: {
       type: String,
-      enum: ['OWNER', 'EDITOR', 'VIEWER'],
-      default: 'VIEWER',
+      enum: ['OWNER', 'USER', 'EDITOR', 'VIEWER'],
+      default: 'USER',
     },
     status: {
       type: String,
@@ -99,6 +99,7 @@ const packingItemSchema = new mongoose.Schema(
     category: { type: String, default: 'General' },
     assignee: { type: String, default: 'All Squad' },
     assignees: { type: [String], default: [] },
+    assigneeIds: { type: [String], default: [] },
     checked: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now },
   },

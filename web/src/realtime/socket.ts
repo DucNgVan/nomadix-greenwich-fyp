@@ -5,6 +5,7 @@ type EventHandler = (payload: unknown) => void;
 
 let socketInstance: Socket | null = null;
 const listeners = new Map<string, Set<EventHandler>>();
+const joinedTripRooms = new Set<string>();
 
 function isTestEnv() {
   return (
@@ -35,6 +36,12 @@ export function connectSocket(token?: string | null) {
     reconnectionDelay: 1500,
   });
 
+  socketInstance.on('connect', () => {
+    for (const tripId of joinedTripRooms) {
+      socketInstance?.emit('trip:join', { tripId });
+    }
+  });
+
   for (const [eventName, set] of listeners.entries()) {
     for (const fn of set) {
       socketInstance.on(eventName, fn);
@@ -52,13 +59,19 @@ export function disconnectSocket() {
 }
 
 export function joinTripRoom(tripId: string) {
-  if (!tripId || !socketInstance) return;
-  socketInstance.emit('trip:join', { tripId });
+  if (!tripId) return;
+  joinedTripRooms.add(tripId);
+  if (socketInstance) {
+    socketInstance.emit('trip:join', { tripId });
+  }
 }
 
 export function leaveTripRoom(tripId: string) {
-  if (!tripId || !socketInstance) return;
-  socketInstance.emit('trip:leave', { tripId });
+  if (!tripId) return;
+  joinedTripRooms.delete(tripId);
+  if (socketInstance) {
+    socketInstance.emit('trip:leave', { tripId });
+  }
 }
 
 export function emitSocketEvent(eventName: string, payload?: unknown) {

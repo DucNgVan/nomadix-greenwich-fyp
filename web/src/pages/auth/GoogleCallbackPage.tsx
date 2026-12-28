@@ -5,6 +5,7 @@ import NomadixLoadingScreen from '../../components/common/NomadixLoadingScreen';
 import { useAuthStore } from '../../stores/auth.store';
 import { GOOGLE_OAUTH_STATE_KEY, getGoogleRedirectUri } from '../../utils/googleOAuth';
 import { PENDING_JOIN_CODE_KEY } from '../plan/JoinTripPage';
+import { useT } from '../../stores/language.store';
 
 interface GoogleCallbackPageProps {
   onMobileRedirect?: (url: string) => void;
@@ -27,6 +28,7 @@ function parseSafeMobileTarget(rawState: string | null): string | null {
 }
 
 export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackPageProps = {}) {
+  const { t } = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const loginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
@@ -151,7 +153,7 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
             N
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl font-black">Returning to Nomadix...</h1>
+            <h1 className="text-xl font-black">{t('auth.returningApp')}</h1>
             <p className="text-sm text-slate-300 leading-relaxed">
               Your Google account is ready. Tap below if the app does not open automatically.
             </p>
@@ -161,7 +163,7 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
             href={mobileRelayUrl}
             className="inline-flex items-center justify-center w-full h-12 rounded-[18px] bg-[#0B7A75] text-white font-extrabold text-sm hover:opacity-90 transition"
           >
-            Open Nomadix App
+            {t('auth.openApp')}
           </a>
         </div>
       </div>
@@ -172,7 +174,7 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
     return (
       <NomadixLoadingScreen
         progress={68}
-        message="Completing Google Sign-In..."
+        message={t('auth.completingGoogle')}
       />
     );
   }
@@ -188,7 +190,7 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
         </div>
         <div className="space-y-2">
           <h1 className="text-xl font-black text-[#0F172A] dark:text-white">
-            Google Sign-In Failed
+            {t('auth.googleFailed')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{errorMsg}</p>
         </div>
@@ -197,7 +199,7 @@ export default function GoogleCallbackPage({ onMobileRedirect }: GoogleCallbackP
           className="inline-flex items-center justify-center gap-2 w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Login
+          {t('auth.backToLogin')}
         </Link>
       </div>
     </div>

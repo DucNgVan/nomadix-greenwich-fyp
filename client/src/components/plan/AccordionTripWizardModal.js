@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore } from '../../stores/places.store';
 import { useBookingStore } from '../../stores/booking.store';
+import { useT } from '../../stores/language.store';
 import {
   buildLinkedBookingsPayload,
   computeTripEndDate,
@@ -42,6 +43,7 @@ export default function AccordionTripWizardModal({
   onClose,
   onComplete,
 }) {
+  const { t } = useT();
   const normalizedInitialStartDate = startDate ? String(startDate).slice(0, 10) : null;
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
@@ -79,7 +81,7 @@ export default function AccordionTripWizardModal({
     setActivePhotoIdx(0);
     setDetailSpot(spot);
   };
-  const [inviteRole, setInviteRole] = useState('EDITOR'); // 'EDITOR' | 'VIEWER'
+  const [inviteRole] = useState('USER'); // Canonical collaborator role: USER (OWNER is creator)
   const [inviteCopied, setInviteCopied] = useState(false);
   const [expandedCategories, setExpandedCategories] = useState(new Set());
   const [assignedHotel, setAssignedHotel] = useState(null);
@@ -676,7 +678,7 @@ export default function AccordionTripWizardModal({
         </TouchableOpacity>
 
         <View style={{ alignItems: 'center' }}>
-          <Text style={styles.headerTitle}>Create Trip</Text>
+          <Text style={styles.headerTitle}>{t('wizard.createTripTitle')}</Text>
           <Text style={[styles.headerSubtitle, { color: themeColors.textMuted }]}>
             Step {currentStep} of 5 • {currentStep === 1 ? 'Where' : currentStep === 2 ? 'When' : currentStep === 3 ? 'Squad' : currentStep === 4 ? 'Spots' : 'Invite'}
           </Text>
@@ -733,7 +735,7 @@ export default function AccordionTripWizardModal({
         {/* ========================================================= */}
         {currentStep === 1 ? (
           <View style={styles.stepCard}>
-            <Text style={styles.stepTitle}>Where?</Text>
+            <Text style={styles.stepTitle}>{t('wizard.whereShort')}</Text>
 
             {/* Single Global Destination Search Input (Worldwide Coverage) */}
             <View style={styles.searchContainer}>
@@ -741,7 +743,7 @@ export default function AccordionTripWizardModal({
               <TextInput
                 testID="destination-search-input"
                 style={styles.searchInput}
-                placeholder="Search for a destination worldwide..."
+                placeholder={t('wizard.searchCityMobilePlaceholder')}
                 placeholderTextColor={themeColors.textMuted || '#94A3B8'}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -1048,7 +1050,7 @@ export default function AccordionTripWizardModal({
         {/* ========================================================= */}
         {currentStep === 2 ? (
           <View style={styles.stepCard}>
-            <Text style={styles.stepTitle}>When?</Text>
+            <Text style={styles.stepTitle}>{t('wizard.whenShort')}</Text>
 
             {/* Flexible vs Specific Dates Switcher */}
             <View style={styles.segmentedControl}>
@@ -1093,7 +1095,7 @@ export default function AccordionTripWizardModal({
 
             {/* Number of Days Counter / Stepper */}
             <View style={styles.daysSelectorCard}>
-              <Text style={styles.daysSelectorLabel}>How many days?</Text>
+              <Text style={styles.daysSelectorLabel}>{t('wizard.howManyDays')}</Text>
               <View style={styles.stepperRow}>
                 <TouchableOpacity
                   style={styles.stepperBtn}
@@ -1302,12 +1304,12 @@ export default function AccordionTripWizardModal({
         {/* ========================================================= */}
         {currentStep === 3 ? (
           <View style={styles.stepCard}>
-            <Text style={styles.stepTitle}>Preferences & Budget</Text>
-            <Text style={styles.stepSub}>Select travel style, group size, and estimated cost per person</Text>
+            <Text style={styles.stepTitle}>{t('wizard.prefsBudgetTitle')}</Text>
+            <Text style={styles.stepSub}>{t('wizard.prefsBudgetSub')}</Text>
 
             {/* Travel Mode & Estimated Budget (Who is traveling & budget) */}
             <View style={styles.wizardBudgetSection}>
-              <Text style={styles.wizardSectionSubtitle}>Who is traveling & Budget:</Text>
+              <Text style={styles.wizardSectionSubtitle}>{t('wizard.whoBudgetLabel')}</Text>
 
               <View style={styles.wizardBudgetModeRow}>
                 <TouchableOpacity
@@ -1357,7 +1359,7 @@ export default function AccordionTripWizardModal({
 
               <View style={styles.wizardBudgetInputRow}>
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.wizardInputLabel}>Estimated Cost per Person (₫):</Text>
+                  <Text style={styles.wizardInputLabel}>{t('wizard.costPerPerson')}</Text>
                   <TextInput
                     testID="wizard-budget-per-person"
                     style={styles.wizardBudgetTextInput}
@@ -1371,7 +1373,7 @@ export default function AccordionTripWizardModal({
 
                 {travelMode === 'group' && (
                   <View style={{ width: 95 }}>
-                    <Text style={styles.wizardInputLabel}>Travelers:</Text>
+                    <Text style={styles.wizardInputLabel}>{t('wizard.travelers')}:</Text>
                     <TextInput
                       testID="wizard-travelers-count"
                       style={styles.wizardBudgetTextInput}
@@ -1392,7 +1394,7 @@ export default function AccordionTripWizardModal({
               </View>
             </View>
 
-            <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>What are your interests?</Text>
+            <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>{t('wizard.interestsTitle')}</Text>
 
             {/* Interest Chips Grid */}
             <View style={styles.interestChipsGrid}>
@@ -1423,7 +1425,7 @@ export default function AccordionTripWizardModal({
             </View>
 
             {/* Trip Pace Selector (RELAXED / BALANCED / PACKED) */}
-            <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>Trip pace & daily density</Text>
+            <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>{t('wizard.paceDensityTitle')}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
               {[
                 { id: 'RELAXED', testId: 'wizard-pace-relaxed', label: 'Relaxed', sub: '2-3/day' },
@@ -1472,12 +1474,12 @@ export default function AccordionTripWizardModal({
             </View>
 
             {/* Optional Fixed-Time Anchor Points */}
-            <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>Fixed-time anchor points (optional)</Text>
+            <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>{t('wizard.anchorsLabel')}</Text>
             <TextInput
               testID="wizard-anchor-input"
               value={anchorInput}
               onChangeText={setAnchorInput}
-              placeholder="e.g. Check-in 14:00, AO Show 19:30, Day 2 Flight 16:00"
+              placeholder={t('wizard.anchorsPlaceholder')}
               placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               style={{
                 marginTop: 6,
@@ -1494,13 +1496,13 @@ export default function AccordionTripWizardModal({
 
             {/* Strict Preferences / Dietary / Accessibility Rules */}
             <Text style={[styles.wizardSectionSubtitle, { marginTop: 14 }]}>
-              Strict rules &amp; preferences (optional)
+              {t('wizard.constraintsLabel')}
             </Text>
             <TextInput
               testID="wizard-preferences-input"
               value={preferencesNote}
               onChangeText={setPreferencesNote}
-              placeholder="e.g. Vegetarian only, no seafood, avoid steep stairs, love sunrise cafes"
+              placeholder={t('wizard.constraintsPlaceholder')}
               placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
               style={{
                 marginTop: 6,
@@ -1522,7 +1524,7 @@ export default function AccordionTripWizardModal({
               onPress={() => setCurrentStep(4)}
               activeOpacity={0.85}
             >
-              <Text style={styles.continueStickyBtnText}>Explore Spots →</Text>
+              <Text style={styles.continueStickyBtnText}>{t('wizard.exploreSpotsBtn')}</Text>
             </TouchableOpacity>
           </View>
         ) : currentStep > 3 ? (
@@ -1743,7 +1745,7 @@ export default function AccordionTripWizardModal({
         {/* ========================================================= */}
         {currentStep === 5 && (
           <View style={styles.stepCard}>
-            <Text style={styles.stepTitle}>Where are you staying?</Text>
+            <Text style={styles.stepTitle}>{t('wizard.stayHeading')}</Text>
             <Text style={styles.stepSub}>Skip if you haven't decided yet</Text>
 
             {/* Options List (Image 2 Exact Match) */}
@@ -1939,7 +1941,7 @@ export default function AccordionTripWizardModal({
               onPress={() => setCurrentStep(6)}
               activeOpacity={0.85}
             >
-              <Text style={styles.continueStickyBtnText}>Continue to Invites →</Text>
+              <Text style={styles.continueStickyBtnText}>{t('wizard.continueInvites')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1949,7 +1951,7 @@ export default function AccordionTripWizardModal({
         {/* ========================================================= */}
         {currentStep === 6 && (
           <View style={styles.stepCard}>
-            <Text style={styles.stepTitle}>Invite Friends</Text>
+            <Text style={styles.stepTitle}>{t('wizard.inviteFriendsTitle')}</Text>
             <Text style={styles.stepSub}>
               Share your itinerary boarding pass so friends can vote and edit stops.
             </Text>
@@ -2006,45 +2008,15 @@ export default function AccordionTripWizardModal({
                   </TouchableOpacity>
                 </View>
 
-                {/* Role Selector */}
+                {/* Role Badge (OWNER invites members with canonical USER role) */}
                 <View testID="invite-role-selector" style={styles.roleSelectorRow}>
                   <Text style={styles.roleSelectorLabel}>Companion Access:</Text>
                   <View style={styles.rolePillsWrap}>
-                    <TouchableOpacity
-                      style={[
-                        styles.rolePill,
-                        inviteRole === 'EDITOR' && styles.rolePillActive,
-                      ]}
-                      onPress={() => setInviteRole('EDITOR')}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.rolePillText,
-                          inviteRole === 'EDITOR' && styles.rolePillTextActive,
-                        ]}
-                      >
-                        👁️ Editor
+                    <View style={[styles.rolePill, styles.rolePillActive]}>
+                      <Text style={[styles.rolePillText, styles.rolePillTextActive]}>
+                        USER (Member)
                       </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.rolePill,
-                        inviteRole === 'VIEWER' && styles.rolePillActive,
-                      ]}
-                      onPress={() => setInviteRole('VIEWER')}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.rolePillText,
-                          inviteRole === 'VIEWER' && styles.rolePillTextActive,
-                        ]}
-                      >
-                        🔒 Viewer
-                      </Text>
-                    </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               </View>

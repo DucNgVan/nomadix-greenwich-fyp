@@ -14,6 +14,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { colors } from '../../theme/colors';
 import LucideIcon from '../common/LucideIcon';
 import { typography } from '../../theme/typography';
+import { useT } from '../../stores/language.store';
 
 export default function OtpVerificationModal({
   visible,
@@ -30,6 +31,7 @@ export default function OtpVerificationModal({
   onChannelChange,
   verificationMode = 'OTP',
 }) {
+  const { t, language } = useT();
   const isFirebaseEmailMode = verificationMode === 'FIREBASE_EMAIL_LINK';
   const effectiveDevOtp = isFirebaseEmailMode ? '' : devOtp || '123456';
   const { colors: themeColors } = useThemeStore();
@@ -100,12 +102,12 @@ export default function OtpVerificationModal({
               />
             </View>
             <Text style={styles.title}>
-              {isFirebaseEmailMode ? 'Verify Your Email' : 'Account Verification'}
+              {isFirebaseEmailMode ? t('otp.verifyEmailTitle') : t('otp.accountVerifyTitle')}
             </Text>
             <Text style={styles.subtitle}>
               {isFirebaseEmailMode
-                ? 'We sent a real verification link via Firebase to:'
-                : 'A 6-digit verification code has been sent to:'}
+                ? t('otp.firebaseSub')
+                : t('otp.codeSub')}
             </Text>
             <Text style={styles.identifierText}>{identifier}</Text>
 
@@ -196,10 +198,10 @@ export default function OtpVerificationModal({
               }}
             >
               <Text style={{ fontSize: 13, fontWeight: '700', color: '#166534' }}>
-                1. Open your inbox (or Spam folder) and tap the Firebase verification link.
+                {t('otp.firebaseStep1')}
               </Text>
               <Text style={{ fontSize: 13, fontWeight: '600', color: '#15803D' }}>
-                2. Return to Nomadix and tap "I&apos;ve Verified My Email" below.
+                {t('otp.firebaseStep2')}
               </Text>
             </View>
           ) : (
@@ -266,10 +268,10 @@ export default function OtpVerificationModal({
                 ]}
               >
                 {cooldown > 0
-                  ? `Resend in (${cooldown}s)`
+                  ? (language === 'vi' ? `Gửi lại mã sau (${cooldown}s)` : `Resend in (${cooldown}s)`)
                   : isFirebaseEmailMode
-                  ? 'Resend Link'
-                  : 'Resend Code'}
+                  ? t('otp.resendLink')
+                  : t('otp.resendCode')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -281,7 +283,7 @@ export default function OtpVerificationModal({
               style={styles.cancelBtn}
               onPress={onClose}
             >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              <Text style={styles.cancelBtnText}>{t('otp.cancel')}</Text>
             </TouchableOpacity>
 
             {isFirebaseEmailMode ? (
@@ -297,7 +299,7 @@ export default function OtpVerificationModal({
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.submitBtnText}>I&apos;ve Verified My Email</Text>
+                  <Text style={styles.submitBtnText}>{t('auth.iveVerifiedEmail')}</Text>
                 )}
               </TouchableOpacity>
             ) : (
@@ -313,7 +315,7 @@ export default function OtpVerificationModal({
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.submitBtnText}>Confirm</Text>
+                  <Text style={styles.submitBtnText}>{t('otp.confirm')}</Text>
                 )}
               </TouchableOpacity>
             )}

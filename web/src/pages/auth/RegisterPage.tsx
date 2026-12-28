@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth.store';
 import ServerStatusBanner from '../../components/common/ServerStatusBanner';
 import { launchGoogleOAuth } from '../../utils/googleOAuth';
+import { useT } from '../../stores/language.store';
 
 const HERO_BG_URL =
   'https://images.unsplash.com/photo-1528127269322-539801943592?q=80&w=1400&auto=format&fit=crop';
@@ -58,6 +59,7 @@ const YEARS = Array.from({ length: 80 }, (_, i) => CURRENT_YEAR - 10 - i);
 const SPECIAL_REGEX = /[!@#$%^&*(),.?":{}|<>_~`\-+=\\[\]\\/]/;
 
 export default function RegisterPage() {
+  const { t } = useT();
   const { register, sendOtp, verifyOtp, verifyFirebaseEmail, isLoading, error, clearError } =
     useAuthStore();
   const [fullName, setFullName] = useState('');
@@ -243,11 +245,11 @@ export default function RegisterPage() {
 
             <div className="space-y-0.5">
               <h1 className="text-[34px] lg:text-[48px] font-black text-white tracking-tight leading-[1.12]">
-                <span className="block">Join the squad.</span>
-                <span className="block">Share the journey.</span>
+                <span className="block">{t('auth.regHero1')}</span>
+                <span className="block">{t('auth.regHero2')}</span>
               </h1>
               <p className="text-[13px] lg:text-base font-medium text-slate-300 pt-3 max-w-sm leading-relaxed">
-                Create an account to start planning and splitting expenses seamlessly.
+                {t('auth.regHeroSub')}
               </p>
             </div>
           </div>
@@ -256,6 +258,9 @@ export default function RegisterPage() {
           <div className="lg:col-span-7 w-full lg:max-w-[460px] lg:ml-auto">
             <div className="bg-white dark:bg-[#1C1D21] border border-slate-200/80 dark:border-[#2A2D35] border-b-0 lg:border-b rounded-t-[32px] lg:rounded-[32px] px-6 pt-6 pb-8 lg:p-7 shadow-2xl space-y-3.5">
               <ServerStatusBanner />
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
+                {t('auth.createAccountLabel')}
+              </div>
 
               {displayError && (
                 <div
@@ -272,13 +277,13 @@ export default function RegisterPage() {
                     {/* 1. Full Name */}
                     <div>
                       <label className="block text-xs font-bold mb-1 text-[#0F172A] dark:text-slate-200">
-                        Full Name
+                        {t('auth.fullName')}
                       </label>
                       <input
                         data-testid="web-register-name-input"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Full Name (e.g. John Doe)"
+                        placeholder={t('auth.fullNamePlaceholder')}
                         className={inputClass}
                       />
                     </div>
@@ -286,7 +291,7 @@ export default function RegisterPage() {
                     {/* 2. Date of Birth (Day / Month / Year dropdowns matching Mobile DobDropdownPicker) */}
                     <div>
                       <label className="block text-xs font-bold mb-1 text-[#0F172A] dark:text-slate-200">
-                        Date of Birth
+                        {t('auth.dob')}
                       </label>
                       <div className="grid grid-cols-3 gap-2">
                         <select
@@ -339,7 +344,7 @@ export default function RegisterPage() {
                     {/* 3. Phone Number with inline Country Flag & Dial Code matching Mobile PhoneNumberInput */}
                     <div>
                       <label className="block text-xs font-bold mb-1 text-[#0F172A] dark:text-slate-200">
-                        Phone Number
+                        {t('auth.phoneNumber')}
                       </label>
                       <div className="flex items-center h-11 rounded-2xl border border-slate-200 dark:border-[#2A2D35] bg-[#F8FAFC] dark:bg-[#121316] overflow-hidden focus-within:ring-2 focus-within:ring-[#0F172A]/20 dark:focus-within:ring-white/25">
                         <select
@@ -369,7 +374,7 @@ export default function RegisterPage() {
                     {/* 4. Email Address */}
                     <div>
                       <label className="block text-xs font-bold mb-1 text-[#0F172A] dark:text-slate-200">
-                        Email Address
+                        {t('auth.emailLabel')}
                       </label>
                       <input
                         data-testid="web-register-email-input"
@@ -384,7 +389,7 @@ export default function RegisterPage() {
                     {/* 5. Password + 3-Rule Live Strength Checklist */}
                     <div>
                       <label className="block text-xs font-bold mb-1 text-[#0F172A] dark:text-slate-200">
-                        Password
+                        {t('auth.passwordLabel')}
                       </label>
                       <div className="relative">
                         <input
@@ -392,7 +397,7 @@ export default function RegisterPage() {
                           type={showPass ? 'text' : 'password'}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Enter your password (e.g. ••••••••)"
+                          placeholder={t('auth.passwordPlaceholder')}
                           className={`${inputClass} pr-10`}
                         />
                         <button
@@ -407,9 +412,9 @@ export default function RegisterPage() {
 
                       <div className="mt-2 space-y-1 pl-0.5">
                         {[
-                          { met: hasLength, label: 'At least 8 characters' },
-                          { met: hasUppercase, label: 'At least 1 uppercase letter' },
-                          { met: hasSpecial, label: 'At least 1 special character' },
+                          { met: hasLength, label: t('auth.pwRuleLen') },
+                          { met: hasUppercase, label: t('auth.pwRuleUpper') },
+                          { met: hasSpecial, label: t('auth.pwRuleSpecial') },
                         ].map((rule) => (
                           <div
                             key={rule.label}
@@ -433,7 +438,7 @@ export default function RegisterPage() {
                     {/* 6. Confirm Password */}
                     <div>
                       <label className="block text-xs font-bold mb-1 text-[#0F172A] dark:text-slate-200">
-                        Confirm Password
+                        {t('auth.confirmPassword')}
                       </label>
                       <div className="relative">
                         <input
@@ -441,7 +446,7 @@ export default function RegisterPage() {
                           type={showConfirmPass ? 'text' : 'password'}
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          placeholder="Re-enter to confirm (e.g. ••••••••)"
+                          placeholder={t('auth.confirmPlaceholder')}
                           className={`${inputClass} pr-10`}
                         />
                         <button
@@ -465,7 +470,7 @@ export default function RegisterPage() {
                       disabled={isLoading}
                       className="w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 disabled:opacity-60 transition mt-1"
                     >
-                      {isLoading ? 'Sending OTP...' : 'Sign Up'}
+                      {isLoading ? 'Sending OTP...' : t('auth.signUp')}
                     </button>
                   </form>
 
@@ -473,7 +478,7 @@ export default function RegisterPage() {
                   <div className="flex items-center gap-3 py-0.5">
                     <div className="h-px flex-1 bg-slate-200 dark:bg-[#2A2D35]" />
                     <span className="text-[11px] font-semibold text-slate-500">
-                      or continue with
+                      {t('auth.orContinue')}
                     </span>
                     <div className="h-px flex-1 bg-slate-200 dark:bg-[#2A2D35]" />
                   </div>
@@ -485,16 +490,16 @@ export default function RegisterPage() {
                     className="w-full h-11 rounded-2xl border border-slate-200 dark:border-[#2A2D35] bg-[#F8FAFC] dark:bg-[#121316] font-bold text-[13px] text-[#1E293B] dark:text-white flex items-center justify-center gap-2 hover:bg-slate-100 dark:hover:bg-[#24262C] transition"
                   >
                     <span className="font-black text-sm text-[#EA4335]">G</span>
-                    <span>Continue with Google</span>
+                    <span>{t('auth.googleContinue')}</span>
                   </button>
 
                   <p className="pt-1 text-center text-xs text-slate-500 dark:text-slate-400">
-                    Already have an account?{' '}
+                    {t('auth.haveAccount')}{' '}
                     <Link
                       to="/login"
                       className="font-extrabold text-[#0F172A] dark:text-white hover:underline"
                     >
-                      Login
+                      {t('auth.loginBtn')}
                     </Link>
                   </p>
                 </>
@@ -506,20 +511,20 @@ export default function RegisterPage() {
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#0F172A] dark:hover:text-white"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    Back to Details
+                    {t('auth.backToDetails')}
                   </button>
 
                   <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-4 space-y-2">
                     <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Firebase Verification Link Sent</span>
+                      <span>{t('auth.firebaseSentTitle')}</span>
                     </div>
                     <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
-                      We sent a real verification email to <strong>{email.trim()}</strong>.
+                      <strong>{email.trim()}</strong>
                       <br />
-                      1. Open your inbox (or Spam folder) and click the Firebase link.
+                      {t('otp.firebaseStep1')}
                       <br />
-                      2. Come back here and click the button below to finish creating your account.
+                      {t('otp.firebaseStep2')}
                     </p>
                   </div>
 
@@ -536,7 +541,7 @@ export default function RegisterPage() {
                     disabled={isLoading}
                     className="w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 disabled:opacity-60 transition"
                   >
-                    {isLoading ? 'Verifying...' : "I've Verified My Email"}
+                    {isLoading ? 'Verifying...' : t('auth.iveVerifiedEmail')}
                   </button>
 
                   <button
@@ -545,7 +550,7 @@ export default function RegisterPage() {
                     disabled={isLoading}
                     className="w-full h-10 rounded-2xl border border-slate-200 dark:border-[#2A2D35] text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2028] transition"
                   >
-                    Resend Verification Link
+                    {t('auth.resendVerificationLink')}
                   </button>
                 </div>
               ) : (
@@ -556,7 +561,7 @@ export default function RegisterPage() {
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#0F172A] dark:hover:text-white"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    Back to Details
+                    {t('auth.backToDetails')}
                   </button>
 
                   <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3.5 flex items-center justify-between gap-2">
@@ -592,7 +597,7 @@ export default function RegisterPage() {
                     disabled={isLoading}
                     className="w-full h-12 rounded-[18px] bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] font-extrabold text-sm hover:opacity-90 disabled:opacity-60 transition"
                   >
-                    {isLoading ? 'Creating account...' : 'Verify & Create Account'}
+                    {isLoading ? 'Creating account...' : t('auth.verifyCreateBtn')}
                   </button>
                 </form>
               )}

@@ -51,11 +51,11 @@ describe('TDD RED (TD-118): Strict VIEWER RBAC & Real-Time WebSocket Trip Sync',
       });
     tripId = createRes.body.data.itinerary.id || createRes.body.data.itinerary._id;
 
-    // Invite & accept viewer
+    // Invite & accept USER collaborator
     await request(app)
       .post(`/api/v1/itineraries/${tripId}/collaborators`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ email: viewer.email, role: 'VIEWER' });
+      .send({ email: viewer.email, role: 'USER' });
 
     await request(app)
       .patch(`/api/v1/itineraries/${tripId}/collaborators/${viewer.id}/status`)
@@ -70,8 +70,8 @@ describe('TDD RED (TD-118): Strict VIEWER RBAC & Real-Time WebSocket Trip Sync',
     ownerPackingItemId = addPackRes.body.data.id;
   });
 
-  test('RED-TD118-BE-01: VIEWER can read trip & packing list, but is strictly blocked (403) from renaming, editing packing, editing stops, or uploading memories', async () => {
-    // 1. Viewer CAN read trip and packing list
+  test('RED-TD118-BE-01: USER can read trip, packing list, and add stop photos, but is strictly blocked (403) from renaming, modifying packing unassigned to self, or editing stops', async () => {
+    // 1. USER CAN read trip and packing list
     const readTripRes = await request(app)
       .get(`/api/v1/itineraries/${tripId}`)
       .set('Authorization', `Bearer ${viewerToken}`);
@@ -83,45 +83,45 @@ describe('TDD RED (TD-118): Strict VIEWER RBAC & Real-Time WebSocket Trip Sync',
     expect(readPackRes.status).toBe(200);
     expect(readPackRes.body.data).toHaveLength(1);
 
-    // 2. Viewer CANNOT rename trip
+    // 2. USER CANNOT rename trip
     const renameRes = await request(app)
       .patch(`/api/v1/itineraries/${tripId}`)
       .set('Authorization', `Bearer ${viewerToken}`)
       .send({ title: 'Hacked Title' });
     expect(renameRes.status).toBe(403);
 
-    // 3. Viewer CANNOT add packing item
+    // 3. USER CANNOT add packing item
     const addPackRes = await request(app)
       .post(`/api/v1/itineraries/${tripId}/packing-list`)
       .set('Authorization', `Bearer ${viewerToken}`)
       .send({ title: 'Unauthorized Item', category: 'General' });
     expect(addPackRes.status).toBe(403);
 
-    // 4. Viewer CANNOT toggle packing item
+    // 4. USER CANNOT toggle packing item assigned only to Owner Duc
     const togglePackRes = await request(app)
       .patch(`/api/v1/itineraries/${tripId}/packing-list/${ownerPackingItemId}/toggle`)
       .set('Authorization', `Bearer ${viewerToken}`);
     expect(togglePackRes.status).toBe(403);
 
-    // 5. Viewer CANNOT delete packing item
+    // 5. USER CANNOT delete packing item
     const deletePackRes = await request(app)
       .delete(`/api/v1/itineraries/${tripId}/packing-list/${ownerPackingItemId}`)
       .set('Authorization', `Bearer ${viewerToken}`);
     expect(deletePackRes.status).toBe(403);
 
-    // 6. Viewer CANNOT edit stops
+    // 6. USER CANNOT edit stops
     const editStopRes = await request(app)
       .patch(`/api/v1/itineraries/${tripId}/days/1/edit`)
       .set('Authorization', `Bearer ${viewerToken}`)
       .send({ action: 'REMOVE', targetStopId: 'stop-rbac-1' });
     expect(editStopRes.status).toBe(403);
 
-    // 7. Viewer CANNOT add trip memory photo
+    // 7. USER CAN add trip memory photo; stranger is blocked (403)
     const memRes = await request(app)
       .post(`/api/v1/trips/${tripId}/memories`)
       .set('Authorization', `Bearer ${viewerToken}`)
-      .send({ note: 'Viewer trying to add photo', stopId: 'stop-rbac-1' });
-    expect(memRes.status).toBe(403);
+      .send({ note: 'Squad member check-in photo', stopId: 'stop-rbac-1' });
+    expect(memRes.status).toBe(201);
   });
 
   test('RED-TD118-BE-02: Real-time Socket.IO pushes chat:message and trip:updated (MEMORY_ADDED & PACKING_UPDATED) instantaneously across squad devices', async () => {

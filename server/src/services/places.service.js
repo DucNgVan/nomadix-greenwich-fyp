@@ -18,6 +18,51 @@ function normPlaceTitle(val) {
     .trim();
 }
 
+function fallbackImageForCategory(category = '') {
+  const c = String(category || '').toLowerCase();
+  if (c.includes('restaurant') || c.includes('food') || c.includes('meal')) {
+    return 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80';
+  }
+  if (c.includes('drink') || c.includes('cafe') || c.includes('coffee')) {
+    return 'https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=80';
+  }
+  if (c.includes('beach') || c.includes('coast')) {
+    return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80';
+  }
+  if (c.includes('nature') || c.includes('park')) {
+    return 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80';
+  }
+  if (c.includes('museum') || c.includes('culture')) {
+    return 'https://images.unsplash.com/photo-1555921015-5532091f6026?w=800&q=80';
+  }
+  return 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80';
+}
+
+function defaultCostForCategory(category = '', isHotelMeal = false) {
+  if (isHotelMeal) return 0;
+  const c = String(category || '').toLowerCase();
+  if (c.includes('restaurant') || c.includes('food')) return 150000;
+  if (c.includes('drink') || c.includes('cafe') || c.includes('coffee')) return 60000;
+  if (c.includes('beach') || c.includes('park') || c.includes('nature')) return 0;
+  if (c.includes('museum') || c.includes('temple') || c.includes('culture')) return 60000;
+  return 80000;
+}
+
+function enrichPlaceVisualsAndCost(place) {
+  if (!place || typeof place !== 'object') return place;
+  const img = String(place.image || place.imageUrl || place.photoUrl || '').trim();
+  const resolvedImg = /^https?:\/\//i.test(img) ? img : fallbackImageForCategory(place.category || place.categoryName);
+  const rawCost = place.estimatedCost ?? place.estimatedCostVnd ?? place.cost;
+  const hasCost = rawCost !== undefined && rawCost !== null && Number.isFinite(Number(rawCost));
+  const resolvedCost = hasCost ? Math.max(0, Number(rawCost)) : defaultCostForCategory(place.category || place.categoryName);
+  return {
+    ...place,
+    image: resolvedImg,
+    imageUrl: resolvedImg,
+    estimatedCost: resolvedCost,
+  };
+}
+
 class PlacesService {
   constructor(options = {}) {
     this.provider = options.provider || new PlacesProvider();
@@ -69,12 +114,24 @@ class PlacesService {
   async searchPlaces({ city = 'Da Nang', category = 'all', query = '' } = {}) {
     const c = city.toLowerCase().trim();
     const cat = (category || 'all').toLowerCase().trim();
-    const cacheKey = `nomadix:v2:places:${c}:${cat}`;
+    const cacheKey = `nomadix:v3:places:${c}:${cat}`;
 
     const filterAndSort = (list) => {
       let filtered = (Array.isArray(list) ? list : []).filter(
         (p) => p?.name && !GENERIC_PLACE_FILTER.test(String(p.name))
       );
+      if (cat && cat !== 'all') {
+        filtered = filtered.filter((p) => {
+          const pCat = `${p.category || ''} ${p.categoryName || ''}`.toLowerCase();
+          if (cat === 'landmark' || cat === 'sights') {
+            return /sight|landmark|monument|temple|bridge|tower|palace|pagoda|museum/.test(pCat);
+          }
+          if (cat === 'food' || cat === 'restaurant') {
+            return /food|restaurant|drink|cafe|coffee|bakery|dining/.test(pCat);
+          }
+          return pCat.includes(cat);
+        });
+      }
       const qLower = query && query.trim() !== '' ? query.toLowerCase().trim() : '';
       if (qLower) {
         filtered = filtered.filter(
@@ -83,7 +140,7 @@ class PlacesService {
             (p.address && p.address.toLowerCase().includes(qLower))
         );
       }
-      return filtered;
+      return filtered.map(enrichPlaceVisualsAndCost);
     };
 
     // 1. Check Cache
@@ -113,15 +170,26 @@ class PlacesService {
       query: '', // fetch complete category dataset for effective caching
     });
 
-    const merged = [];
-    const seenNames = new Set();
+    const mergedByKey = new Map();
     for (const item of [...curatedHits, ...googleHits, ...(Array.isArray(providerPlaces) ? providerPlaces : [])]) {
       const name = String(item?.name || '').trim();
       const k = normPlaceTitle(name);
-      if (!name || !k || seenNames.has(k) || GENERIC_PLACE_FILTER.test(name)) continue;
-      seenNames.add(k);
-      merged.push(item);
+      if (!name || !k || GENERIC_PLACE_FILTER.test(name)) continue;
+      if (mergedByKey.has(k)) {
+        // Enrich existing entry if curated hit lacked image/cost/description present on secondary hit
+        const prev = mergedByKey.get(k);
+        const secondaryImg = item.image || item.imageUrl || item.photoUrl;
+        if (!prev.image && secondaryImg) prev.image = secondaryImg;
+        if (!prev.imageUrl && secondaryImg) prev.imageUrl = secondaryImg;
+        if ((prev.estimatedCost === undefined || prev.estimatedCost === null) && Number.isFinite(Number(item.estimatedCost))) {
+          prev.estimatedCost = Number(item.estimatedCost);
+        }
+        if (!prev.address && item.address) prev.address = item.address;
+        continue;
+      }
+      mergedByKey.set(k, { ...item });
     }
+    const merged = Array.from(mergedByKey.values()).map(enrichPlaceVisualsAndCost);
 
     // Rank Google-Maps-branded & high-rated (>= 4.2) venues consistently across Web & Mobile
     merged.sort((a, b) => {
@@ -171,7 +239,7 @@ class PlacesService {
           ? 'COMMUNITY_UGC'
           : 'ON_DEMAND_CACHED';
       return {
-        places: localCombined,
+        places: localCombined.map(enrichPlaceVisualsAndCost),
         meta: {
           tierUsed: primaryTier,
           externalApiCalled: false,
@@ -209,7 +277,7 @@ class PlacesService {
       )
     );
     tagged.forEach(registerPlace);
-    const finalPlaces = Array.from(mergedByKey.values());
+    const finalPlaces = Array.from(mergedByKey.values()).map(enrichPlaceVisualsAndCost);
 
     return {
       places: finalPlaces,

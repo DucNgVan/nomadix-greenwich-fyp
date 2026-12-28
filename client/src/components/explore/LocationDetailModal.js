@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../stores/theme.store';
-import { usePlacesStore } from '../../stores/places.store';
+import { usePlacesStore, resolveMobileSpotImage } from '../../stores/places.store';
+import { useT, translateLocateCategory } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 
 function normalizeKey(name, city) {
@@ -31,6 +32,7 @@ export default function LocationDetailModal({
   target = null,
   onClose,
 }) {
+  const { t } = useT();
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
   const favoritePlaces = usePlacesStore((s) => s.favoritePlaces) || [];
@@ -85,18 +87,17 @@ export default function LocationDetailModal({
     image: target.image || target.fallbackPhotoUri || target.photoUri || null,
   };
 
+  const fallbackImg = resolveMobileSpotImage(place);
   const photos =
     Array.isArray(resolved?.photos) && resolved.photos.length > 0
       ? resolved.photos
-      : target.image || target.fallbackPhotoUri || target.photoUri
-      ? [
+      : [
           {
-            url: target.image || target.fallbackPhotoUri || target.photoUri,
+            url: target.image || target.fallbackPhotoUri || target.photoUri || fallbackImg,
             source: 'LOCATE',
             provider: 'Traveler Reference',
           },
-        ]
-      : [];
+        ];
 
   const placeKey = place.placeKey || normalizeKey(place.name, place.city);
   const isFavorited = favoritePlaces.some(
@@ -131,7 +132,7 @@ export default function LocationDetailModal({
             <LucideIcon name="arrow-left" size={18} color={textColor} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: textColor }]} numberOfLines={1}>
-            Location Details
+            {t('locateModal.detailsTitle')}
           </Text>
           <TouchableOpacity
             testID="location-favorite-btn"
@@ -160,7 +161,7 @@ export default function LocationDetailModal({
             <View style={[styles.loadingBox, { backgroundColor: cardBg, borderColor }]}>
               <ActivityIndicator size="small" color="#0B7A75" />
               <Text style={{ fontSize: 12.5, fontWeight: '700', color: textMuted }}>
-                Resolving community &amp; Locate photos...
+                {t('locateModal.loadingPhotos')}
               </Text>
             </View>
           ) : photos.length > 0 ? (
@@ -188,7 +189,7 @@ export default function LocationDetailModal({
                     >
                       <LucideIcon name={isCommunity ? 'camera' : 'compass'} size={11} color="#FFFFFF" />
                       <Text style={styles.originBadgeText}>
-                        {isCommunity ? 'Community Photo' : 'Locate Photo'}
+                        {isCommunity ? t('locateModal.communityPhoto') : t('locateModal.locatePhoto')}
                       </Text>
                     </View>
                   </View>
@@ -199,7 +200,7 @@ export default function LocationDetailModal({
             <View style={[styles.loadingBox, { backgroundColor: cardBg, borderColor }]}>
               <LucideIcon name="map-pin" size={26} color={textMuted} />
               <Text style={{ fontSize: 12.5, fontWeight: '600', color: textMuted }}>
-                No photos indexed yet for this location
+                {t('locateModal.noPhotos')}
               </Text>
             </View>
           )}
@@ -208,7 +209,7 @@ export default function LocationDetailModal({
           <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
             <View style={styles.pillRow}>
               <View style={styles.catPill}>
-                <Text style={styles.catPillText}>{String(place.category || 'Sights').toUpperCase()}</Text>
+                <Text style={styles.catPillText}>{translateLocateCategory(place.category, t).toUpperCase()}</Text>
               </View>
               <View style={styles.ratingPill}>
                 <LucideIcon name="star" size={12} color="#F59E0B" />
@@ -240,7 +241,7 @@ export default function LocationDetailModal({
 
             {Array.isArray(place.signatureDishes) && place.signatureDishes.length > 0 && (
               <View style={styles.dishesWrap}>
-                <Text style={[styles.dishesTitle, { color: textMuted }]}>LOCAL HIGHLIGHTS</Text>
+                <Text style={[styles.dishesTitle, { color: textMuted }]}>{t('locateModal.localHighlights')}</Text>
                 <View style={styles.dishesRow}>
                   {place.signatureDishes.map((dish) => (
                     <View
@@ -269,7 +270,7 @@ export default function LocationDetailModal({
             >
               <LucideIcon name="heart" size={16} color="#FFFFFF" />
               <Text style={styles.primaryCtaText}>
-                {isFavorited ? 'Saved in Favorites' : 'Save Location to Favorites'}
+                {isFavorited ? t('locateModal.saved') : t('locateModal.favorite')}
               </Text>
             </TouchableOpacity>
           </View>

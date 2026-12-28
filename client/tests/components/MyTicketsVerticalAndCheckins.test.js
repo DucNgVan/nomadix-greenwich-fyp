@@ -139,17 +139,8 @@ describe('TDD RED: MyTicketsModal Vertical Stack (No Horizontal Selector) & Mobi
 
       await useItineraryStore.getState().toggleStopCompleted('trip-chk-mob', 1, 's1', true);
       expect(apiClient.patch).toHaveBeenCalledWith(
-        '/itineraries/trip-chk-mob',
-        expect.objectContaining({
-          days: expect.arrayContaining([
-            expect.objectContaining({
-              dayNumber: 1,
-              items: expect.arrayContaining([
-                expect.objectContaining({ id: 's1', completed: true }),
-              ]),
-            }),
-          ]),
-        })
+        '/itineraries/trip-chk-mob/stops/s1/toggle',
+        { dayNumber: 1, completed: true }
       );
       await waitFor(() => expect(fetchProfileMock).toHaveBeenCalled());
     } finally {

@@ -31,6 +31,7 @@ import {
 import { TripItinerary } from '../../stores/itinerary.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useBookingStore } from '../../stores/booking.store';
+import { useT } from '../../stores/language.store';
 import {
   buildLinkedBookingsPayload,
   computeTripEndDate,
@@ -105,6 +106,7 @@ function getDefaultStartDate(): string {
 }
 
 export default function TripWizardModal({ visible, onClose, onCreated, onNavigateBooking }: Props) {
+  const { t } = useT();
   const inRouter = useInRouterContext();
   const routerNavigateRef = useRef<((path: string) => void) | null>(null);
   const isGuest = useAuthStore((s) => Boolean(s.isGuest));
@@ -157,7 +159,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
   const [spotCategoryFilter, setSpotCategoryFilter] = useState<string>('All');
   const [gallerySpot, setGallerySpot] = useState<WebCuratedSpot | null>(null);
   const [companionEmail, setCompanionEmail] = useState('');
-  const [companionRole, setCompanionRole] = useState<'EDITOR' | 'VIEWER'>('EDITOR');
+  const [companionRole] = useState<'USER'>('USER');
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [originAirport, setOriginAirport] = useState('SGN');
   const [includeMatchedArrivalFlight, setIncludeMatchedArrivalFlight] = useState(true);
@@ -220,7 +222,6 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
       setSpotCategoryFilter('All');
       setGallerySpot(null);
       setCompanionEmail('');
-      setCompanionRole('EDITOR');
       setWizardError(null);
       setOriginAirport('SGN');
       setIncludeMatchedArrivalFlight(true);
@@ -242,30 +243,38 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
   // Sync live global city suggestions whenever user types or filters country in Step 1
   useEffect(() => {
     if (!visible || step !== 1) return undefined;
+    let cancelled = false;
     const q = city.trim();
     const countryParam = selectedCountryFilter || undefined;
     if (!q && !countryParam) {
       Promise.resolve(searchGlobalCities('')).then((list) => {
-        if (Array.isArray(list)) setCitySuggestions(list);
+        if (!cancelled && Array.isArray(list)) setCitySuggestions(list);
       });
-      return undefined;
+      return () => {
+        cancelled = true;
+      };
     }
 
     const run = () => {
       Promise.resolve(
         countryParam ? searchGlobalCities(q, 20, countryParam) : searchGlobalCities(q)
       ).then((list) => {
-        if (Array.isArray(list)) setCitySuggestions(list);
+        if (!cancelled && Array.isArray(list)) setCitySuggestions(list);
       });
     };
 
     if (import.meta.env.MODE === 'test') {
       run();
-      return undefined;
+      return () => {
+        cancelled = true;
+      };
     }
 
     const timer = window.setTimeout(run, 240);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [city, selectedCountryFilter, visible, step, searchGlobalCities]);
 
   const displayedCities = citySuggestions.length > 0 ? citySuggestions : cities;
@@ -513,9 +522,9 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-              5-Step AI Trip Wizard · Worldwide Coverage
+              {t('wizard.eyebrow')}
             </p>
-            <h2 className="text-xl font-extrabold">Build a Multi-Agent Itinerary</h2>
+            <h2 className="text-xl font-extrabold">{t('wizard.title')}</h2>
           </div>
           <button
             type="button"
@@ -531,7 +540,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             data-testid="web-guest-login-notice"
             className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs font-bold text-amber-900 dark:text-amber-200"
           >
-            Guest mode is read-only for itineraries. Sign in with an account to generate and save AI plans.
+            {t('wizard.guestNotice')}
           </div>
         )}
 
@@ -543,7 +552,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
 
         {/* Step Indicator */}
         <div className="grid grid-cols-5 gap-1.5 text-[10px] font-extrabold">
-          {['1. Destination', '2. Stay', '3. Pace & Squad', '4. Spots', '5. Launch'].map(
+          {[t('wizard.stepDest'), t('wizard.stepStay'), t('wizard.stepPace'), t('wizard.stepSpots'), t('wizard.stepLaunch')].map(
             (label, idx) => {
               const num = idx + 1;
               return (
@@ -568,10 +577,11 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
 
         {step === 1 && (
           <div className="space-y-3.5">
+            <h3 className="text-sm font-black text-[#0E1B2C] dark:text-white">{t('wizard.whereHeading')}</h3>
             <div className="relative">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label className="text-xs font-bold flex items-center gap-1">
-                  <Globe className="w-3.5 h-3.5 text-[#0B7A75]" /> Destination City (135,000+ cities worldwide)
+                  <Globe className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('wizard.destLabel')}
                 </label>
                 {supportedCountries.length > 0 && (
                   <select
@@ -583,7 +593,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                     }}
                     className="h-7 px-2 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-[11px] font-bold"
                   >
-                    <option value="">🌍 All Countries ({supportedCountries.length})</option>
+                    <option value="">🌍 {t('wizard.allCountries')} ({supportedCountries.length})</option>
                     {supportedCountries.map((ct) => (
                       <option key={ct.code} value={ct.code}>
                         {ct.flag} {ct.name}
@@ -605,7 +615,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                     setCityCoords(null);
                     setShowCityDropdown(true);
                   }}
-                  placeholder="Search any city worldwide (Da Nang, Reykjavik, Lisbon, Bali, Cusco...)"
+                  placeholder={t('wizard.searchCityPlaceholder')}
                   className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-sm font-bold"
                 />
               </div>
@@ -670,7 +680,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold mb-1 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#0B7A75]" /> Start Date
+                  <Calendar className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('wizard.startDate')}
                 </label>
                 <input
                   type="date"
@@ -680,7 +690,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">Duration (Days)</label>
+                <label className="block text-xs font-bold mb-1">{t('wizard.durationDays')}</label>
                 <select
                   value={daysCount}
                   onChange={(e) => setDaysCount(Number(e.target.value))}
@@ -696,12 +706,12 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">Custom Trip Title (Optional)</label>
+                <label className="block text-xs font-bold mb-1">{t('wizard.customTitle')}</label>
                 <input
                   type="text"
                   value={tripName}
                   onChange={(e) => setTripName(e.target.value)}
-                  placeholder="e.g. Summer Coast Squad 2027"
+                  placeholder={t('wizard.customTitlePlaceholder')}
                   className="w-full h-10 px-3.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
                 />
               </div>
@@ -709,9 +719,9 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
               <div className="pt-1">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B7A75]">
-                    Trending Picks Worldwide
+                    {t('wizard.trendingWorld')}
                   </span>
-                  <span className="text-[10px] text-slate-400">1-Tap Select</span>
+                  <span className="text-[10px] text-slate-400">{t('wizard.oneTapSelect')}</span>
                 </div>
                 <div
                   data-testid="web-wizard-trending-list"
@@ -977,10 +987,10 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             {stayMode !== 'skip' && (
               <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2">
                 <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
-                  Does your stay include daily breakfast?
+                  {t('wizard.stayBreakfastQuestion')}
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  We ensure 3 meals every day — eating breakfast at your hotel or scheduling authentic morning spots nearby.
+                  {t('wizard.stayBreakfastDesc')}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -993,7 +1003,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
                     }`}
                   >
-                    Yes, Eat at Hotel
+                    {t('wizard.breakfastYes')}
                   </button>
                   <button
                     type="button"
@@ -1005,7 +1015,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
                     }`}
                   >
-                    No, Plan Local Breakfast
+                    {t('wizard.breakfastNo')}
                   </button>
                 </div>
               </div>
@@ -1018,7 +1028,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold mb-1.5 flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-[#0B7A75]" /> Travel Style
+                  <Users className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('wizard.travelStyle')}
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(['solo', 'group'] as const).map((m) => (
@@ -1036,14 +1046,14 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                           : 'border-[#E3E6E0] dark:border-[#2A2D35]'
                       }`}
                     >
-                      {m}
+                      {m === 'solo' ? t('wizard.solo') : t('wizard.group')}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1.5 flex items-center gap-1">
-                  <Wallet className="w-3.5 h-3.5 text-[#0B7A75]" /> Budget / Person (VND)
+                  <Wallet className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('wizard.budgetPerPerson')}
                 </label>
                 <input
                   type="number"
@@ -1058,7 +1068,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
 
             <div>
               <label className="block text-xs font-bold mb-2 flex items-center gap-1">
-                <Gauge className="w-3.5 h-3.5 text-[#0B7A75]" /> Trip Pace
+                <Gauge className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('wizard.tripPace')}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {(['RELAXED', 'BALANCED', 'PACKED'] as const).map((p) => (
@@ -1079,7 +1089,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             </div>
 
             <div>
-              <label className="block text-xs font-bold mb-2">Interests &amp; Vibes</label>
+              <label className="block text-xs font-bold mb-2">{t('wizard.vibesLabel')}</label>
               <div className="flex flex-wrap gap-1.5">
                 {VIBE_OPTIONS.map((v) => {
                   const active = vibes.includes(v.id);
@@ -1104,7 +1114,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold mb-1">Travelers</label>
+                <label className="block text-xs font-bold mb-1">{t('wizard.travelers')}</label>
                 <input
                   type="number"
                   min={1}
@@ -1115,26 +1125,26 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">Fixed Anchor Points (optional)</label>
+                <label className="block text-xs font-bold mb-1">{t('wizard.anchorsLabel')}</label>
                 <input
                   type="text"
                   value={anchorText}
                   onChange={(e) => setAnchorText(e.target.value)}
-                  placeholder="e.g. Check-in 14:00, Dragon Bridge 20:00"
+                  placeholder={t('wizard.anchorsPlaceholder')}
                   className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
                 />
               </div>
             </div>
             <div>
               <label className="block text-xs font-bold mb-1">
-                Strict Preferences &amp; Constraints (dietary, mobility, vibe notes)
+                {t('wizard.constraintsLabel')}
               </label>
               <input
                 type="text"
                 data-testid="web-wizard-preferences-input"
                 value={preferencesNote}
                 onChange={(e) => setPreferencesNote(e.target.value)}
-                placeholder="e.g. Vegetarian only, no seafood, avoid steep stairs, love sunrise spots"
+                placeholder={t('wizard.constraintsPlaceholder')}
                 className="w-full h-10 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] text-xs"
               />
             </div>
@@ -1149,7 +1159,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                 className="rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/20 p-3 space-y-2"
               >
                 <div className="text-[11px] font-extrabold text-rose-700 dark:text-rose-300">
-                  Saved from Explore
+                  {t('wizard.savedFromExplore')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {favoritePlaces.map((fp) => {
@@ -1297,10 +1307,10 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             {stayMode !== 'skip' && (
               <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2">
                 <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
-                  Does your stay include daily breakfast?
+                  {t('wizard.stayBreakfastQuestion')}
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  We ensure 3 meals every day — eating breakfast at your hotel or scheduling authentic morning spots nearby.
+                  {t('wizard.stayBreakfastDesc')}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1313,7 +1323,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
                     }`}
                   >
-                    Yes, Eat at Hotel
+                    {t('wizard.breakfastYes')}
                   </button>
                   <button
                     type="button"
@@ -1325,7 +1335,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                         : 'border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21]'
                     }`}
                   >
-                    No, Plan Local Breakfast
+                    {t('wizard.breakfastNo')}
                   </button>
                 </div>
               </div>
@@ -1342,7 +1352,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
               <div className="bg-[#0E1B2C] text-white px-4 py-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-extrabold">
                   <Ticket className="w-4 h-4 text-[#34D399]" />
-                  <span>NOMADIX BOARDING PASS · AI EDITION</span>
+                  <span>{t('wizard.boardingHeader')}</span>
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-white/15 font-mono text-[10px] font-bold">
                   {daysCount}D · {pace}
@@ -1391,34 +1401,11 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             <div className="rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#0B7A75]" /> Squad Co-Planner Role
+                  <Users className="w-3.5 h-3.5 text-[#0B7A75]" /> {t('wizard.coPlannerRole')}
                 </span>
-                <div className="inline-flex rounded-lg bg-[#F5F6F2] dark:bg-[#121316] p-0.5 border border-[#E3E6E0] dark:border-[#2A2D35]">
-                  <button
-                    type="button"
-                    data-testid="web-wizard-role-editor"
-                    onClick={() => setCompanionRole('EDITOR')}
-                    className={`px-2.5 py-1 rounded-md text-[10.5px] font-extrabold transition ${
-                      companionRole === 'EDITOR'
-                        ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C]'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Editor
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="web-wizard-role-viewer"
-                    onClick={() => setCompanionRole('VIEWER')}
-                    className={`px-2.5 py-1 rounded-md text-[10.5px] font-extrabold transition ${
-                      companionRole === 'VIEWER'
-                        ? 'bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C]'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    Viewer
-                  </button>
-                </div>
+                <span className="px-2.5 py-1 rounded-md bg-[#0E1B2C] text-white dark:bg-white dark:text-[#0E1B2C] text-[10.5px] font-extrabold">
+                  {t('wizard.roleUser')}
+                </span>
               </div>
               <input
                 type="email"
@@ -1437,7 +1424,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
             onClick={() => (step > 1 ? setStep((s) => s - 1) : onClose())}
             className="px-4 h-10 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] text-xs font-bold"
           >
-            {step > 1 ? 'Back' : 'Cancel'}
+            {step > 1 ? t('wizard.back') : t('wizard.cancel')}
           </button>
           {step < 5 ? (
             <button
@@ -1446,7 +1433,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
               onClick={() => (step === 3 ? handleGoStep4() : setStep((s) => s + 1))}
               className="px-5 h-10 rounded-xl bg-[#0E1B2C] dark:bg-white text-white dark:text-[#0E1B2C] text-xs font-extrabold"
             >
-              Next Step
+              {t('wizard.nextStep')}
             </button>
           ) : (
             <button
@@ -1456,7 +1443,7 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
               className="px-5 h-10 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Generate with 5-Agent AI</span>
+              <span>{t('wizard.generateCta')}</span>
             </button>
           )}
         </div>

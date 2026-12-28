@@ -64,11 +64,116 @@ async function enrichCollaborators(collaborators = []) {
   );
 }
 
+function normalizeMemberRole(role) {
+  return String(role || '').toUpperCase() === 'OWNER' ? 'OWNER' : 'USER';
+}
+
+function normalizeNameKey(val) {
+  return String(val || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isOwnerCaller(trip, callerUserId) {
+  if (!callerUserId) return true;
+  if (trip?.ownerId && String(trip.ownerId) === String(callerUserId)) return true;
+  return Boolean(
+    trip?.collaborators?.some(
+      (c) =>
+        c &&
+        String(c.userId) === String(callerUserId) &&
+        c.status !== 'DECLINED' &&
+        String(c.role || '').toUpperCase() === 'OWNER'
+    )
+  );
+}
+
+function computeTripCompletionMetrics(days = []) {
+  const list = Array.isArray(days) ? days : [];
+  let total = 0;
+  let done = 0;
+  for (const d of list) {
+    for (const it of d?.items || []) {
+      if (!it) continue;
+      total += 1;
+      if (it.completed) done += 1;
+    }
+  }
+  const progressPercentage = total > 0 ? Math.round((done / total) * 100) : 0;
+  const allCompleted = total > 0 && done === total;
+  return { total, done, progressPercentage, allCompleted };
+}
+
+function isPackingItemAssignedToUser(item, callerUserId, callerProfile, trip) {
+  if (!item || !callerUserId) return false;
+  if (Array.isArray(item.assigneeIds) && item.assigneeIds.length > 0) {
+    return item.assigneeIds.some((id) => String(id) === String(callerUserId));
+  }
+
+  const rawTargets = [];
+  if (Array.isArray(item.assignees)) {
+    for (const a of item.assignees) rawTargets.push(String(a || ''));
+  }
+  if (typeof item.assignee === 'string' && item.assignee.trim()) {
+    for (const part of item.assignee.split(',')) rawTargets.push(part);
+  }
+  if (typeof item.assignedTo === 'string' && item.assignedTo.trim()) {
+    rawTargets.push(item.assignedTo);
+  }
+
+  const normalizedTargets = new Set(
+    rawTargets
+      .map(normalizeNameKey)
+      .filter((k) => k && k !== 'all squad' && k !== 'all' && k !== 'ca nhom')
+  );
+  if (normalizedTargets.size === 0) return false;
+
+  const callerCollab = (trip?.collaborators || []).find(
+    (c) => c && String(c.userId) === String(callerUserId)
+  );
+  const callerCandidates = [
+    callerProfile?.full_name,
+    callerProfile?.fullName,
+    callerProfile?.email,
+    callerCollab?.fullName,
+    callerCollab?.email,
+  ]
+    .map(normalizeNameKey)
+    .filter(Boolean);
+
+  return callerCandidates.some((cand) => normalizedTargets.has(cand));
+}
+
 function createHttpError(statusCode, code, message) {
   const err = new Error(message);
   err.statusCode = statusCode;
   err.code = code;
   return err;
+}
+
+const tripMutationQueues = new Map();
+
+async function withTripMutationLock(itineraryId, fn) {
+  const key = String(itineraryId || '');
+  const prev = tripMutationQueues.get(key) || Promise.resolve();
+  let releaseNext;
+  const current = new Promise((resolve) => {
+    releaseNext = resolve;
+  });
+  tripMutationQueues.set(key, current);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    releaseNext();
+    if (tripMutationQueues.get(key) === current) {
+      tripMutationQueues.delete(key);
+    }
+  }
 }
 
 class ItineraryService {
@@ -86,7 +191,8 @@ class ItineraryService {
         }
       }
     }
-    const collaborators = await enrichCollaborators(trip.collaborators || []);
+    const rawCollaborators = await enrichCollaborators(trip.collaborators || []);
+    const collaborators = rawCollaborators.map((c) => (c ? { ...c, role: normalizeMemberRole(c.role) } : c));
     const packingList = Array.isArray(trip.packingList) ? trip.packingList : [];
     return {
       ...trip,
@@ -98,22 +204,24 @@ class ItineraryService {
 
   assertSquadAccess(trip, callerUserId) {
     if (!callerUserId) return;
+    if (isOwnerCaller(trip, callerUserId)) return;
     const isMember = trip.collaborators?.some(
-      (c) => String(c.userId) === String(callerUserId) && c.status !== 'DECLINED'
+      (c) => c && String(c.userId) === String(callerUserId) && c.status !== 'DECLINED'
     );
     if (!isMember) {
       throw createHttpError(403, 'FORBIDDEN', 'Only squad members can access this trip resource');
     }
   }
 
-  assertEditorAccess(trip, callerUserId) {
+  assertOwnerAccess(trip, callerUserId, message = 'Only the trip OWNER can perform this action') {
     if (!callerUserId) return;
-    const member = trip.collaborators?.find(
-      (c) => String(c.userId) === String(callerUserId) && c.status !== 'DECLINED'
-    );
-    if (!member || (member.role !== 'OWNER' && member.role !== 'EDITOR')) {
-      throw createHttpError(403, 'FORBIDDEN', 'Viewers do not have permission to modify this trip');
+    if (!isOwnerCaller(trip, callerUserId)) {
+      throw createHttpError(403, 'FORBIDDEN', message);
     }
+  }
+
+  assertEditorAccess(trip, callerUserId) {
+    this.assertOwnerAccess(trip, callerUserId, 'Only the trip OWNER can modify this trip');
   }
 
   async createItinerary(userIdOrData, dataPayload) {
@@ -264,18 +372,16 @@ class ItineraryService {
     });
   }
 
-  async inviteCollaborator(itineraryId, callerUserId, { userId, email, role = 'VIEWER' }) {
+  async inviteCollaborator(itineraryId, callerUserId, { userId, email, role = 'USER' }) {
     const trip = await itineraryRepository.findById(itineraryId);
     if (!trip) {
       throw createHttpError(404, 'NOT_FOUND', 'Itinerary not found');
     }
 
-    // Verify caller role (must be OWNER or EDITOR)
-    const callerMember = trip.collaborators?.find(
-      (c) => String(c.userId) === String(callerUserId) && c.status !== 'DECLINED'
-    );
-    if (!callerMember || (callerMember.role !== 'OWNER' && callerMember.role !== 'EDITOR')) {
-      throw createHttpError(403, 'FORBIDDEN', 'Only OWNER or EDITOR can invite collaborators');
+    this.assertOwnerAccess(trip, callerUserId, 'Only OWNER can invite collaborators');
+    const resolvedRole = String(role || 'USER').toUpperCase();
+    if (resolvedRole !== 'USER') {
+      throw createHttpError(400, 'VALIDATION_ERROR', 'Role must be USER');
     }
 
     let targetUserId = userId ? String(userId) : null;
@@ -337,7 +443,7 @@ class ItineraryService {
       }
       nextCollaborators[existingIndex] = {
         ...nextCollaborators[existingIndex],
-        role,
+        role: resolvedRole,
         status: 'PENDING',
         joinSource: 'OWNER_INVITE',
         email: targetEmail || nextCollaborators[existingIndex].email || '',
@@ -350,7 +456,7 @@ class ItineraryService {
         email: targetEmail,
         fullName: targetFullName,
         avatarUrl: targetAvatarUrl,
-        role,
+        role: resolvedRole,
         status: 'PENDING',
         joinSource: 'OWNER_INVITE',
         joinedAt: new Date(),
@@ -520,7 +626,7 @@ class ItineraryService {
         email: userProfile?.email || '',
         fullName: userProfile?.full_name || '',
         avatarUrl: userProfile?.avatar_url || null,
-        role: 'EDITOR',
+        role: 'USER',
         status: 'PENDING',
         joinSource: 'JOIN_REQUEST',
         joinedAt: new Date(),
@@ -560,8 +666,8 @@ class ItineraryService {
   }
 
   async updateCollaboratorRole(itineraryId, callerUserId, targetUserId, role) {
-    if (role !== 'EDITOR' && role !== 'VIEWER') {
-      throw createHttpError(400, 'VALIDATION_ERROR', 'Role must be EDITOR or VIEWER');
+    if (String(role || '').toUpperCase() !== 'USER') {
+      throw createHttpError(400, 'VALIDATION_ERROR', 'Role must be USER');
     }
 
     const trip = await itineraryRepository.findById(itineraryId);
@@ -669,13 +775,7 @@ class ItineraryService {
       throw err;
     }
 
-    const callerMember = trip.collaborators?.find((c) => c.userId === callerUserId);
-    if (!callerMember || (callerMember.role !== 'OWNER' && callerMember.role !== 'EDITOR')) {
-      const err = new Error('Viewers do not have permission to edit itinerary items');
-      err.code = 'FORBIDDEN';
-      err.statusCode = 403;
-      throw err;
-    }
+    this.assertOwnerAccess(trip, callerUserId, 'Only the trip OWNER can edit itinerary items');
 
     const parsed = parseInt(dayNumber, 10);
     const day = trip.days.find((d) => d.dayNumber === parsed) || (parsed === 0 ? trip.days[0] : null);
@@ -733,13 +833,7 @@ class ItineraryService {
       throw err;
     }
 
-    const callerMember = trip.collaborators?.find((c) => c.userId === callerUserId);
-    if (!callerMember || (callerMember.role !== 'OWNER' && callerMember.role !== 'EDITOR')) {
-      const err = new Error('Viewers do not have permission to edit itinerary items');
-      err.code = 'FORBIDDEN';
-      err.statusCode = 403;
-      throw err;
-    }
+    this.assertOwnerAccess(trip, callerUserId, 'Only the trip OWNER can edit itinerary items');
 
     const parsed = parseInt(dayNumber, 10);
     const day = trip.days.find((d) => d.dayNumber === parsed) || (parsed === 0 ? trip.days[0] : null);
@@ -793,82 +887,152 @@ class ItineraryService {
   async updateItineraryMeta(
     itineraryId,
     callerUserId,
-    { title, status, progressPercentage, linkedBookings } = {}
+    { title, status, progressPercentage, linkedBookings, days } = {}
   ) {
-    const trip = await itineraryRepository.findById(itineraryId);
-    if (!trip) {
-      const err = new Error('Itinerary not found');
-      err.code = 'NOT_FOUND';
-      err.statusCode = 404;
-      throw err;
-    }
-
-    const callerMember = trip.collaborators?.find(
-      (c) => String(c.userId) === String(callerUserId) && c.status !== 'DECLINED'
-    );
-    if (!callerMember || (callerMember.role !== 'OWNER' && callerMember.role !== 'EDITOR')) {
-      const err = new Error('Only trip owners or editors can update trip details');
-      err.code = 'FORBIDDEN';
-      err.statusCode = 403;
-      throw err;
-    }
-
-    const patch = {};
-    if (title !== undefined) {
-      const cleanTitle = typeof title === 'string' ? title.trim() : '';
-      if (!cleanTitle || cleanTitle.length > 120) {
-        const err = new Error('Trip title must be between 1 and 120 characters');
-        err.code = 'INVALID_TITLE';
-        err.statusCode = 400;
+    return withTripMutationLock(itineraryId, async () => {
+      const trip = await itineraryRepository.findById(itineraryId);
+      if (!trip) {
+        const err = new Error('Itinerary not found');
+        err.code = 'NOT_FOUND';
+        err.statusCode = 404;
         throw err;
       }
-      patch.title = cleanTitle;
-    }
 
-    if (status !== undefined) {
-      const allowed = new Set(['Ready', 'LIVE', 'Draft', 'COMPLETED']);
-      if (!allowed.has(status)) {
-        const err = new Error('Invalid trip status');
-        err.code = 'INVALID_STATUS';
-        err.statusCode = 400;
-        throw err;
+      this.assertOwnerAccess(trip, callerUserId, 'Only trip OWNER can update trip details or stop completion');
+
+      const patch = {};
+      if (title !== undefined) {
+        const cleanTitle = typeof title === 'string' ? title.trim() : '';
+        if (!cleanTitle || cleanTitle.length > 120) {
+          const err = new Error('Trip title must be between 1 and 120 characters');
+          err.code = 'INVALID_TITLE';
+          err.statusCode = 400;
+          throw err;
+        }
+        patch.title = cleanTitle;
       }
-      patch.status = status;
-      if (status === 'COMPLETED') {
-        patch.completedAt = new Date().toISOString();
-        if (progressPercentage === undefined) patch.progressPercentage = 100;
+
+      if (Array.isArray(days)) {
+        patch.days = days;
+        const metrics = computeTripCompletionMetrics(days);
+        if (progressPercentage === undefined) {
+          patch.progressPercentage = metrics.progressPercentage;
+        }
+        if (metrics.allCompleted && status === undefined) {
+          patch.status = 'COMPLETED';
+          patch.completedAt = trip.completedAt || new Date().toISOString();
+        }
       }
-    }
 
-    if (progressPercentage !== undefined) {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(progressPercentage) || 0)));
-      patch.progressPercentage = pct;
-    }
+      if (status !== undefined) {
+        const allowed = new Set(['Ready', 'LIVE', 'Draft', 'COMPLETED', 'ACTIVE']);
+        if (!allowed.has(status)) {
+          const err = new Error('Invalid trip status');
+          err.code = 'INVALID_STATUS';
+          err.statusCode = 400;
+          throw err;
+        }
+        patch.status = status;
+        if (status === 'COMPLETED') {
+          patch.completedAt = new Date().toISOString();
+          if (progressPercentage === undefined && !Array.isArray(days)) patch.progressPercentage = 100;
+        }
+      }
 
-    if (linkedBookings !== undefined) {
-      patch.linkedBookings =
-        linkedBookings && typeof linkedBookings === 'object'
-          ? {
-              ...(trip.linkedBookings && typeof trip.linkedBookings === 'object'
-                ? trip.linkedBookings
-                : {}),
-              ...linkedBookings,
-            }
-          : null;
-    }
+      if (progressPercentage !== undefined) {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(progressPercentage) || 0)));
+        patch.progressPercentage = pct;
+      }
 
-    if (Object.keys(patch).length === 0) {
-      return trip;
-    }
+      if (linkedBookings !== undefined) {
+        patch.linkedBookings =
+          linkedBookings && typeof linkedBookings === 'object'
+            ? {
+                ...(trip.linkedBookings && typeof trip.linkedBookings === 'object'
+                  ? trip.linkedBookings
+                  : {}),
+                ...linkedBookings,
+              }
+            : null;
+      }
 
-    const updated = await itineraryRepository.update(itineraryId, patch);
-    emitTripUpdate({
-      tripId: itineraryId,
-      eventType: 'TRIP_META_UPDATED',
-      participantIds: getTripParticipantIds(trip),
-      actorUserId: callerUserId,
+      if (Object.keys(patch).length === 0) {
+        return trip;
+      }
+
+      const updated = await itineraryRepository.update(itineraryId, patch);
+      const hydrated = await this.hydrateTrip(updated);
+      emitTripUpdate({
+        tripId: itineraryId,
+        eventType: Array.isArray(days) ? 'STOP_COMPLETION_UPDATED' : 'TRIP_META_UPDATED',
+        participantIds: getTripParticipantIds(hydrated),
+        actorUserId: callerUserId,
+        payload: {
+          ...(Array.isArray(days) ? { days: hydrated.days } : {}),
+          ...(patch.status ? { status: patch.status } : {}),
+          ...(patch.title ? { title: patch.title } : {}),
+          ...(patch.progressPercentage !== undefined ? { progressPercentage: patch.progressPercentage } : {}),
+        },
+      });
+      return hydrated;
     });
-    return updated;
+  }
+
+  async toggleStopCompleted(itineraryId, stopId, callerUserId, { dayNumber = null, completed } = {}) {
+    return withTripMutationLock(itineraryId, async () => {
+      const trip = await itineraryRepository.findById(itineraryId);
+      if (!trip) {
+        throw createHttpError(404, 'NOT_FOUND', 'Itinerary not found');
+      }
+
+      this.assertOwnerAccess(trip, callerUserId, 'Only the trip OWNER can mark stops as completed');
+
+      let matched = false;
+      let resolvedCompleted = false;
+      const rawDays = Array.isArray(trip.days) ? trip.days : [];
+      const nextDays = rawDays.map((day, dIdx) => {
+        const curDayNum = Number(day?.dayNumber || day?.dayIndex || dIdx + 1);
+        if (dayNumber !== null && dayNumber !== undefined && Number(dayNumber) !== curDayNum) {
+          return day;
+        }
+        const nextItems = (day?.items || []).map((item, sIdx) => {
+          if (!item) return item;
+          const itemId = String(item.id || `stop-${sIdx + 1}`);
+          if (itemId !== String(stopId)) return item;
+          matched = true;
+          resolvedCompleted = typeof completed === 'boolean' ? completed : !Boolean(item.completed);
+          return { ...item, completed: resolvedCompleted };
+        });
+        return { ...day, items: nextItems };
+      });
+
+      if (!matched) {
+        throw createHttpError(404, 'NOT_FOUND', 'Stop not found in itinerary');
+      }
+
+      const metrics = computeTripCompletionMetrics(nextDays);
+      const patch = {
+        days: nextDays,
+        progressPercentage: metrics.progressPercentage,
+        ...(metrics.allCompleted ? { status: 'COMPLETED', completedAt: trip.completedAt || new Date().toISOString() } : {}),
+      };
+      const updated = await itineraryRepository.update(itineraryId, patch);
+      const hydrated = await this.hydrateTrip(updated);
+      emitTripUpdate({
+        tripId: itineraryId,
+        eventType: 'STOP_COMPLETION_UPDATED',
+        participantIds: getTripParticipantIds(hydrated),
+        actorUserId: callerUserId,
+        payload: {
+          days: hydrated.days,
+          stopId: String(stopId),
+          dayNumber: dayNumber !== null && dayNumber !== undefined ? Number(dayNumber) : null,
+          completed: resolvedCompleted,
+          progressPercentage: metrics.progressPercentage,
+        },
+      });
+      return hydrated;
+    });
   }
 
   async deleteItinerary(itineraryId, callerUserId) {
@@ -915,7 +1079,7 @@ class ItineraryService {
     if (!trip) {
       throw createHttpError(404, 'NOT_FOUND', 'Itinerary not found');
     }
-    this.assertEditorAccess(trip, callerUserId);
+    this.assertOwnerAccess(trip, callerUserId, 'Only trip OWNER can add packing items');
 
     const cleanTitle = String(itemData?.title || '').trim();
     if (!cleanTitle) {
@@ -936,12 +1100,28 @@ class ItineraryService {
         ? ['All Squad']
         : formattedAssignee.split(',').map((s) => s.trim()).filter(Boolean);
 
+    const explicitlyProvidedIds = Array.isArray(itemData?.assigneeIds)
+      ? itemData.assigneeIds.map((id) => String(id)).filter(Boolean)
+      : [];
+    const matchedCollabIds = (trip.collaborators || [])
+      .filter((c) => {
+        if (!c || !c.userId) return false;
+        const cKeys = [c.fullName, c.email].map(normalizeNameKey).filter(Boolean);
+        return normalizedAssignees.some((a) => cKeys.includes(normalizeNameKey(a)));
+      })
+      .map((c) => String(c.userId));
+    const assigneeIds =
+      explicitlyProvidedIds.length > 0
+        ? [...new Set(explicitlyProvidedIds)]
+        : [...new Set(matchedCollabIds)];
+
     const newItem = {
       id: itemData.id || `pck-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
       title: cleanTitle,
       category: itemData.category || 'General',
       assignee: formattedAssignee,
       assignees: normalizedAssignees,
+      assigneeIds,
       checked: !!itemData.checked,
       createdAt: new Date().toISOString(),
     };
@@ -955,6 +1135,7 @@ class ItineraryService {
       eventType: 'PACKING_UPDATED',
       participantIds: getTripParticipantIds(trip),
       actorUserId: callerUserId,
+      payload: { packingList: currentList },
     });
     return newItem;
   }
@@ -964,12 +1145,34 @@ class ItineraryService {
     if (!trip) {
       throw createHttpError(404, 'NOT_FOUND', 'Itinerary not found');
     }
-    this.assertEditorAccess(trip, callerUserId);
+    this.assertSquadAccess(trip, callerUserId);
 
     const currentList = Array.isArray(trip.packingList) ? [...trip.packingList] : [];
     const itemIndex = currentList.findIndex((i) => String(i.id) === String(itemId));
     if (itemIndex === -1) {
       throw createHttpError(404, 'NOT_FOUND', 'Packing item not found');
+    }
+
+    if (callerUserId && !isOwnerCaller(trip, callerUserId)) {
+      let callerProfile = null;
+      try {
+        callerProfile = await userRepository.findById(callerUserId);
+      } catch (_) {
+        callerProfile = null;
+      }
+      const allowed = isPackingItemAssignedToUser(
+        currentList[itemIndex],
+        callerUserId,
+        callerProfile,
+        trip
+      );
+      if (!allowed) {
+        throw createHttpError(
+          403,
+          'FORBIDDEN',
+          'You can only check off packing items assigned to your name'
+        );
+      }
     }
 
     currentList[itemIndex] = {
@@ -983,6 +1186,7 @@ class ItineraryService {
       eventType: 'PACKING_UPDATED',
       participantIds: getTripParticipantIds(trip),
       actorUserId: callerUserId,
+      payload: { packingList: currentList },
     });
     return currentList[itemIndex];
   }
@@ -992,7 +1196,7 @@ class ItineraryService {
     if (!trip) {
       throw createHttpError(404, 'NOT_FOUND', 'Itinerary not found');
     }
-    this.assertEditorAccess(trip, callerUserId);
+    this.assertOwnerAccess(trip, callerUserId, 'Only trip OWNER can delete packing items');
 
     const currentList = Array.isArray(trip.packingList) ? [...trip.packingList] : [];
     const filteredList = currentList.filter((i) => String(i.id) !== String(itemId));
@@ -1003,6 +1207,7 @@ class ItineraryService {
       eventType: 'PACKING_UPDATED',
       participantIds: getTripParticipantIds(trip),
       actorUserId: callerUserId,
+      payload: { packingList: filteredList },
     });
     return { success: true, deletedId: itemId };
   }

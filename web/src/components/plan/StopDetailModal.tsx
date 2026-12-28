@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, Camera, Clock, MapPin, CheckCircle2 } from 'lucide-react';
 import { StopItem } from '../../stores/itinerary.store';
 import { TripMemory, useMemoryStore } from '../../stores/memory.store';
+import { useT } from '../../stores/language.store';
 
 interface Props {
   visible: boolean;
@@ -10,6 +11,8 @@ interface Props {
   stop: StopItem | null;
   memories: TripMemory[];
   isViewerReadOnly?: boolean;
+  canAddPhoto?: boolean;
+  canCompleteStop?: boolean;
   onToggleComplete?: () => void;
   onClose: () => void;
 }
@@ -21,9 +24,14 @@ export default function StopDetailModal({
   stop,
   memories,
   isViewerReadOnly = false,
+  canAddPhoto,
+  canCompleteStop,
   onToggleComplete,
   onClose,
 }: Props) {
+  const allowPhotoUpload = canAddPhoto ?? true;
+  const allowCompleteToggle = canCompleteStop ?? !isViewerReadOnly;
+  const { t } = useT();
   const { uploadAndAddMemory, isUploading } = useMemoryStore();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [caption, setCaption] = useState('');
@@ -67,7 +75,7 @@ export default function StopDetailModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B7A75]">
-              Day {dayNumber} · {stop.category || 'Stop'}
+              {t('plan.dayLabel')} {dayNumber} · {stop.category || 'Stop'}
             </p>
             <h2 className="text-xl font-extrabold">{stop.name}</h2>
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
@@ -103,17 +111,17 @@ export default function StopDetailModal({
           <div className="rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2 text-xs">
             {stop.openingHours && (
               <div className="text-slate-600 dark:text-slate-300">
-                <span className="font-extrabold text-[#0E1B2C] dark:text-white">Hours:</span> {stop.openingHours}
+                <span className="font-extrabold text-[#0E1B2C] dark:text-white">{t('stopModal.hours')}</span> {stop.openingHours}
               </div>
             )}
             {stop.recommendedOrderOrHighlight && (
               <div className="text-slate-600 dark:text-slate-300">
-                <span className="font-extrabold text-[#0B7A75]">Highlight / Pick:</span> {stop.recommendedOrderOrHighlight}
+                <span className="font-extrabold text-[#0B7A75]">{t('stopModal.pick')}</span> {stop.recommendedOrderOrHighlight}
               </div>
             )}
             {stop.insiderTip && (
               <div className="text-slate-600 dark:text-slate-300">
-                <span className="font-extrabold text-[#0E1B2C] dark:text-white">Insider Tip:</span> {stop.insiderTip}
+                <span className="font-extrabold text-[#0E1B2C] dark:text-white">{t('stopModal.insiderTip')}</span> {stop.insiderTip}
               </div>
             )}
             {stop.rainyFallback?.name && (
@@ -121,44 +129,51 @@ export default function StopDetailModal({
                 data-testid="web-stop-rainy-fallback"
                 className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200"
               >
-                <span className="font-extrabold">Rainy-Day Indoor Backup:</span> {stop.rainyFallback.name}
+                <span className="font-extrabold">{t('stopModal.rainyBackup')}</span> {stop.rainyFallback.name}
                 {stop.rainyFallback.reason ? ` — ${stop.rainyFallback.reason}` : ''}
               </div>
             )}
           </div>
         )}
 
-        {/* Single Add Photo Control (TD-114 Parity) */}
-        {!isViewerReadOnly && (
+        {/* Single Add Photo Control (Available to both OWNER and USER members; Complete Stop strictly OWNER-only) */}
+        {(allowPhotoUpload || (allowCompleteToggle && onToggleComplete)) && (
           <div className="rounded-2xl bg-[#F5F6F2] dark:bg-[#121316] p-4 space-y-3">
-            <input
-              type="text"
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Optional memory caption..."
-              className="w-full h-9 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
-            />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
+            {allowPhotoUpload && (
+              <>
+                <input
+                  type="text"
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  placeholder={t('stopModal.captionPlaceholder')}
+                  className="w-full h-9 px-3 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-xs"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </>
+            )}
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                data-testid="web-stop-add-photo-btn"
-                disabled={isUploading}
-                onClick={() => fileInputRef.current?.click()}
-                className="flex-1 h-10 px-4 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
-              >
-                <Camera className="w-4 h-4" />
-                <span>{isUploading ? 'Uploading to R2...' : 'Add Photo'}</span>
-              </button>
-              {onToggleComplete && (
+              {allowPhotoUpload && (
                 <button
                   type="button"
+                  data-testid="web-stop-add-photo-btn"
+                  disabled={isUploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-1 h-10 px-4 rounded-xl bg-[#0B7A75] hover:bg-[#096460] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Camera className="w-4 h-4" />
+                  <span>{isUploading ? t('stopModal.uploading') : t('plan.addPhoto')}</span>
+                </button>
+              )}
+              {allowCompleteToggle && onToggleComplete && (
+                <button
+                  type="button"
+                  data-testid="web-stop-modal-toggle-complete"
                   onClick={onToggleComplete}
                   className={`h-10 px-4 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 ${
                     stop.completed
@@ -167,7 +182,7 @@ export default function StopDetailModal({
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{stop.completed ? 'Completed' : 'Mark Done'}</span>
+                  <span>{stop.completed ? t('plan.completed') : t('stopModal.markDone')}</span>
                 </button>
               )}
             </div>
@@ -177,11 +192,11 @@ export default function StopDetailModal({
         {/* Private Stop Check-In Album */}
         <div className="space-y-2.5">
           <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-            Squad Check-In Photos ({stopMemories.length})
+            {t('stopModal.squadPhotos')} ({stopMemories.length})
           </div>
           {stopMemories.length === 0 ? (
             <div className="p-6 rounded-2xl border border-dashed border-[#E3E6E0] dark:border-[#2A2D35] text-center text-xs text-slate-500">
-              No private squad photos attached to this stop yet.
+              {t('stopModal.noPhotos')}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
