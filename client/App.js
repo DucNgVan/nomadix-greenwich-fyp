@@ -10,7 +10,11 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaConsumer,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import OnboardingScreen from './src/screens/onboarding/OnboardingScreen';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import RegisterScreen from './src/screens/auth/RegisterScreen';
@@ -458,30 +462,38 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
 
         <ServerStatusBanner compact autoCheck={false} />
 
-        {/* Main Screen Content (Plan stays mounted when generating in background so tab switching never aborts it) */}
-        <View style={styles.screenContainer}>
-          {renderActiveScreen()}
-          {(planEverMounted || isPlanActive || isGeneratingMultiAgent) && (
-            <View
-              style={isPlanActive ? styles.activePlanLayer : styles.hiddenPlanLayer}
-              pointerEvents={isPlanActive ? 'auto' : 'none'}
-            >
-              <PlanScreen isTabActive={isPlanActive} />
-            </View>
-          )}
-        </View>
+        <SafeAreaConsumer>
+          {(insets) => {
+            const safeBottomInset = Math.max(0, Number(insets?.bottom || 0));
+            const dockBottom = safeBottomInset > 0 ? Math.max(18, safeBottomInset - 4) : 18;
+            const dockContentClearance = Math.max(86, dockBottom + 68 - safeBottomInset);
+            return (
+              <>
+                {/* Main Screen Content (Plan stays mounted when generating in background so tab switching never aborts it) */}
+                <View style={[styles.screenContainer, { paddingBottom: dockContentClearance }]}>
+                  {renderActiveScreen()}
+                  {(planEverMounted || isPlanActive || isGeneratingMultiAgent) && (
+                    <View
+                      style={isPlanActive ? styles.activePlanLayer : styles.hiddenPlanLayer}
+                      pointerEvents={isPlanActive ? 'auto' : 'none'}
+                    >
+                      <PlanScreen isTabActive={isPlanActive} />
+                    </View>
+                  )}
+                </View>
 
-        {/* Bottom Navigation Dock: 5 Symmetrical Travel Utility Tabs (Flights, Hotels, Explore, Plan, Profile) */}
-        <View
-          testID="app-bottom-tabbar"
-          style={[
-            styles.bottomBar,
-            {
-              backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
-              borderColor: isDark ? '#2A2D35' : '#E2E8F0',
-            },
-          ]}
-        >
+                {/* Bottom Navigation Dock: 5 Symmetrical Travel Utility Tabs (Flights, Hotels, Explore, Plan, Profile) */}
+                <View
+                  testID="app-bottom-tabbar"
+                  style={[
+                    styles.bottomBar,
+                    {
+                      bottom: dockBottom,
+                      backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
+                      borderColor: isDark ? '#2A2D35' : '#E2E8F0',
+                    },
+                  ]}
+                >
           {/* Left 1: Flights */}
           <TouchableOpacity
             testID="tab-btn-flights"
@@ -648,6 +660,10 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
             </Text>
           </TouchableOpacity>
         </View>
+              </>
+            );
+          }}
+        </SafeAreaConsumer>
 
         <NotificationToastBanner
           onOpenNotifications={() => setGlobalNotifVisible(true)}
@@ -672,7 +688,7 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
     position: 'relative',
-    paddingBottom: 76,
+    paddingBottom: 86,
   },
   activePlanLayer: {
     flex: 1,
@@ -695,7 +711,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 12,
     right: 12,
-    bottom: 8,
+    bottom: 18,
     zIndex: 20,
     flexDirection: 'row',
     borderWidth: 1,

@@ -228,4 +228,52 @@ describe('TD-99 TDD RED: Full-Screen Multi-Agent Loading Overlay & Rich Timing/T
     expect(bottomBarStyle.zIndex).toBeGreaterThan(overlayStyle.zIndex || 0);
     expect(overlayStyle.backgroundColor).toBe(safeAreaStyle.backgroundColor);
   });
+
+  test('RED-TD189-DOCK-01: floating app-bottom-tabbar sits cleanly higher above bottom bezel and respects non-zero iOS bottom safe-area inset', () => {
+    useAuthStore.setState({
+      user: { id: 'u-td189-1', fullName: 'Nguyen Van Duc', email: 'duc@nomadix.vn' },
+      isAuthenticated: true,
+      isGuest: false,
+    });
+    useBlueprintStore.setState({
+      blueprints: [],
+      savedBlueprintIds: [],
+      isLoading: false,
+      fetchBlueprints: jest.fn().mockResolvedValue([]),
+    });
+    useItineraryStore.setState({
+      trips: [],
+      currentTrip: null,
+      isLoading: false,
+      error: null,
+      fetchTrips: jest.fn().mockResolvedValue([]),
+    });
+    usePlacesStore.setState({
+      isGeneratingMultiAgent: false,
+    });
+
+    // Zero bottom inset (no home indicator) still clears curved bezel cleanly (>= 18)
+    const zeroInsetView = render(<App initialHasCompletedOnboarding={true} initialTab="flights" />);
+    const zeroBottomStyle = StyleSheet.flatten(
+      zeroInsetView.getByTestId('app-bottom-tabbar').props.style
+    );
+    expect(zeroBottomStyle.bottom).toBeGreaterThanOrEqual(18);
+    zeroInsetView.unmount();
+
+    // iPhone FaceID bottom inset (34pt) lifts floating dock cleanly above Home Indicator zone
+    const SafeAreaContext = require('react-native-safe-area-context');
+    const safeSpy = jest
+      .spyOn(SafeAreaContext, 'SafeAreaConsumer')
+      .mockImplementation(({ children }) => children({ top: 47, right: 0, bottom: 34, left: 0 }));
+    try {
+      const iphoneView = render(<App initialHasCompletedOnboarding={true} initialTab="flights" />);
+      const iphoneBottomStyle = StyleSheet.flatten(
+        iphoneView.getByTestId('app-bottom-tabbar').props.style
+      );
+      expect(iphoneBottomStyle.bottom).toBeGreaterThanOrEqual(28);
+      iphoneView.unmount();
+    } finally {
+      safeSpy.mockRestore();
+    }
+  });
 });

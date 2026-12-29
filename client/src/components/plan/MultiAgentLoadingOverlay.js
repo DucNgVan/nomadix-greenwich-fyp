@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingTop: 18,
-    paddingBottom: 92,
+    paddingBottom: 100,
   },
   innerContainer: {
     width: '100%',
