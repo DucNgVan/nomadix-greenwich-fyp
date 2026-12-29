@@ -54,7 +54,7 @@ export const TRANSLATIONS = {
     'plan.addStop': 'Add Stop',
     'plan.optimizeDay': 'Optimize Day',
     'plan.optimalRoute': 'Optimal Route',
-    'plan.concierge': 'AI Concierge & Tips',
+    'plan.concierge': 'Travel notes',
     'plan.criticVerified': 'Critic Verified',
     'plan.stops': 'stops',
     'plan.scheduledStops': 'scheduled stops',
@@ -499,25 +499,25 @@ export const TRANSLATIONS = {
     'hotels.stayUpper': 'STAY',
     'hotels.datesUpper': 'DATES',
     'hotels.hotelVoucher': 'Hotel Voucher',
-    'loading.webHeader': 'Nomadix Multi-Agent AI',
-    'loading.mobHeader': 'AI MULTI-AGENT PLANNER',
-    'loading.pipelineProgress': 'Pipeline Progress',
-    'loading.pipelineProgressUpper': 'PIPELINE PROGRESS',
+    'loading.webHeader': 'Nomadix Travel',
+    'loading.mobHeader': 'CURATED ITINERARY',
+    'loading.pipelineProgress': 'Preparation progress',
+    'loading.pipelineProgressUpper': 'PREPARATION PROGRESS',
     'loading.done': 'Done',
-    'loading.running': 'Running',
-    'loading.browseHint': 'You can browse Flights, Hotels, or Explore while AI finishes.',
-    'loading.generatingPlan': 'Generating plan',
-    'loading.initialStage': 'Launching deep AI research for {city}...',
-    'loading.stage1Label': 'Scout & Discovery Agent',
-    'loading.stage1Desc': 'Scanning up to 36 GPS-verified local landmarks, cafes & cultural spots',
-    'loading.stage2Label': 'Weather & Climate Agent',
-    'loading.stage2Desc': 'Checking forecasts, rain-risk advisories & indoor fallback venues',
-    'loading.stage3Label': 'Budget Architect Agent',
-    'loading.stage3Desc': 'Allocating food, ticket, local transit & contingency reserve ledger',
-    'loading.stage4Label': 'Principal Synthesizer',
-    'loading.stage4Desc': 'Sequencing opening hours, meal cadence & 1-way scenic corridors',
-    'loading.stage5Label': '15-Rule Critic & Enricher',
-    'loading.stage5Desc': 'Auditing hard rules (up to 4 passes) & building travel survival kit',
+    'loading.running': 'In progress',
+    'loading.browseHint': 'You can keep browsing. Your itinerary will save when it’s ready.',
+    'loading.generatingPlan': 'Preparing itinerary',
+    'loading.initialStage': 'Preparing your itinerary for {city}...',
+    'loading.stage1Label': 'Choosing standout stops',
+    'loading.stage1Desc': 'Selecting well-rated sights, cafés & neighborhood favorites',
+    'loading.stage2Label': 'Checking weather & trip budget',
+    'loading.stage2Desc': 'Matching forecast windows, sheltered backups & estimated costs',
+    'loading.stage3Label': 'Arranging your days',
+    'loading.stage3Desc': 'Sequencing opening hours, 3 local meals & balanced daily pacing',
+    'loading.stage4Label': 'Arranging routes & timing',
+    'loading.stage4Desc': 'Sequencing opening hours, 3 meals & smooth 1-way corridors',
+    'loading.stage5Label': 'Adding local travel notes',
+    'loading.stage5Desc': 'Finalizing transit tips, essentials & packing reminders',
     'plan.aiReady': 'AI itinerary ready:',
     'plan.viewPlan': 'View Plan',
     'plan.join': 'Join',
@@ -952,7 +952,7 @@ export const TRANSLATIONS = {
     'plan.addStop': 'Thêm điểm',
     'plan.optimizeDay': 'Tối ưu ngày',
     'plan.optimalRoute': 'Hành trình tối ưu',
-    'plan.concierge': 'Cố vấn AI & Mẹo',
+    'plan.concierge': 'Lưu ý cho chuyến đi',
     'plan.criticVerified': 'AI đã kiểm chứng',
     'plan.stops': 'điểm dừng',
     'plan.scheduledStops': 'điểm dừng dự kiến',
@@ -1397,25 +1397,25 @@ export const TRANSLATIONS = {
     'hotels.stayUpper': 'LƯU TRÚ',
     'hotels.datesUpper': 'NGÀY Ở',
     'hotels.hotelVoucher': 'Phiếu đặt phòng',
-    'loading.webHeader': 'AI Lập Lịch Trình Đa Tác Nhân',
-    'loading.mobHeader': 'TRỢ LÝ LỊCH TRÌNH ĐA TÁC NHÂN AI',
-    'loading.pipelineProgress': 'Tiến trình xử lý',
-    'loading.pipelineProgressUpper': 'TIẾN TRÌNH XỬ LÝ',
+    'loading.webHeader': 'Nomadix Travel',
+    'loading.mobHeader': 'THIẾT KẾ LỊCH TRÌNH',
+    'loading.pipelineProgress': 'Tiến độ chuẩn bị',
+    'loading.pipelineProgressUpper': 'TIẾN ĐỘ CHUẨN BỊ',
     'loading.done': 'Xong',
-    'loading.running': 'Đang chạy',
-    'loading.browseHint': 'Bạn vẫn có thể xem Chuyến bay, Khách sạn hoặc Khám phá trong khi AI xử lý.',
-    'loading.generatingPlan': 'Đang tạo lịch trình',
-    'loading.initialStage': 'Đang khởi chạy nghiên cứu AI cho {city}...',
-    'loading.stage1Label': 'Tác nhân Khám phá & Thu thập',
-    'loading.stage1Desc': 'Đang quét tối đa 36 điểm tham quan, quán ăn & văn hóa chuẩn GPS',
-    'loading.stage2Label': 'Tác nhân Thời tiết & Khí hậu',
-    'loading.stage2Desc': 'Đang kiểm tra dự báo thời tiết, rủi ro mưa & điểm dự phòng trong nhà',
-    'loading.stage3Label': 'Tác nhân Phân bổ Ngân sách',
-    'loading.stage3Desc': 'Đang phân bổ chi phí ăn uống, vé tham quan, di chuyển & dự phòng',
-    'loading.stage4Label': 'Kiến trúc sư Tổng hợp Lịch trình',
-    'loading.stage4Desc': 'Đang sắp xếp giờ mở cửa, 3 bữa hợp lý & tuyến đường 1 chiều',
-    'loading.stage5Label': 'Tác nhân Kiểm duyệt 15 Quy tắc & Cẩm nang',
-    'loading.stage5Desc': 'Kiểm tra chéo quy tắc & hoàn thiện cẩm nang sinh tồn địa phương',
+    'loading.running': 'Đang thực hiện',
+    'loading.browseHint': 'Bạn có thể xem mục khác. Lịch trình sẽ tự lưu khi hoàn tất.',
+    'loading.generatingPlan': 'Đang chuẩn bị lịch trình',
+    'loading.initialStage': 'Đang chuẩn bị lịch trình cho {city}...',
+    'loading.stage1Label': 'Chọn điểm dừng nổi bật',
+    'loading.stage1Desc': 'Tìm danh thắng, quán ăn & điểm văn hóa được đánh giá cao',
+    'loading.stage2Label': 'Kiểm tra thời tiết & ngân sách',
+    'loading.stage2Desc': 'Cân đối dự báo thời tiết, điểm trú mưa & chi phí dự kiến',
+    'loading.stage3Label': 'Sắp xếp từng ngày',
+    'loading.stage3Desc': 'Sắp xếp giờ tham quan, 3 bữa ăn & nhịp độ từng ngày hợp lý',
+    'loading.stage4Label': 'Sắp xếp cung đường & khung giờ',
+    'loading.stage4Desc': 'Sắp xếp giờ mở cửa, 3 bữa & tuyến tham quan thuận chiều',
+    'loading.stage5Label': 'Hoàn thiện lưu ý chuyến đi',
+    'loading.stage5Desc': 'Hoàn tất ghi chú di chuyển, tiền mặt, SIM & hành lý',
     'plan.aiReady': 'Lịch trình AI đã sẵn sàng:',
     'plan.viewPlan': 'Xem lịch trình',
     'plan.join': 'Tham gia',
@@ -2404,6 +2404,111 @@ export function localizePlaceName(
     }
   }
   return clean;
+}
+
+export function localizePlanningStageLabel(
+  rawStage = '',
+  rawLabel = '',
+  lang: SupportedLanguage = useLanguageStore.getState().language
+): string {
+  const s = String(rawStage || '').toUpperCase();
+  const l = String(rawLabel || '').trim();
+  const isVi = lang === 'vi';
+
+  if (s.includes('COMPLETED') || s.includes('READY')) {
+    return isVi ? 'Lịch trình đã sẵn sàng' : 'Your itinerary is ready';
+  }
+  if (s.includes('CONCIERGE')) {
+    return isVi ? 'Đang thêm lưu ý cho chuyến đi' : 'Adding travel notes';
+  }
+  if (s.includes('ROUTE') || s.includes('CLOCK') || s.includes('GEO')) {
+    return isVi ? 'Đang rà lại đường đi và giờ ghé thăm' : 'Checking routes and visiting times';
+  }
+  if (s.includes('SYNTH') || s.includes('CRITIC') || /critic|auto-repair|rule check/i.test(l)) {
+    return isVi ? 'Đang sắp xếp từng ngày' : 'Arranging your days';
+  }
+  if (s.includes('WEATHER') || s.includes('BUDGET')) {
+    return isVi ? 'Đang kiểm tra thời tiết và ngân sách' : 'Checking local weather and budget';
+  }
+  if (s.includes('SCOUT') || s.includes('DISCOVER')) {
+    return isVi ? 'Đang chọn điểm dừng nổi bật' : 'Choosing standout stops';
+  }
+  if (
+    s.includes('QUEUE') ||
+    s.includes('INIT') ||
+    !l ||
+    /agent|multi-agent|critic|pipeline|nomadix ai|initializing|queued|tác nhân|đa tác nhân|quy tắc/i.test(l)
+  ) {
+    return isVi ? 'Đang chuẩn bị lịch trình' : 'Preparing your itinerary';
+  }
+  return l;
+}
+
+export function localizeTripTitle(
+  rawTitle = '',
+  rawCity = '',
+  lang: SupportedLanguage = useLanguageStore.getState().language
+): string {
+  const title = String(rawTitle || '').trim();
+  const fallbackCity = localizeCityName(rawCity || '', lang);
+  if (!title) {
+    return lang === 'vi'
+      ? fallbackCity
+        ? `Hành trình ${fallbackCity}`
+        : 'Hành trình du lịch'
+      : fallbackCity
+      ? `${fallbackCity} itinerary`
+      : 'Travel itinerary';
+  }
+  const genMatch = /^(.+?)\s+(?:Expedition|Itinerary|Squad Trip|Planner|Trip)$/i.exec(title);
+  if (genMatch && lang === 'vi') {
+    const stem = genMatch[1].trim();
+    const stemVi = localizeCityName(stem, 'vi');
+    const cleanCity = String(rawCity || '').trim().toLowerCase();
+    const matchesKnownPlaceOrTripCity =
+      stemVi !== stem || (Boolean(cleanCity) && stem.toLowerCase() === cleanCity);
+    if (matchesKnownPlaceOrTripCity) {
+      return `Hành trình ${stemVi}`;
+    }
+  }
+  return title;
+}
+
+export function computeTripTotalDistanceKm(trip?: {
+  totalDistanceKm?: number;
+  daysCount?: number;
+  days?: Array<{ distanceKm?: number }>;
+} | null): number {
+  const days = Array.isArray(trip?.days) ? trip.days : [];
+  let sum = 0;
+  let daysWithDist = 0;
+  for (const day of days) {
+    const raw = Number(day?.distanceKm);
+    if (Number.isFinite(raw) && raw >= 0) {
+      sum += raw;
+      if (raw > 0) daysWithDist += 1;
+    }
+  }
+  const explicitTotal = Number(trip?.totalDistanceKm);
+  const declaredDaysCount = Number(trip?.daysCount || 0);
+  if (Number.isFinite(explicitTotal) && explicitTotal > 0) {
+    if (daysWithDist === 0 || sum <= 0) {
+      return Number(explicitTotal.toFixed(1));
+    }
+    if (
+      (declaredDaysCount > days.length && explicitTotal > sum) ||
+      (!declaredDaysCount && days.length === 1 && explicitTotal > sum * 1.5)
+    ) {
+      return Number(explicitTotal.toFixed(1));
+    }
+  }
+  if (daysWithDist > 0) {
+    return Number(sum.toFixed(1));
+  }
+  if (Number.isFinite(explicitTotal) && explicitTotal > 0) {
+    return Number(explicitTotal.toFixed(1));
+  }
+  return 0;
 }
 
 export function useT() {

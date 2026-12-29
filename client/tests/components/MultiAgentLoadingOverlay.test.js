@@ -39,9 +39,9 @@ describe('TD-99 TDD RED: Full-Screen Multi-Agent Loading Overlay & Rich Timing/T
     const shown = render(<MultiAgentLoadingOverlay visible={true} city="Da Nang" />);
     expect(shown.getByTestId('multi-agent-loading-overlay')).toBeTruthy();
     expect(shown.getByText(/Da Nang/i)).toBeTruthy();
-    expect(shown.getByText(/Discovery & Ranking Agent/i)).toBeTruthy();
-    expect(shown.getByText(/Geo-Route & Transit Optimizer/i)).toBeTruthy();
-    expect(shown.getByText(/15-Rule Critic & Enricher/i)).toBeTruthy();
+    expect(shown.getByText(/Choosing standout stops/i)).toBeTruthy();
+    expect(shown.getByText(/Arranging routes & timing/i)).toBeTruthy();
+    expect(shown.getByText(/Adding local travel notes/i)).toBeTruthy();
   });
 
   test('RED-FE-MA-LOAD-02: PlanScreen displays MultiAgentLoadingOverlay while generating and persists startTime, endTime, durationMinutes, bestTimeToVisit & real transitToNext', async () => {

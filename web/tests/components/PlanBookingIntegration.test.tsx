@@ -385,4 +385,113 @@ describe('TD-180 Web RED: Plan Booking Auto-Detection, Prefill Flow & Checklist 
     expect(sessionStorage.getItem(PENDING_VNPAY_BOOKING_KEY)).toBeNull();
     verifySpy.mockRestore();
   });
+
+  it('RED-TD188-WEB-01: TripWizardModal readiness uses 2-column 1-row grid and InPlanQuickBookModal updates dates, invalidates stale offers & submits edited hotel dates', async () => {
+    const searchFlightsMock = vi.fn().mockImplementation(async ({ departureDate }) => [
+      {
+        id: `web-qb-flt-${departureDate}`,
+        airlineCode: 'VN',
+        airlineName: 'Vietnam Airlines',
+        flightNumber: 'VN-921',
+        origin: 'SGN',
+        destination: 'VTE',
+        departureTime: `${departureDate}T09:00:00Z`,
+        arrivalTime: `${departureDate}T10:50:00Z`,
+        durationMinutes: 110,
+        stops: 0,
+        price: { amount: 2950000, currency: 'VND' },
+      },
+    ]);
+    const searchHotelsMock = vi.fn().mockImplementation(async ({ checkIn, checkOut }) => [
+      {
+        id: `web-qb-htl-${checkIn}`,
+        name: 'Settha Palace Vientiane',
+        city: 'Vientiane',
+        address: '06 Pang Kham, Vientiane',
+        starRating: 5,
+        rating: 9.2,
+        breakfastIncluded: true,
+        pricePerNight: 2100000,
+        currency: 'VND',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600',
+        checkIn,
+        checkOut,
+      },
+    ]);
+    const processPayMock = vi.fn().mockResolvedValue({
+      status: 'COMPLETED',
+      transactionReference: 'NX-WEB-QB-188',
+    });
+
+    useBookingStore.setState({
+      bookedTickets: [],
+      bookedHotels: [],
+      searchFlights: searchFlightsMock,
+      searchHotels: searchHotelsMock,
+    });
+    usePaymentStore.setState({
+      cards: [{ id: 'c-w-188', brand: 'VISA', last4: '4242', holderName: 'DUC', expiry: '12/28', isDefault: true }],
+      processCheckoutPayment: processPayMock,
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <TripWizardModal visible={true} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByTestId('web-city-search-input'), { target: { value: 'Vientiane' } });
+    const startInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+    if (startInput) fireEvent.change(startInput, { target: { value: '2027-04-10' } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('web-wizard-readiness-actions-row')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('web-wizard-readiness-actions-row').className).toMatch(/grid-cols-2/);
+
+    fireEvent.click(screen.getByTestId('web-wizard-book-flight-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('web-quickbook-modal')).toBeInTheDocument();
+      expect(screen.getByTestId('quickbook-select-web-qb-flt-2027-04-10')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/Departure|Ngày bay/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('quickbook-select-web-qb-flt-2027-04-10'));
+    fireEvent.change(screen.getByTestId('web-quickbook-depart-date'), { target: { value: '2027-04-11' } });
+    await waitFor(() => {
+      expect(searchFlightsMock).toHaveBeenCalledWith(expect.objectContaining({ departureDate: '2027-04-11' }));
+    });
+    expect(screen.getByTestId('quickbook-confirm-pay-btn')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('web-quickbook-tab-hotel'));
+    await waitFor(() => {
+      expect(screen.getByTestId('quickbook-select-web-qb-htl-2027-04-10')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/Check-in|Nhận phòng/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Check-out|Trả phòng/i)).toBeInTheDocument();
+
+    // Real store failure returning [] while setting error in store surfaces Retry button
+    searchHotelsMock.mockImplementationOnce(async () => {
+      useBookingStore.setState({ error: 'Network timeout' });
+      return [];
+    });
+    fireEvent.change(screen.getByTestId('web-quickbook-checkout-date'), { target: { value: '2027-04-14' } });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Retry|Thử lại/i })).toBeInTheDocument();
+    });
+    useBookingStore.setState({ error: null });
+
+    fireEvent.change(screen.getByTestId('web-quickbook-checkout-date'), { target: { value: '2027-04-15' } });
+    await waitFor(() => {
+      expect(searchHotelsMock).toHaveBeenCalledWith(expect.objectContaining({ checkOut: '2027-04-15' }));
+    });
+    fireEvent.click(screen.getByTestId('quickbook-select-web-qb-htl-2027-04-10'));
+    fireEvent.click(screen.getByTestId('quickbook-confirm-pay-btn'));
+
+    await waitFor(() => {
+      expect(useBookingStore.getState().bookedHotels[0]).toEqual(
+        expect.objectContaining({ checkIn: '2027-04-10', checkOut: '2027-04-15' })
+      );
+    });
+  });
 });

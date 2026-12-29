@@ -1533,13 +1533,14 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                             {(d.items || []).map((st, sIdx) => (
                               <View
                                 key={`${dIdx}-${sIdx}`}
-                                style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}
                               >
                                 <View
                                   style={{
                                     width: 6,
                                     height: 6,
                                     borderRadius: 3,
+                                    marginTop: 5,
                                     backgroundColor: isDark ? '#FFFFFF' : '#0E1B2C',
                                   }}
                                 />
@@ -1548,7 +1549,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                                     {st.startTime}
                                   </Text>
                                 ) : null}
-                                <Text style={{ fontSize: 12.5, fontWeight: '600', color: textColor, flex: 1 }} numberOfLines={1}>
+                                <Text style={{ fontSize: 12.5, fontWeight: '600', color: textColor, flex: 1, lineHeight: 17 }}>
                                   {localizePlaceName(st.name || st.title, language)}
                                 </Text>
                               </View>
@@ -1977,7 +1978,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                   </Text>
                   <Text style={styles.forecastIcon}>{fc.icon}</Text>
                   <Text style={[styles.forecastTemp, { color: textColor }]}>{fc.temp}</Text>
-                  <Text style={[styles.forecastCondition, { color: textMuted }]} numberOfLines={1}>
+                  <Text style={[styles.forecastCondition, { color: textMuted }]} numberOfLines={2}>
                     {translateWeatherCondition(fc.condition, language)}
                   </Text>
                   <Text style={[styles.forecastHighLow, { color: textMuted }]}>
@@ -2722,7 +2723,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   forecastCondition: {
-    fontSize: 9,
+    fontSize: 9.5,
+    lineHeight: 12,
     fontWeight: '600',
     marginTop: 2,
     textAlign: 'center',

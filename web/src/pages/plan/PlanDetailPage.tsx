@@ -43,7 +43,10 @@ import ManageTab from '../../components/plan/ManageTab';
 import { getCoverImageForCity } from '../../data/curatedPlaces';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
 import {
+  computeTripTotalDistanceKm,
+  localizeCityName,
   localizePlaceName,
+  localizeTripTitle,
   translateBestTimeSlot,
   translateCategoryBadge,
   useT,
@@ -93,6 +96,10 @@ export default function PlanDetailPage() {
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [addStopOpen, setAddStopOpen] = useState(false);
   const [conciergeExpanded, setConciergeExpanded] = useState(false);
+
+  useEffect(() => {
+    setConciergeExpanded(false);
+  }, [trip?.id]);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab') as SubTab | null;
@@ -215,15 +222,17 @@ export default function PlanDetailPage() {
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg lg:text-xl font-extrabold truncate">{trip.title}</h1>
+              <h1 className="text-lg lg:text-xl font-extrabold leading-snug break-words">
+                {localizeTripTitle(trip.title, trip.destinationCity, language)}
+              </h1>
               {isMemberUserOnly && (
                 <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 text-[10px] font-extrabold inline-flex items-center gap-1">
                   <Eye className="w-3 h-3" /> {t('plan.userBadge')}
                 </span>
               )}
             </div>
-            <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#0B7A75]" /> {trip.destinationCity} ·{' '}
+            <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5 flex-wrap">
+              <MapPin className="w-3.5 h-3.5 text-[#0B7A75]" /> {localizeCityName(trip.destinationCity, language)} ·{' '}
               {trip.days.length} {t('plan.days')} ·{' '}
               {String(trip.tripPace || 'BALANCED').toUpperCase() === 'RELAXED'
                 ? t('explore.paceRelaxed').toUpperCase()
@@ -278,7 +287,7 @@ export default function PlanDetailPage() {
         const allItems = trip.days.flatMap((d) => d.items || []);
         const doneCount = allItems.filter((i) => i.completed).length;
         const pct = allItems.length > 0 ? Math.round((doneCount / allItems.length) * 100) : 0;
-        const totalKm = trip.days.reduce((sum, d) => sum + Number(d.distanceKm || 0), 0);
+        const totalKm = computeTripTotalDistanceKm(trip);
         return (
           <div
             data-testid="web-plan-hero-card"
@@ -286,13 +295,13 @@ export default function PlanDetailPage() {
           >
             <img
               src={getCoverImageForCity(trip.destinationCity)}
-              alt={trip.destinationCity}
+              alt={localizeCityName(trip.destinationCity, language)}
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-[#0E1B2C]/65 bg-gradient-to-r from-[#0E1B2C]/90 via-[#0E1B2C]/75 to-[#0E1B2C]/55 p-4 flex flex-col justify-between text-white">
               <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
                 <span className="truncate">
-                  {trip.destinationCity} · {allItems.length} {t('plan.stops')} · {totalKm.toFixed(1)}{' '}
+                  {localizeCityName(trip.destinationCity, language)} · {allItems.length} {t('plan.stops')} · {totalKm.toFixed(1)}{' '}
                   {t('plan.totalKm')}
                 </span>
                 <span className="font-mono text-[#34D399] shrink-0">
@@ -434,11 +443,6 @@ export default function PlanDetailPage() {
                           {t('plan.concierge')}
                         </span>
                         <span className="inline-flex items-center gap-2 shrink-0">
-                          {meta.iterations && (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">
-                              {meta.iterations}x {t('plan.criticVerified')}
-                            </span>
-                          )}
                           {conciergeExpanded ? (
                             <ChevronUp className="w-4 h-4 text-slate-400" />
                           ) : (
@@ -642,9 +646,9 @@ export default function PlanDetailPage() {
                               {idx + 1}
                             </div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 min-w-0">
+                              <div className="flex items-start gap-1.5 min-w-0">
                                 <div
-                                  className={`text-sm font-extrabold leading-snug truncate ${
+                                  className={`text-sm font-extrabold leading-snug break-words ${
                                     stop.completed ? 'line-through text-slate-400' : ''
                                   }`}
                                 >

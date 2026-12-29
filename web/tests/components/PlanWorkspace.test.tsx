@@ -185,7 +185,7 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     );
 
     expect(screen.getByTestId('web-multi-agent-overlay')).toBeInTheDocument();
-    expect(screen.getByText(/Scout/i)).toBeInTheDocument();
+    expect(screen.getByText(/Choosing standout stops/i)).toBeInTheDocument();
 
     act(() => {
       usePlacesStore.setState({ isPlanningAi: false });
@@ -326,8 +326,9 @@ describe('Phase W3 RED: Plan Hub, 5-Agent AI Wizard, Mapbox GL Split-Screen, Swa
     expect(screen.getByTestId('web-ma-progress-pct')).toHaveTextContent('68%');
     expect(screen.getByTestId('web-ma-background-hint')).toBeInTheDocument();
 
-    const scoutDesc = screen.getByText(/Scanning up to 36 GPS-verified local/i);
-    expect(scoutDesc.className).not.toContain('truncate');
+    const stepHeadings = screen.getAllByText(/Arranging your days/i);
+    expect(stepHeadings.length).toBeGreaterThanOrEqual(2);
+    stepHeadings.forEach((el) => expect(el.className).not.toContain('truncate'));
   });
 
   it('RED-TD176-WEB-01: Web MultiAgentLoadingOverlay spans smoothly to bottom-0 behind the floating mobile dock with pb-24 safe clearance', () => {

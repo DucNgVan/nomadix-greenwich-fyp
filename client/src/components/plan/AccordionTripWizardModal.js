@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore } from '../../stores/places.store';
 import { useBookingStore } from '../../stores/booking.store';
-import { useT, translateCategoryBadge } from '../../stores/language.store';
+import { useT, translateCategoryBadge, localizeCityName } from '../../stores/language.store';
 import {
   buildLinkedBookingsPayload,
   computeTripEndDate,
@@ -1238,57 +1238,98 @@ export default function AccordionTripWizardModal({
                   backgroundColor: isDark ? '#16181D' : '#F8FAFC',
                   padding: 12,
                   marginBottom: 14,
-                  gap: 8,
+                  gap: 10,
                 }}
               >
-                <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: '#0B7A75' }}>
-                  {isVi ? 'CHUẨN BỊ CHUYẾN ĐI' : 'TRAVEL READINESS'}
-                </Text>
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }}>
-                  {isVi
-                    ? `Bạn đã đặt ${!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking ? 'vé máy bay & khách sạn' : !bookingMatch.arrivalFlight ? 'vé máy bay' : 'khách sạn'} cho ${selectedCity?.name || 'chuyến đi'} chưa?`
-                    : `Booked your ${!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking ? 'flights & hotel' : !bookingMatch.arrivalFlight ? 'flight' : 'hotel'} for ${selectedCity?.name || 'your trip'} yet?`}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ gap: 3 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: '#0B7A75' }}>
+                    {isVi ? 'CHUẨN BỊ CHUYẾN ĐI' : 'TRAVEL READINESS'}
+                  </Text>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: themeColors.text, lineHeight: 18 }}>
+                    {isVi
+                      ? `Bạn đã đặt ${!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking ? 'vé máy bay & khách sạn' : !bookingMatch.arrivalFlight ? 'vé máy bay' : 'khách sạn'} cho ${localizeCityName(selectedCity?.name || '', language) || 'chuyến đi'} chưa?`
+                      : `Booked your ${!bookingMatch.arrivalFlight && !bookingMatch.hotelBooking ? 'flights & hotel' : !bookingMatch.arrivalFlight ? 'flight' : 'hotel'} for ${localizeCityName(selectedCity?.name || '', language) || 'your trip'} yet?`}
+                  </Text>
+                  {!bookingMatch.arrivalFlight && (
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#94A3B8' : '#64748B', marginTop: 1 }}>
+                      {isVi
+                        ? `Chặng bay · ${originAirport} → ${resolveCityIataCode(selectedCity?.name || '')}`
+                        : `Flight route · ${originAirport} → ${resolveCityIataCode(selectedCity?.name || '')}`}
+                    </Text>
+                  )}
+                </View>
+
+                <View
+                  testID="wizard-readiness-actions-row"
+                  style={{ flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'stretch', gap: 8 }}
+                >
                   {!bookingMatch.arrivalFlight && (
                     <TouchableOpacity
                       testID="wizard-book-flight-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isVi
+                          ? `Đặt vé bay từ ${originAirport} đến ${resolveCityIataCode(selectedCity?.name || '')}`
+                          : `Book flight from ${originAirport} to ${resolveCityIataCode(selectedCity?.name || '')}`
+                      }
                       onPress={() => handleBookFromWizard('FLIGHT')}
                       style={{
+                        flexGrow: 1,
+                        flexShrink: 1,
+                        flexBasis: 0,
+                        minWidth: 0,
+                        minHeight: 44,
                         backgroundColor: '#0E1B2C',
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 10,
+                        borderRadius: 11,
                         flexDirection: 'row',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: 6,
                       }}
                     >
-                      <LucideIcon name="plane" size={13} color="#FFFFFF" />
-                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
-                        {isVi ? 'Đặt nhanh vé bay' : 'Quick Book Flight'} ({originAirport} → {resolveCityIataCode(selectedCity?.name || '')})
+                      <LucideIcon name="plane" size={14} color="#FFFFFF" />
+                      <Text
+                        style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700', textAlign: 'center', flexShrink: 1 }}
+                      >
+                        {isVi ? 'Đặt vé bay' : 'Book flight'}
                       </Text>
                     </TouchableOpacity>
                   )}
                   {!bookingMatch.hotelBooking && (
                     <TouchableOpacity
                       testID="wizard-book-hotel-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isVi
+                          ? `Đặt khách sạn tại ${localizeCityName(selectedCity?.name || '', language) || 'điểm đến'}`
+                          : `Book hotel in ${localizeCityName(selectedCity?.name || '', language) || 'destination'}`
+                      }
                       onPress={() => handleBookFromWizard('HOTEL')}
                       style={{
-                        borderWidth: 1,
+                        flexGrow: 1,
+                        flexShrink: 1,
+                        flexBasis: 0,
+                        minWidth: 0,
+                        minHeight: 44,
+                        borderWidth: 1.5,
                         borderColor: '#0B7A75',
                         backgroundColor: isDark ? '#1C1D21' : '#FFFFFF',
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 10,
+                        borderRadius: 11,
                         flexDirection: 'row',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: 6,
                       }}
                     >
-                      <LucideIcon name="hotel" size={13} color="#0B7A75" />
-                      <Text style={{ color: '#0B7A75', fontSize: 11.5, fontWeight: '800' }}>
-                        {isVi ? 'Đặt nhanh khách sạn' : 'Quick Book Hotel'}
+                      <LucideIcon name="hotel" size={14} color="#0B7A75" />
+                      <Text
+                        style={{ color: '#0B7A75', fontSize: 13.5, fontWeight: '700', textAlign: 'center', flexShrink: 1 }}
+                      >
+                        {isVi ? 'Đặt khách sạn' : 'Book hotel'}
                       </Text>
                     </TouchableOpacity>
                   )}

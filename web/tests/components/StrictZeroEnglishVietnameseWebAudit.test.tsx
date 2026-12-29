@@ -224,7 +224,7 @@ describe('TD-186 Web RED: Strict Zero English UI Leakage in Vietnamese Mode Acro
     expect(postBookView.queryByText(/Request Fee-Free Refund/i)).toBeNull();
 
     const loadingView = render(<MultiAgentLoadingOverlay visible={true} city="Hà Nội" />);
-    [/^Nomadix Multi-Agent AI$/, /^Pipeline Progress$/, /Scout & Discovery Agent/].forEach((rx) => {
+    [/^Nomadix Multi-Agent AI$/, /^Pipeline Progress$/, /Scout & Discovery Agent/, /Choosing standout stops/, /Arranging your days/].forEach((rx) => {
       expect(loadingView.queryByText(rx)).toBeNull();
     });
 

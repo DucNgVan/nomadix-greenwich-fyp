@@ -31,7 +31,7 @@ import {
 import { TripItinerary } from '../../stores/itinerary.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useBookingStore } from '../../stores/booking.store';
-import { useT } from '../../stores/language.store';
+import { localizeCityName, useT } from '../../stores/language.store';
 import {
   buildLinkedBookingsPayload,
   computeTripEndDate,
@@ -928,12 +928,12 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                   data-testid="web-wizard-booking-gaps"
                   className="rounded-2xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-[#F5F6F2] dark:bg-[#121316] p-3.5 space-y-2.5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
                       <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A75]">
-                        {isVi ? 'Sẵn sàng khởi hành' : 'Travel Readiness'}
+                        {isVi ? 'Chuẩn bị chuyến đi' : 'Travel Readiness'}
                       </div>
-                      <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white">
+                      <div className="text-xs font-extrabold text-[#0E1B2C] dark:text-white leading-snug">
                         {isVi
                           ? `Bạn đã đặt ${
                               !bookingMatch.arrivalFlight && !bookingMatch.hotelBooking
@@ -941,65 +941,87 @@ export default function TripWizardModal({ visible, onClose, onCreated, onNavigat
                                 : !bookingMatch.arrivalFlight
                                 ? 'vé máy bay'
                                 : 'khách sạn'
-                            } cho ${city || 'chuyến đi này'} chưa?`
+                            } cho ${localizeCityName(city || '', language) || 'chuyến đi này'} chưa?`
                           : `Have you booked your ${
                               !bookingMatch.arrivalFlight && !bookingMatch.hotelBooking
                                 ? 'flights & hotel'
                                 : !bookingMatch.arrivalFlight
                                 ? 'flight'
                                 : 'hotel'
-                            } for ${city || 'this trip'} yet?`}
+                            } for ${localizeCityName(city || '', language) || 'this trip'} yet?`}
                       </div>
                     </div>
                     <span className="text-[10px] font-semibold text-slate-500">
                       {isVi
-                        ? 'Đặt ngay tại đây mà không rời khỏi kế hoạch'
+                        ? 'Đặt ngay mà không rời khỏi kế hoạch'
                         : 'Book right here without leaving your plan'}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+
+                  {!bookingMatch.arrivalFlight && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 dark:bg-[#1C1D21]/80 border border-[#E3E6E0] dark:border-[#2A2D35] px-2.5 py-1.5">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        {isVi
+                          ? `Chặng bay · ${originAirport} → ${resolveCityIataCode(city)}`
+                          : `Flight route · ${originAirport} → ${resolveCityIataCode(city)}`}
+                      </span>
+                      <select
+                        aria-label={isVi ? 'Sân bay khởi hành' : 'Origin airport'}
+                        data-testid="web-wizard-origin-select"
+                        value={originAirport}
+                        onChange={(e) => setOriginAirport(e.target.value)}
+                        className="h-7 px-2 rounded-lg border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#121316] text-[11px] font-bold"
+                      >
+                        <option value="SGN">{isVi ? 'Từ SGN (TP. Hồ Chí Minh)' : 'From SGN (Ho Chi Minh)'}</option>
+                        <option value="HAN">{isVi ? 'Từ HAN (Hà Nội)' : 'From HAN (Hanoi)'}</option>
+                        <option value="DAD">{isVi ? 'Từ DAD (Đà Nẵng)' : 'From DAD (Da Nang)'}</option>
+                        <option value="SIN">{isVi ? 'Từ SIN (Singapore)' : 'From SIN (Singapore)'}</option>
+                        <option value="BKK">{isVi ? 'Từ BKK (Bangkok)' : 'From BKK (Bangkok)'}</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div
+                    data-testid="web-wizard-readiness-actions-row"
+                    className="grid grid-cols-2 gap-2 items-stretch"
+                  >
                     {!bookingMatch.arrivalFlight && (
-                      <>
-                        <select
-                          aria-label={isVi ? 'Sân bay khởi hành' : 'Origin airport'}
-                          data-testid="web-wizard-origin-select"
-                          value={originAirport}
-                          onChange={(e) => setOriginAirport(e.target.value)}
-                          className="h-9 px-2.5 rounded-xl border border-[#E3E6E0] dark:border-[#2A2D35] bg-white dark:bg-[#1C1D21] text-[11px] font-bold"
-                        >
-                          <option value="SGN">{isVi ? 'Từ SGN (TP. Hồ Chí Minh)' : 'From SGN (Ho Chi Minh)'}</option>
-                          <option value="HAN">{isVi ? 'Từ HAN (Hà Nội)' : 'From HAN (Hanoi)'}</option>
-                          <option value="DAD">{isVi ? 'Từ DAD (Đà Nẵng)' : 'From DAD (Da Nang)'}</option>
-                          <option value="SIN">{isVi ? 'Từ SIN (Singapore)' : 'From SIN (Singapore)'}</option>
-                          <option value="BKK">{isVi ? 'Từ BKK (Bangkok)' : 'From BKK (Bangkok)'}</option>
-                        </select>
-                        <button
-                          type="button"
-                          data-testid="web-wizard-book-flight-btn"
-                          onClick={() => handleBookFromWizard('FLIGHT')}
-                          className="h-9 px-3.5 rounded-xl bg-[#0E1B2C] hover:bg-[#192D46] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
-                        >
-                          <Plane className="w-3.5 h-3.5" />
-                          <span>
-                            {isVi
-                              ? `Đặt nhanh vé máy bay (${originAirport} → ${resolveCityIataCode(city)})`
-                              : `Quick Book Flight (${originAirport} → ${resolveCityIataCode(city)})`}
-                          </span>
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        data-testid="web-wizard-book-flight-btn"
+                        aria-label={
+                          isVi
+                            ? `Đặt vé bay từ ${originAirport} đến ${resolveCityIataCode(city)}`
+                            : `Book flight from ${originAirport} to ${resolveCityIataCode(city)}`
+                        }
+                        onClick={() => handleBookFromWizard('FLIGHT')}
+                        className={`min-h-[44px] px-2.5 py-2 rounded-xl bg-[#0E1B2C] hover:bg-[#192D46] text-white text-[13px] font-bold inline-flex items-center justify-center gap-1.5 min-w-0 ${
+                          bookingMatch.hotelBooking ? 'col-span-2' : ''
+                        }`}
+                      >
+                        <Plane className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
+                        <span className="leading-tight text-center break-words">
+                          {isVi ? 'Đặt vé bay' : 'Book flight'}
+                        </span>
+                      </button>
                     )}
                     {!bookingMatch.hotelBooking && (
                       <button
                         type="button"
                         data-testid="web-wizard-book-hotel-btn"
+                        aria-label={
+                          isVi
+                            ? `Đặt khách sạn tại ${localizeCityName(city || '', language) || 'điểm đến'}`
+                            : `Book hotel in ${localizeCityName(city || '', language) || 'destination'}`
+                        }
                         onClick={() => handleBookFromWizard('HOTEL')}
-                        className="h-9 px-3.5 rounded-xl border border-[#0B7A75] bg-white dark:bg-[#1C1D21] text-[#0B7A75] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25 text-xs font-extrabold inline-flex items-center gap-1.5"
+                        className={`min-h-[44px] px-2.5 py-2 rounded-xl border border-[#0B7A75] bg-white dark:bg-[#1C1D21] text-[#0B7A75] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25 text-[13px] font-bold inline-flex items-center justify-center gap-1.5 min-w-0 ${
+                          bookingMatch.arrivalFlight ? 'col-span-2' : ''
+                        }`}
                       >
-                        <Building2 className="w-3.5 h-3.5" />
-                        <span>
-                          {isVi
-                            ? `Đặt nhanh khách sạn tại ${city || 'thành phố'}`
-                            : `Quick Book Hotel in ${city || 'City'}`}
+                        <Building2 className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
+                        <span className="leading-tight text-center break-words">
+                          {isVi ? 'Đặt khách sạn' : 'Book hotel'}
                         </span>
                       </button>
                     )}

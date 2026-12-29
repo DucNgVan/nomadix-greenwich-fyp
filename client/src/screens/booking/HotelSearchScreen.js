@@ -499,10 +499,10 @@ export default function HotelSearchScreen({ navigation }) {
                 />
                 <View style={styles.nearbyInfo}>
                   <View style={styles.nearbyTopRow}>
-                    <Text style={[styles.nearbyName, { color: themeColors.text }]} numberOfLines={1}>
+                    <Text style={[styles.nearbyName, { color: themeColors.text }]} numberOfLines={2}>
                       {stay.name}
                     </Text>
-                    <View style={styles.ratingBadge}>
+                    <View style={[styles.ratingBadge, { flexShrink: 0 }]}>
                       <Text style={styles.ratingText}>★ {stay.starRating}</Text>
                     </View>
                   </View>
@@ -1604,21 +1604,23 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
-    height: 100,
+    minHeight: 108,
   },
   nearbyImage: {
     width: 100,
+    minHeight: 108,
     height: '100%',
   },
   nearbyInfo: {
     flex: 1,
     padding: 10,
     justifyContent: 'space-between',
+    gap: 4,
   },
   nearbyTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   nearbyName: {
     fontSize: 13,

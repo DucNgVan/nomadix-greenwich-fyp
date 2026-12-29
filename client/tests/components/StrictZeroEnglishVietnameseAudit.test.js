@@ -264,7 +264,7 @@ describe('TD-186 Mobile RED: Zero English UI Leakage Across All Booking, Plan, G
 
   test('RED-TD186-MOB-02: Plan loading overlay, Group, Account, Profile & Common modals translate 100% in VI mode and places.store sends language="vi"', async () => {
     const loadingView = render(<MultiAgentLoadingOverlay visible={true} city="Hà Nội" />);
-    [/AI MULTI-AGENT PLANNER/i, /PIPELINE PROGRESS/i, /Discovery & Ranking Agent/i, /15-Rule Critic & Enricher/i].forEach((rx) => {
+    [/AI MULTI-AGENT PLANNER/i, /PIPELINE PROGRESS/i, /Discovery & Ranking Agent/i, /15-Rule Critic & Enricher/i, /Choosing standout stops/i, /Arranging your days/i].forEach((rx) => {
       expect(loadingView.queryByText(rx)).toBeNull();
     });
 

@@ -140,15 +140,16 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
       <View style={styles.bodyPad}>
         <View style={[styles.segmentBar, { backgroundColor: isDark ? '#1C1D21' : '#E2E8F0' }]}>
           {[
-            { id: 'plans', label: `${language === 'vi' ? 'Lịch trình đã lưu' : 'Saved Plans'} (${savedBlueprints.length})` },
-            { id: 'liked', label: `${language === 'vi' ? 'Đã thích' : 'Liked Plans'} (${likedBlueprints.length})` },
-            { id: 'places', label: `${language === 'vi' ? 'Địa điểm đã lưu' : 'Saved Places'} (${favoritePlaces.length})` },
+            { id: 'plans', label: language === 'vi' ? 'Lịch trình' : 'Saved', count: savedBlueprints.length },
+            { id: 'liked', label: language === 'vi' ? 'Đã thích' : 'Liked', count: likedBlueprints.length },
+            { id: 'places', label: language === 'vi' ? 'Địa điểm' : 'Places', count: favoritePlaces.length },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
               <TouchableOpacity
                 key={tab.id}
                 testID={`saved-tab-${tab.id}`}
+                accessibilityLabel={`${tab.label} (${tab.count})`}
                 onPress={() => setActiveTab(tab.id)}
                 style={[
                   styles.segmentTab,
@@ -163,6 +164,16 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
                   numberOfLines={1}
                 >
                   {tab.label}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: '700',
+                    marginTop: 1,
+                    color: active ? (isDark ? '#0B7A75' : '#A7F3D0') : textMuted,
+                  }}
+                >
+                  {tab.count}
                 </Text>
               </TouchableOpacity>
             );
@@ -199,10 +210,10 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
               >
                 <Image source={{ uri: resolveMobileSpotImage(pl) }} style={styles.placeThumb} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.itemTitle, { color: textColor }]} numberOfLines={1}>
+                  <Text style={[styles.itemTitle, { color: textColor, lineHeight: 20 }]}>
                     {localizePlaceName(pl.name, language)}
                   </Text>
-                  <Text style={[styles.itemSub, { color: textMuted }]} numberOfLines={1}>
+                  <Text style={[styles.itemSub, { color: textMuted }]} numberOfLines={2}>
                     {localizeCityName(pl.city, language) || (language === 'vi' ? 'Toàn cầu' : 'Worldwide')} · {translateLocateCategory(pl.category, t)}
                   </Text>
                 </View>
@@ -260,13 +271,13 @@ const styles = StyleSheet.create({
   },
   segmentTab: {
     flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 7,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
-  segmentText: { fontSize: 11.5, fontWeight: '800' },
+  segmentText: { fontSize: 12, fontWeight: '800' },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 40, gap: 12 },
   emptyBox: {
     borderRadius: 20,

@@ -671,6 +671,7 @@ export default function FlightSearchScreen({ navigation }) {
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="flight-edit-search-btn"
                 style={[
                   styles.editBadge,
                   { backgroundColor: mode === 'dark' ? 'rgba(77,155,255,0.18)' : 'rgba(0,102,255,0.12)' },
@@ -1014,7 +1015,7 @@ export default function FlightSearchScreen({ navigation }) {
             </View>
 
             {/* Search Preferences Toggles (Direct, Transit, Baggage) */}
-            <View style={styles.preferencesRow}>
+            <View testID="flight-pref-checkbox-row" style={styles.preferencesRow}>
               <TouchableOpacity
                 testID="pref-checkbox-direct"
                 style={[
@@ -1044,7 +1045,7 @@ export default function FlightSearchScreen({ navigation }) {
                 >
                   {prefDirect ? '✓' : ''}
                 </Text>
-                <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]} numberOfLines={1}>
+                <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C', flexShrink: 1 }]}>
                   {t('flights.direct')}
                 </Text>
               </TouchableOpacity>
@@ -1078,7 +1079,7 @@ export default function FlightSearchScreen({ navigation }) {
                 >
                   {prefTransit ? '✓' : ''}
                 </Text>
-                <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]} numberOfLines={1}>
+                <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C', flexShrink: 1 }]}>
                   {language === 'vi' ? 'Quá cảnh' : 'Transit'}
                 </Text>
                 <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
@@ -1115,7 +1116,7 @@ export default function FlightSearchScreen({ navigation }) {
                 >
                   {prefBaggage ? '✓' : ''}
                 </Text>
-                <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C' }]} numberOfLines={1}>
+                <Text style={[styles.prefText, { color: isDark ? '#FFFFFF' : '#0E1B2C', flexShrink: 1 }]}>
                   {t('flights.baggagePref')}
                 </Text>
                 <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>{t('flights.baggagePref')}</Text>
@@ -1938,6 +1939,7 @@ const styles = StyleSheet.create({
   },
   preferencesRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 8,
     marginBottom: 4,
@@ -1945,6 +1947,7 @@ const styles = StyleSheet.create({
   prefChip: {
     flex: 1,
     flexBasis: 0,
+    minWidth: 96,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
