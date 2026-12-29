@@ -3,7 +3,12 @@ import { View, Text, TouchableOpacity, ScrollView, Image, StyleSheet } from 'rea
 import { useThemeStore } from '../../stores/theme.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
 import { usePlacesStore, resolveMobileSpotImage } from '../../stores/places.store';
-import { useT, translateLocateCategory } from '../../stores/language.store';
+import {
+  useT,
+  translateLocateCategory,
+  localizePlaceName,
+  localizeCityName,
+} from '../../stores/language.store';
 import LucideIcon from '../../components/common/LucideIcon';
 import LocationDetailModal from '../../components/explore/LocationDetailModal';
 
@@ -88,7 +93,7 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
           <View style={{ flex: 1 }}>
             <Text style={[styles.itemTitle, { color: textColor }]}>{bp.title}</Text>
             <Text style={[styles.itemSub, { color: textMuted }]}>
-              {bp.destinationCity} · {bp.totalDays || 1}{language === 'vi' ? 'N' : 'D'} · {bp.stopCount || 0} {t('plan.stops')}
+              {localizeCityName(bp.destinationCity, language)} · {bp.totalDays || 1}{language === 'vi' ? 'N' : 'D'} · {bp.stopCount || 0} {t('plan.stops')}
             </Text>
           </View>
           <TouchableOpacity
@@ -195,10 +200,10 @@ export default function SavedAndFavoritesModal({ visible, onClose, onUsePlan }) 
                 <Image source={{ uri: resolveMobileSpotImage(pl) }} style={styles.placeThumb} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.itemTitle, { color: textColor }]} numberOfLines={1}>
-                    {pl.name}
+                    {localizePlaceName(pl.name, language)}
                   </Text>
                   <Text style={[styles.itemSub, { color: textMuted }]} numberOfLines={1}>
-                    {pl.city || (language === 'vi' ? 'Toàn cầu' : 'Worldwide')} · {translateLocateCategory(pl.category, t)}
+                    {localizeCityName(pl.city, language) || (language === 'vi' ? 'Toàn cầu' : 'Worldwide')} · {translateLocateCategory(pl.category, t)}
                   </Text>
                 </View>
                 <TouchableOpacity

@@ -50,7 +50,13 @@ import AccordionTripWizardModal from '../../components/plan/AccordionTripWizardM
 import MultiAgentLoadingOverlay from '../../components/plan/MultiAgentLoadingOverlay';
 import InPlanQuickBookModal from '../../components/plan/InPlanQuickBookModal';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
-import { translate, useT, translateCategoryBadge } from '../../stores/language.store';
+import {
+  translate,
+  useT,
+  translateCategoryBadge,
+  localizePlaceName,
+  localizeCityName,
+} from '../../stores/language.store';
 
 function resolveStopMealType(stop = {}, fallbackClock = '', language = 'en') {
   const canonical = (() => {
@@ -4741,7 +4747,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   ]}
                                   numberOfLines={1}
                                 >
-                                  {item.name || item.title || (language === 'vi' ? 'Điểm ẩm thực địa phương' : 'Local Culinary Stop')}
+                                  {localizePlaceName(item.name || item.title, language) || (language === 'vi' ? 'Điểm ẩm thực địa phương' : 'Local Culinary Stop')}
                                 </Text>
                               </View>
                             </TouchableOpacity>
@@ -4871,7 +4877,7 @@ export default function PlanScreen({ isTabActive = true } = {}) {
                                   ]}
                                   numberOfLines={1}
                                 >
-                                  {item.name || item.title}
+                                  {localizePlaceName(item.name || item.title, language)}
                                 </Text>
                               </View>
 

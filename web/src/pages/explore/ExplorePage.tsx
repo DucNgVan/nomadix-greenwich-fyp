@@ -17,7 +17,12 @@ import {
 } from 'lucide-react';
 import { useBlueprintStore, PublicBlueprint } from '../../stores/blueprint.store';
 import { usePlacesStore, DiscoveredSpot, resolveSpotImageUrl } from '../../stores/places.store';
-import { useT, translateLocateCategory } from '../../stores/language.store';
+import {
+  useT,
+  translateLocateCategory,
+  localizePlaceName,
+  localizeCityName,
+} from '../../stores/language.store';
 import {
   EXACT_EMAIL_REGEX,
   getInitials,
@@ -423,10 +428,10 @@ export default function ExplorePage() {
                     <div className="p-4 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="text-[11px] font-bold text-[#0B7A75]">
-                          {translateLocateCategory(spot.category, t)} · {spot.city || locateCity}
+                          {translateLocateCategory(spot.category, t)} · {localizeCityName(spot.city || locateCity, language)}
                         </div>
                         <h3 className="text-sm font-extrabold text-[#0E1B2C] dark:text-white truncate">
-                          {spot.name}
+                          {localizePlaceName(spot.name, language)}
                         </h3>
                         {(spot.description || spot.address) && (
                           <p className="text-xs text-slate-500 line-clamp-2">
@@ -755,7 +760,7 @@ export default function ExplorePage() {
                           <div className="absolute bottom-2.5 left-2.5 right-2.5">
                             <span className="inline-flex items-center gap-1 max-w-full px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10.5px] font-bold truncate">
                               <MapPin className="w-3 h-3 text-emerald-300 shrink-0" />
-                              <span className="truncate">{ph.locationName}</span>
+                              <span className="truncate">{localizePlaceName(ph.locationName, language)}</span>
                             </span>
                           </div>
                         )}
@@ -773,7 +778,7 @@ export default function ExplorePage() {
                   <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-semibold">
                     <MapPin className="w-3.5 h-3.5" />
                     <span>
-                      {bp.destinationCity} · {bp.stopCount} {isVi ? 'điểm dừng' : 'stops'}
+                      {localizeCityName(bp.destinationCity, language)} · {bp.stopCount} {isVi ? 'điểm dừng' : 'stops'}
                     </span>
                   </span>
                 </div>
@@ -828,7 +833,7 @@ export default function ExplorePage() {
                                 className="text-xs flex items-center justify-between gap-2"
                               >
                                 <span className="font-semibold truncate">
-                                  {sIdx + 1}. {item.name}
+                                  {sIdx + 1}. {localizePlaceName(item.name, language)}
                                 </span>
                                 <span className="text-[10px] text-slate-500 shrink-0">
                                   {item.startTime ||

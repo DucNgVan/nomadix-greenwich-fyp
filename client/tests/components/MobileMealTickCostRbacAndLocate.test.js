@@ -523,6 +523,6 @@ describe('TD-185 Mobile RED: Dining Stop Checkboxes, Stop Reference Cost, OWNER/
     expect(viLocate.getByText('Biển đảo')).toBeTruthy();
     expect(viLocate.getByText('Đồ uống')).toBeTruthy();
     expect(viLocate.getByText('Bảo tàng')).toBeTruthy();
-    expect(viLocate.getByText(/· Hue/)).toBeTruthy();
+    expect(viLocate.getByText(/· Huế/)).toBeTruthy();
   });
 });

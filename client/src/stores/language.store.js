@@ -885,6 +885,21 @@ export const TRANSLATIONS = {
     'home.enterAmountUpper': 'ENTER AMOUNT ({currency})',
     'home.receiveApproxUpper': 'YOU WILL RECEIVE APPROXIMATELY',
     'home.applyConvertBtn': 'Apply & Convert',
+    'settings.followDeviceLanguage': 'Follow Device Language (Auto)',
+    'settings.deviceDetectedPrefix': 'Auto-detected from device locale',
+    'settings.manualOverrideHint': 'Or switch language manually:',
+    'locateModal.checkInsLabel': 'traveler check-ins',
+    'locateModal.defaultDesc': 'Verified travel destination indexed across Nomadix Explore & AI Planner. Save it to Favorites to include when generating your next itinerary.',
+    'locateModal.worldwideLocation': 'Worldwide Location',
+    'locateModal.saveFavAria': 'Save favorite location',
+    'locateModal.removeFavAria': 'Remove favorite location',
+    'locateModal.travelerRef': 'Traveler Reference',
+    'hotels.nearbyDistanceTemplate': '{km} km from your current GPS location',
+    'hotels.compareWorldwideSub': 'Compare luxury stays, boutique hotels & resorts worldwide',
+    'flights.carrierFallback': 'Carrier',
+    'home.paceRelaxedTag': 'Relaxed',
+    'home.paceBalancedTag': 'Balanced',
+    'home.pacePackedTag': 'Packed',
   },
   vi: {
     'nav.flights': 'Chuyến bay',
@@ -1768,8 +1783,74 @@ export const TRANSLATIONS = {
     'home.enterAmountUpper': 'NHẬP SỐ TIỀN ({currency})',
     'home.receiveApproxUpper': 'BẠN SẼ NHẬN ĐƯỢC KHOẢNG',
     'home.applyConvertBtn': 'Áp dụng & Quy đổi',
+    'settings.followDeviceLanguage': 'Theo ngôn ngữ thiết bị (Tự động)',
+    'settings.deviceDetectedPrefix': 'Nhận tự động từ ngôn ngữ máy',
+    'settings.manualOverrideHint': 'Hoặc chuyển ngôn ngữ thủ công:',
+    'locateModal.checkInsLabel': 'lượt check-in',
+    'locateModal.defaultDesc': 'Điểm đến du lịch xác thực trên Khám phá & Trình lập lịch trình AI Nomadix. Lưu vào Yêu thích để đưa vào hành trình tiếp theo.',
+    'locateModal.worldwideLocation': 'Địa điểm toàn cầu',
+    'locateModal.saveFavAria': 'Lưu địa điểm yêu thích',
+    'locateModal.removeFavAria': 'Bỏ lưu địa điểm yêu thích',
+    'locateModal.travelerRef': 'Ảnh tham khảo',
+    'hotels.nearbyDistanceTemplate': 'Cách vị trí GPS hiện tại {km} km',
+    'hotels.compareWorldwideSub': 'So sánh khách sạn cao cấp, boutique & resort trên toàn thế giới',
+    'flights.carrierFallback': 'Hãng bay',
+    'home.paceRelaxedTag': 'Thong thả',
+    'home.paceBalancedTag': 'Cân bằng',
+    'home.pacePackedTag': 'Nhịp độ cao',
   },
 };
+
+export const LANGUAGE_MODE_STORAGE_KEY = 'nomadix_language_mode';
+
+function normalizeLocaleToSupportedLanguage(rawLocale) {
+  const clean = String(rawLocale || '').trim();
+  if (!clean) return null;
+  if (/^vi(?:[-_]|$)/i.test(clean)) return 'vi';
+  return 'en';
+}
+
+/** Detect mobile OS / runtime locale (`vi` vs `en`) across iOS SettingsManager, Android I18nManager, Expo Localization, and Intl. */
+export function detectDeviceLanguage() {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const rn = require('react-native');
+    const nm = rn?.NativeModules;
+    const appleLocale = nm?.SettingsManager?.settings?.AppleLocale;
+    const appleLangs = nm?.SettingsManager?.settings?.AppleLanguages;
+    const androidLocale = nm?.I18nManager?.localeIdentifier;
+
+    const candidates = [
+      appleLocale,
+      Array.isArray(appleLangs) ? appleLangs[0] : null,
+      androidLocale,
+    ];
+    for (const candidate of candidates) {
+      const parsed = normalizeLocaleToSupportedLanguage(candidate);
+      if (parsed) return parsed;
+    }
+  } catch (_) {}
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const expoLoc = require('expo-localization');
+    const locales = typeof expoLoc?.getLocales === 'function' ? expoLoc.getLocales() : [];
+    const first = Array.isArray(locales) && locales.length > 0 ? locales[0] : null;
+    const expoRaw = first?.languageCode || first?.languageTag || expoLoc?.locale;
+    const parsedExpo = normalizeLocaleToSupportedLanguage(expoRaw);
+    if (parsedExpo) return parsedExpo;
+  } catch (_) {}
+
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      const intlLocale = Intl.DateTimeFormat().resolvedOptions()?.locale;
+      const parsedIntl = normalizeLocaleToSupportedLanguage(intlLocale);
+      if (parsedIntl) return parsedIntl;
+    }
+  } catch (_) {}
+
+  return 'en';
+}
 
 function getSafeStorage() {
   try {
@@ -1778,28 +1859,64 @@ function getSafeStorage() {
   return null;
 }
 
-function readInitialLanguage() {
+function readInitialLanguageState() {
   const ls = getSafeStorage();
   if (ls) {
     try {
+      const savedMode = ls.getItem(LANGUAGE_MODE_STORAGE_KEY);
       const saved = ls.getItem(LANGUAGE_STORAGE_KEY);
-      if (saved === 'vi' || saved === 'en') return saved;
+      if (savedMode === 'manual' && (saved === 'vi' || saved === 'en')) {
+        return { language: saved, languageMode: 'manual' };
+      }
     } catch (_) {}
   }
-  return 'en';
+  return {
+    language: detectDeviceLanguage(),
+    languageMode: 'system',
+  };
 }
 
-export const useLanguageStore = create((set) => ({
-  language: readInitialLanguage(),
-  setLanguage: (lang) => {
+const initialLanguageState = readInitialLanguageState();
+
+export const useLanguageStore = create((set, get) => ({
+  language: initialLanguageState.language,
+  languageMode: initialLanguageState.languageMode,
+  setLanguage: (lang, options = {}) => {
     const clean = lang === 'vi' ? 'vi' : 'en';
+    const nextMode = options?.source === 'system' ? 'system' : 'manual';
     const ls = getSafeStorage();
     if (ls) {
       try {
-        ls.setItem(LANGUAGE_STORAGE_KEY, clean);
+        if (nextMode === 'manual') {
+          ls.setItem(LANGUAGE_STORAGE_KEY, clean);
+          ls.setItem(LANGUAGE_MODE_STORAGE_KEY, 'manual');
+        } else {
+          ls.removeItem(LANGUAGE_STORAGE_KEY);
+          ls.setItem(LANGUAGE_MODE_STORAGE_KEY, 'system');
+        }
       } catch (_) {}
     }
-    set({ language: clean });
+    set({ language: clean, languageMode: nextMode });
+  },
+  useSystemLanguage: () => {
+    const detected = detectDeviceLanguage();
+    const ls = getSafeStorage();
+    if (ls) {
+      try {
+        ls.removeItem(LANGUAGE_STORAGE_KEY);
+        ls.setItem(LANGUAGE_MODE_STORAGE_KEY, 'system');
+      } catch (_) {}
+    }
+    set({ language: detected, languageMode: 'system' });
+    return detected;
+  },
+  syncWithDeviceLocale: () => {
+    if (get().languageMode !== 'system') return get().language;
+    const detected = detectDeviceLanguage();
+    if (get().language !== detected) {
+      set({ language: detected });
+    }
+    return detected;
   },
 }));
 
@@ -2176,12 +2293,269 @@ export function localizeNotificationContent(
   return { title: outTitle, message: outMsg };
 }
 
+const CITY_NAME_LOCALIZATION_MAP = {
+  'da nang': { vi: 'Đà Nẵng', en: 'Da Nang' },
+  danang: { vi: 'Đà Nẵng', en: 'Da Nang' },
+  'đà nẵng': { vi: 'Đà Nẵng', en: 'Da Nang' },
+  'hoi an': { vi: 'Hội An', en: 'Hoi An' },
+  hoian: { vi: 'Hội An', en: 'Hoi An' },
+  'hội an': { vi: 'Hội An', en: 'Hoi An' },
+  hanoi: { vi: 'Hà Nội', en: 'Hanoi' },
+  'ha noi': { vi: 'Hà Nội', en: 'Hanoi' },
+  'hà nội': { vi: 'Hà Nội', en: 'Hanoi' },
+  'da lat': { vi: 'Đà Lạt', en: 'Da Lat' },
+  dalat: { vi: 'Đà Lạt', en: 'Da Lat' },
+  'đà lạt': { vi: 'Đà Lạt', en: 'Da Lat' },
+  'ho chi minh': { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' },
+  'ho chi minh city': { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' },
+  'tp. ho chi minh': { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' },
+  'tp. hồ chí minh': { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' },
+  saigon: { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' },
+  'sài gòn': { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' },
+  'phu quoc': { vi: 'Phú Quốc', en: 'Phu Quoc' },
+  'phú quốc': { vi: 'Phú Quốc', en: 'Phu Quoc' },
+  'nha trang': { vi: 'Nha Trang', en: 'Nha Trang' },
+  hue: { vi: 'Huế', en: 'Hue' },
+  'huế': { vi: 'Huế', en: 'Hue' },
+  sapa: { vi: 'Sa Pa', en: 'Sapa' },
+  'sa pa': { vi: 'Sa Pa', en: 'Sapa' },
+  'can tho': { vi: 'Cần Thơ', en: 'Can Tho' },
+  'cần thơ': { vi: 'Cần Thơ', en: 'Can Tho' },
+  'hai phong': { vi: 'Hải Phòng', en: 'Hai Phong' },
+  'hải phòng': { vi: 'Hải Phòng', en: 'Hai Phong' },
+  vientiane: { vi: 'Viêng Chăn', en: 'Vientiane' },
+  'viêng chăn': { vi: 'Viêng Chăn', en: 'Vientiane' },
+};
+
+/** Localize known destination/city names cleanly for UI chips, cards & headers while preserving query keys. */
+export function localizeCityName(
+  city,
+  lang = useLanguageStore.getState().language || 'en'
+) {
+  const clean = String(city || '').trim();
+  if (!clean) return '';
+  const entry = CITY_NAME_LOCALIZATION_MAP[clean.toLowerCase()];
+  if (entry) return lang === 'vi' ? entry.vi : entry.en;
+  return clean;
+}
+
+const PLACE_NAME_OVERRIDE_MAP = {
+  'son tra peninsula (lady buddha)': {
+    vi: 'Bán đảo Sơn Trà (Chùa Linh Ứng)',
+    en: 'Son Tra Peninsula (Lady Buddha)',
+  },
+  'ba na hills (golden bridge)': {
+    vi: 'Bà Nà Hills (Cầu Vàng)',
+    en: 'Ba Na Hills (Golden Bridge)',
+  },
+  'ba na hills (bà nà hills - cầu vàng)': {
+    vi: 'Bà Nà Hills · Cầu Vàng',
+    en: 'Ba Na Hills · Golden Bridge',
+  },
+  'nhà hát trưng vương (theatre)': {
+    vi: 'Nhà hát Trưng Vương',
+    en: 'Trung Vuong Theatre',
+  },
+  'cầu thuận phước (suspension bridge)': {
+    vi: 'Cầu Thuận Phước',
+    en: 'Thuan Phuoc Bridge',
+  },
+  'cầu sông hàn (swing bridge)': {
+    vi: 'Cầu Sông Hàn',
+    en: 'Han River Swing Bridge',
+  },
+  'nhà thờ chính tòa (con gà pink church)': {
+    vi: 'Nhà thờ Con Gà',
+    en: 'Da Nang Pink Church',
+  },
+  'chợ cồn (con market food court)': {
+    vi: 'Chợ Cồn',
+    en: 'Con Market Food Court',
+  },
+  'cà phê giảng (egg coffee)': {
+    vi: 'Cà Phê Giảng',
+    en: 'Giang Egg Coffee',
+  },
+  'cơm chay nàng tấm (vegetarian dining)': {
+    vi: 'Cơm Chay Nàng Tấm',
+    en: 'Nang Tam Vegetarian Dining',
+  },
+  'quán ăn ngon (18 phan bội châu)': {
+    vi: 'Quán Ăn Ngon (18 Phan Bội Châu)',
+    en: 'Quan An Ngon',
+  },
+  'mót hội an (trà thảo mộc)': {
+    vi: 'Mót Hội An (Trà Thảo Mộc)',
+    en: 'Mot Hoi An Herbal Tea',
+  },
+  'eiffel tower (tour eiffel)': {
+    vi: 'Tháp Eiffel',
+    en: 'Eiffel Tower',
+  },
+  'louvre museum (musée du louvre)': {
+    vi: 'Bảo tàng Louvre',
+    en: 'Louvre Museum',
+  },
+  'that dam (black stupa) & french quarter cafes': {
+    vi: 'Tháp Đen That Dam & Phố Cà phê',
+    en: 'That Dam (Black Stupa) & French Quarter Cafes',
+  },
+  'buddha park (xieng khuan)': {
+    vi: 'Công viên Tượng Phật (Xieng Khuan)',
+    en: 'Buddha Park (Xieng Khuan)',
+  },
+  'temple of literature (văn miếu)': {
+    vi: 'Văn Miếu - Quốc Tử Giám',
+    en: 'Temple of Literature',
+  },
+  'văn miếu - quốc tử giám (temple of literature)': {
+    vi: 'Văn Miếu - Quốc Tử Giám',
+    en: 'Temple of Literature',
+  },
+  'hội an ancient town (phố cổ hội an)': {
+    vi: 'Phố cổ Hội An',
+    en: 'Hoi An Ancient Town',
+  },
+  'hoi an ancient town (phố cổ hội an)': {
+    vi: 'Phố cổ Hội An',
+    en: 'Hoi An Ancient Town',
+  },
+  'di tích nhà tù hỏa lò (hoa lo prison)': {
+    vi: 'Di tích Nhà tù Hỏa Lò',
+    en: 'Hoa Lo Prison Relic',
+  },
+  'hoàng thành thăng long (imperial citadel)': {
+    vi: 'Hoàng thành Thăng Long',
+    en: 'Imperial Citadel of Thang Long',
+  },
+  'chùa trấn quốc & hồ tây (west lake)': {
+    vi: 'Chùa Trấn Quốc & Hồ Tây',
+    en: 'Tran Quoc Pagoda & West Lake',
+  },
+  'phố cổ & phố đi bộ tạ hiện (old quarter)': {
+    vi: 'Phố Cổ & Phố Đi Bộ Tạ Hiện',
+    en: 'Hanoi Old Quarter & Ta Hien',
+  },
+};
+
+const EN_LANDMARK_KEYWORD_RE = /\b(ancient town|temple of|citadel|prison|pagoda|beach|bridge|mountains?|peninsula|hills|market|theatre|museum|tower|park|lake|quarter|dining|coffee)\b/i;
+
+function countViDiacritics(str) {
+  const matches = String(str || '').match(/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/gi);
+  return matches ? matches.length : 0;
+}
+
+/** Split bilingual parenthetical landmark names (`English (Tiếng Việt)`) cleanly for Vietnamese UI without breaking EN landmarks. */
+export function localizePlaceName(
+  name,
+  lang = useLanguageStore.getState().language || 'en'
+) {
+  const clean = String(name || '').trim();
+  if (!clean) return '';
+  const override = PLACE_NAME_OVERRIDE_MAP[clean.toLowerCase()];
+  if (override) {
+    if (lang === 'vi') return override.vi;
+    return override.en;
+  }
+
+  const parenMatch = /^(.+?)\s*\(([^()]+)\)\s*$/.exec(clean);
+  if (parenMatch) {
+    const left = parenMatch[1].trim();
+    const right = parenMatch[2].trim();
+    const leftVi = countViDiacritics(left);
+    const rightVi = countViDiacritics(right);
+    if (rightVi > 0 && leftVi === 0) {
+      return lang === 'vi' ? right : clean;
+    }
+    if (leftVi > 0 && rightVi === 0) {
+      return lang === 'vi' ? left : right;
+    }
+    if (EN_LANDMARK_KEYWORD_RE.test(left) && !EN_LANDMARK_KEYWORD_RE.test(right)) {
+      return lang === 'vi' ? right : clean;
+    }
+    if (EN_LANDMARK_KEYWORD_RE.test(right) && !EN_LANDMARK_KEYWORD_RE.test(left)) {
+      return lang === 'vi' ? left : right;
+    }
+  }
+  return clean;
+}
+
+/** Localize weather forecast day labels (`Today`, `Tomorrow`) cleanly without embedding literals in JSX screens. */
+export function translateWeatherDayLabel(
+  dayLabel,
+  lang = useLanguageStore.getState().language || 'en'
+) {
+  const clean = String(dayLabel || '').trim();
+  if (!clean || lang !== 'vi') return clean;
+  const lower = clean.toLowerCase();
+  if (lower === 'today') return 'Hôm nay';
+  if (lower === 'tomorrow') return 'Ngày mai';
+  return clean;
+}
+
+/** Localize blueprint/trip pace codes (`RELAXED`, `BALANCED`, `PACKED`). */
+export function localizeTripPace(
+  pace,
+  lang = useLanguageStore.getState().language || 'en'
+) {
+  const upper = String(pace || 'BALANCED').trim().toUpperCase();
+  if (upper === 'RELAXED') return translate('home.paceRelaxedTag', lang);
+  if (upper === 'PACKED') return translate('home.pacePackedTag', lang);
+  return translate('home.paceBalancedTag', lang);
+}
+
+/** Localize expense breakdown categories (`food`, `transport`, `accommodation`, `activities`, etc.). */
+export function localizeExpenseCategory(
+  category,
+  lang = useLanguageStore.getState().language || 'en'
+) {
+  const upper = String(category || '').trim().toUpperCase();
+  const viMap = {
+    FOOD: 'Ăn uống',
+    DINING: 'Ăn uống',
+    TRANSPORT: 'Di chuyển',
+    FLIGHT: 'Vé máy bay',
+    ACCOMMODATION: 'Lưu trú',
+    STAY: 'Lưu trú',
+    HOTEL: 'Khách sạn',
+    ACTIVITIES: 'Hoạt động',
+    ACTIVITY: 'Hoạt động',
+    SIGHTS: 'Tham quan',
+    SHOPPING: 'Mua sắm',
+    DRINKS: 'Đồ uống',
+    OTHER: 'Khác',
+    MISC: 'Khác',
+  };
+  const enMap = {
+    FOOD: 'Food',
+    DINING: 'Dining',
+    TRANSPORT: 'Transport',
+    FLIGHT: 'Flights',
+    ACCOMMODATION: 'Accommodation',
+    STAY: 'Stay',
+    HOTEL: 'Hotel',
+    ACTIVITIES: 'Activities',
+    ACTIVITY: 'Activities',
+    SIGHTS: 'Sights',
+    SHOPPING: 'Shopping',
+    DRINKS: 'Drinks',
+    OTHER: 'Other',
+    MISC: 'Other',
+  };
+  if (lang === 'vi') return viMap[upper] || String(category || 'Khác');
+  if (enMap[upper]) return enMap[upper];
+  const s = String(category || 'Other');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 export function useT() {
   const language = useLanguageStore((s) => s.language);
+  const languageMode = useLanguageStore((s) => s.languageMode);
   const setLanguage = useLanguageStore((s) => s.setLanguage);
+  const useSystemLanguage = useLanguageStore((s) => s.useSystemLanguage);
   const t = (key, vars) => {
     const raw = TRANSLATIONS[language]?.[key] || TRANSLATIONS.en[key] || key;
     return interpolateTemplate(raw, vars);
   };
-  return { t, language, setLanguage };
+  return { t, language, languageMode, setLanguage, useSystemLanguage };
 }

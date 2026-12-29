@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { X, Heart, MapPin, Star, Camera, Compass } from 'lucide-react';
 import { usePlacesStore, ResolvedLocationData } from '../../stores/places.store';
-import { useT, translateLocateCategory } from '../../stores/language.store';
+import {
+  useT,
+  translateLocateCategory,
+  localizePlaceName,
+  localizeCityName,
+} from '../../stores/language.store';
 
 export interface LocationCardTarget {
   id?: string;
@@ -236,10 +241,10 @@ export default function LocationDetailModal({
               )}
             </div>
 
-            <h3 className="text-xl font-black text-[#0E1B2C] dark:text-white">{place.name}</h3>
+            <h3 className="text-xl font-black text-[#0E1B2C] dark:text-white">{localizePlaceName(place.name, language)}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#0B7A75] shrink-0" />
-              <span>{place.address || place.city || (isVi ? 'Địa điểm toàn cầu' : 'Worldwide Location')}</span>
+              <span>{place.address || localizeCityName(place.city, language) || (isVi ? 'Địa điểm toàn cầu' : 'Worldwide Location')}</span>
             </p>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
               {place.description ||

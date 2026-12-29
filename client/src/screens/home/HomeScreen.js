@@ -15,7 +15,16 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useItineraryStore } from '../../stores/itinerary.store';
 import { useCurrencyStore } from '../../stores/currency.store';
-import { useT, translateLocateCategory } from '../../stores/language.store';
+import {
+  useT,
+  translateLocateCategory,
+  translateWeatherCondition,
+  translateWeatherDayLabel,
+  localizePlaceName,
+  localizeCityName,
+  localizeTripPace,
+  localizeExpenseCategory,
+} from '../../stores/language.store';
 import { useBlueprintStore } from '../../stores/blueprint.store';
 import { usePlacesStore, resolveMobileSpotImage } from '../../stores/places.store';
 import { useNotificationStore } from '../../stores/notification.store';
@@ -602,7 +611,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                         color: active ? (isDark ? '#0E1B2C' : '#FFFFFF') : textColor,
                       }}
                     >
-                      {cityOpt}
+                      {localizeCityName(cityOpt, language)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -725,10 +734,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                               {translateLocateCategory(place.category, t)}
                             </Text>
                             <Text style={{ fontSize: 10.5, fontWeight: '700', color: textMuted }}>
-                              · {place.city || locateCity}
+                              · {localizeCityName(place.city || locateCity, language)}
                             </Text>
                           </View>
-                          <Text style={{ fontSize: 15.5, fontWeight: '800', color: textColor }}>{place.name}</Text>
+                          <Text style={{ fontSize: 15.5, fontWeight: '800', color: textColor }}>
+                            {localizePlaceName(place.name, language)}
+                          </Text>
                           {place.description || place.address ? (
                             <Text style={{ fontSize: 12, color: textMuted, marginTop: 3 }} numberOfLines={2}>
                               {place.description || place.address}
@@ -1218,7 +1229,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                         onPress={() =>
                           setReportBlueprintTarget({
                             id: bp.id,
-                            title: bp.title || bp.destinationCity || 'Public Trip',
+                            title: bp.title || bp.destinationCity || t('home.publicTrip'),
                             authorId: authorInfo.id || null,
                           })
                         }
@@ -1347,7 +1358,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                                     style={{ fontSize: 11.5, fontWeight: '700', color: '#FFFFFF', flex: 1 }}
                                     numberOfLines={1}
                                   >
-                                    {caption}
+                                    {localizePlaceName(caption, language)}
                                   </Text>
                                 </View>
                               ) : null}
@@ -1377,13 +1388,13 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                           letterSpacing: 0.4,
                         }}
                       >
-                        {bp.totalDays || daysList.length || 1}{language === 'vi' ? 'N' : 'D'} · {bp.tripPace || 'BALANCED'}
+                        {bp.totalDays || daysList.length || 1}{language === 'vi' ? 'N' : 'D'} · {localizeTripPace(bp.tripPace || 'BALANCED', language)}
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <LucideIcon name="map-pin" size={12} color={textMuted} />
                       <Text style={{ fontSize: 12, fontWeight: '700', color: textMuted }}>
-                        {bp.destinationCity} · {bp.stopCount || 0} {t('plan.stops')}
+                        {localizeCityName(bp.destinationCity, language)} · {bp.stopCount || 0} {t('plan.stops')}
                       </Text>
                     </View>
                   </View>
@@ -1455,7 +1466,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                           key={cat.category}
                           style={{ fontSize: 11, fontWeight: '600', color: textMuted }}
                         >
-                          {String(cat.category).charAt(0).toUpperCase() + String(cat.category).slice(1)}{' '}
+                          {localizeExpenseCategory(cat.category, language)}{' '}
                           <Text style={{ color: textColor, fontWeight: '800' }}>{cat.percent}%</Text>
                         </Text>
                       ))}
@@ -1538,7 +1549,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                                   </Text>
                                 ) : null}
                                 <Text style={{ fontSize: 12.5, fontWeight: '600', color: textColor, flex: 1 }} numberOfLines={1}>
-                                  {st.name || st.title}
+                                  {localizePlaceName(st.name || st.title, language)}
                                 </Text>
                               </View>
                             ))}
@@ -1925,7 +1936,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }}>
                   <Text style={[styles.headerStripSubtitle, { fontWeight: '700', color: '#FFFFFF' }]}>
-                    {weatherData.city}
+                    {localizeCityName(weatherData.city, language)}
                   </Text>
                   <Text style={styles.headerStripSubtitle}>
                     • {t('home.gpsHumidityPrefix')} {weatherData.humidity || '65%'}
@@ -1935,7 +1946,7 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
             </View>
             <View testID="weather-temp-badge" style={styles.headerStripBadge}>
               <Text style={styles.headerStripBadgeText}>
-                {weatherData.icon} {weatherData.temp} • {weatherData.condition}
+                {weatherData.icon} {weatherData.temp} • {translateWeatherCondition(weatherData.condition, language)}
               </Text>
             </View>
           </View>
@@ -1962,12 +1973,12 @@ export default function HomeScreen({ onNavigateTab, onOpenProfile, onSelectNotif
                       { color: idx === 0 ? (isDark ? '#FFFFFF' : '#0E1B2C') : textMuted },
                     ]}
                   >
-                    {fc.day}
+                    {translateWeatherDayLabel(fc.day, language)}
                   </Text>
                   <Text style={styles.forecastIcon}>{fc.icon}</Text>
                   <Text style={[styles.forecastTemp, { color: textColor }]}>{fc.temp}</Text>
                   <Text style={[styles.forecastCondition, { color: textMuted }]} numberOfLines={1}>
-                    {fc.condition}
+                    {translateWeatherCondition(fc.condition, language)}
                   </Text>
                   <Text style={[styles.forecastHighLow, { color: textMuted }]}>
                     {fc.highLow || fc.temp}

@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../stores/theme.store';
 import { usePlacesStore, resolveMobileSpotImage } from '../../stores/places.store';
-import { useT, translateLocateCategory } from '../../stores/language.store';
+import { useT, translateLocateCategory, localizePlaceName, localizeCityName } from '../../stores/language.store';
 import LucideIcon from '../common/LucideIcon';
 
 function normalizeKey(name, city) {
@@ -32,7 +32,7 @@ export default function LocationDetailModal({
   target = null,
   onClose,
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const { mode, colors: themeColors } = useThemeStore();
   const isDark = mode === 'dark';
   const favoritePlaces = usePlacesStore((s) => s.favoritePlaces) || [];
@@ -74,7 +74,7 @@ export default function LocationDetailModal({
   const place = resolved?.place || {
     id: target.id || normalizeKey(target.name || target.locationName, target.city),
     placeKey: normalizeKey(target.name || target.locationName, target.city),
-    name: target.name || target.locationName || target.title || 'Location',
+    name: target.name || target.locationName || target.title || t('home.locationFallback'),
     city: target.city || '',
     category: target.category || 'Sights',
     address: target.address || target.city || '',
@@ -95,7 +95,7 @@ export default function LocationDetailModal({
           {
             url: target.image || target.fallbackPhotoUri || target.photoUri || fallbackImg,
             source: 'LOCATE',
-            provider: 'Traveler Reference',
+            provider: t('locateModal.travelerRef'),
           },
         ];
 
@@ -137,7 +137,7 @@ export default function LocationDetailModal({
           <TouchableOpacity
             testID="location-favorite-btn"
             accessibilityRole="button"
-            accessibilityLabel={isFavorited ? 'Remove favorite location' : 'Save favorite location'}
+            accessibilityLabel={isFavorited ? t('locateModal.removeFavAria') : t('locateModal.saveFavAria')}
             onPress={handleToggleFav}
             style={[
               styles.iconBtn,
@@ -217,17 +217,17 @@ export default function LocationDetailModal({
               </View>
               {Number(place.checkInCount || 0) > 0 && (
                 <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#0B7A75' }}>
-                  {place.checkInCount} traveler check-ins
+                  {place.checkInCount} {t('locateModal.checkInsLabel')}
                 </Text>
               )}
             </View>
 
-            <Text style={[styles.placeName, { color: textColor }]}>{place.name}</Text>
+            <Text style={[styles.placeName, { color: textColor }]}>{localizePlaceName(place.name, language)}</Text>
 
             <View style={styles.metaRow}>
               <LucideIcon name="map-pin" size={14} color="#0B7A75" />
               <Text style={[styles.addressText, { color: textMuted }]}>
-                {place.address || place.city || 'Worldwide Location'}
+                {place.address || localizeCityName(place.city, language) || t('locateModal.worldwideLocation')}
               </Text>
             </View>
 
@@ -235,7 +235,7 @@ export default function LocationDetailModal({
               <Text style={[styles.descText, { color: textColor }]}>{place.description}</Text>
             ) : (
               <Text style={[styles.descText, { color: textMuted }]}>
-                Verified travel destination indexed across Nomadix Explore &amp; AI Planner. Save it to Favorites to include when generating your next itinerary.
+                {t('locateModal.defaultDesc')}
               </Text>
             )}
 

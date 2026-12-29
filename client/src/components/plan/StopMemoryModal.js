@@ -18,7 +18,7 @@ import { MOCK_SPOTS_BY_CITY } from '../../data/mockPlanData';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useMemoryStore } from '../../stores/memory.store';
-import { useT, translateCategoryBadge } from '../../stores/language.store';
+import { useT, translateCategoryBadge, localizePlaceName } from '../../stores/language.store';
 
 function normalizeLookup(str) {
   return String(str || '')
@@ -32,7 +32,8 @@ function normalizeLookup(str) {
 
 function resolvePlaceDetails(stop, trip, language = 'en', tFn) {
   const isVi = language === 'vi';
-  const stopName = stop?.name || stop?.title || (isVi ? 'Điểm dừng chuyến đi' : 'Trip Stop');
+  const rawStopName = stop?.name || stop?.title || (isVi ? 'Điểm dừng chuyến đi' : 'Trip Stop');
+  const stopName = localizePlaceName(rawStopName, language) || rawStopName;
   const normTarget = normalizeLookup(stopName);
   let matchedCatalog = null;
 

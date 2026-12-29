@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useCurrencyStore } from '../../stores/currency.store';
-import { useT } from '../../stores/language.store';
+import { detectDeviceLanguage, useT } from '../../stores/language.store';
 import { ChevronLeftIcon, CheckIcon } from '../../components/common/NomadixIcons';
 import { REDESIGN_THEME } from '../../theme/designTokens';
 
@@ -19,7 +19,9 @@ export default function AppSettingsModal({ visible, onClose }) {
   const isDark = mode === 'dark';
   const displayCurrency = useCurrencyStore((s) => s.displayCurrency || 'VND');
   const setDisplayCurrency = useCurrencyStore((s) => s.setDisplayCurrency);
-  const { t, language, setLanguage } = useT();
+  const { t, language, languageMode = 'system', setLanguage, useSystemLanguage } = useT();
+  const isSystemLocale = languageMode !== 'manual';
+  const detectedDeviceLang = detectDeviceLanguage();
 
   const [flightAlerts, setFlightAlerts] = useState(true);
   const [priceAlerts, setPriceAlerts] = useState(true);
@@ -148,6 +150,35 @@ export default function AppSettingsModal({ visible, onClose }) {
         {/* Section: Language */}
         <Text style={[styles.sectionTitle, { color: textMuted }]}>{t('settings.language')}</Text>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
+          <TouchableOpacity
+            testID="settings-lang-auto"
+            style={[styles.optionRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: borderColor }]}
+            onPress={() => useSystemLanguage?.()}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.optionLeft, { flex: 1, paddingRight: 10 }]}>
+              <Text style={styles.flagText}>📱</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionLabel, { color: textColor }]}>
+                  {t('settings.followDeviceLanguage')}
+                </Text>
+                <Text style={{ fontSize: 11.5, color: textMuted, marginTop: 2 }}>
+                  {t('settings.deviceDetectedPrefix')}:{' '}
+                  {detectedDeviceLang === 'vi' ? 'VI' : 'EN'}
+                </Text>
+              </View>
+            </View>
+            {isSystemLocale && (
+              <View style={[styles.checkCircle, { backgroundColor: primaryActive }]}>
+                <CheckIcon size={12} color={isDark ? '#0E1B2C' : '#FFFFFF'} />
+              </View>
+            )}
+          </TouchableOpacity>
+
+          <Text style={{ fontSize: 11, fontWeight: '700', color: textMuted, marginTop: 10, marginBottom: 4 }}>
+            {t('settings.manualOverrideHint')}
+          </Text>
+
           {languages.map((lang) => {
             const isSelected = language === lang.code;
             return (

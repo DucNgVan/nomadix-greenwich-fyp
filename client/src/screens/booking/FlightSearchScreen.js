@@ -26,6 +26,7 @@ import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.stor
 import {
   formatDurationLocalized,
   formatLocalizedShortDate,
+  localizeCityName,
   useT,
 } from '../../stores/language.store';
 import {
@@ -63,26 +64,7 @@ const formatDealDuration = (minutes, lang = 'en') => {
   return formatDurationLocalized(minutes, lang);
 };
 
-const localizeFlightCityLabel = (name = '', lang = 'en') => {
-  const clean = String(name || '').trim();
-  if (lang !== 'vi' || !clean) return clean;
-  const key = clean.toLowerCase();
-  const map = {
-    'ho chi minh city': 'TP. Hồ Chí Minh',
-    'ho chi minh': 'TP. Hồ Chí Minh',
-    hanoi: 'Hà Nội',
-    'ha noi': 'Hà Nội',
-    'da nang': 'Đà Nẵng',
-    'phu quoc': 'Phú Quốc',
-    'nha trang': 'Nha Trang',
-    'can tho': 'Cần Thơ',
-    'hai phong': 'Hải Phòng',
-    'da lat': 'Đà Lạt',
-    hue: 'Huế',
-    vientiane: 'Viêng Chăn',
-  };
-  return map[key] || clean;
-};
+const localizeFlightCityLabel = (name = '', lang = 'en') => localizeCityName(name, lang);
 
 const formatDealBadgeLabel = (deal, lang = 'en') => {
   const raw = deal?.badgeLabel || (deal?.savingsPct ? `SAVE ${deal.savingsPct}%` : 'LIVE FARE');
@@ -1411,7 +1393,7 @@ export default function FlightSearchScreen({ navigation }) {
                                       </View>
                                     )}
                                     <Text style={styles.dealAirlineName} numberOfLines={1}>
-                                      {deal.airlineName || 'Carrier'}
+                                      {deal.airlineName || t('flights.carrierFallback')}
                                     </Text>
                                   </View>
 

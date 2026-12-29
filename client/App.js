@@ -30,7 +30,7 @@ import {
 } from './src/components/common/NomadixIcons';
 import { useAuthStore } from './src/stores/auth.store';
 import { useThemeStore } from './src/stores/theme.store';
-import { useT } from './src/stores/language.store';
+import { useT, useLanguageStore } from './src/stores/language.store';
 import { useConnectivityStore } from './src/stores/connectivity.store';
 import { useBlueprintStore } from './src/stores/blueprint.store';
 import { useItineraryStore } from './src/stores/itinerary.store';
@@ -79,6 +79,18 @@ export default function App({ initialHasCompletedOnboarding = false, initialTab 
       setPlanEverMounted(true);
     }
   }, [activeTab, isGeneratingMultiAgent]);
+
+  useEffect(() => {
+    useLanguageStore.getState?.()?.syncWithDeviceLocale?.();
+    const sub = AppState?.addEventListener?.('change', (nextState) => {
+      if (nextState === 'active') {
+        useLanguageStore.getState?.()?.syncWithDeviceLocale?.();
+      }
+    });
+    return () => {
+      sub?.remove?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof process !== 'undefined' && process.env?.JEST_WORKER_ID) return;

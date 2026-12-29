@@ -43,6 +43,7 @@ import ManageTab from '../../components/plan/ManageTab';
 import { getCoverImageForCity } from '../../data/curatedPlaces';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
 import {
+  localizePlaceName,
   translateBestTimeSlot,
   translateCategoryBadge,
   useT,
@@ -647,7 +648,7 @@ export default function PlanDetailPage() {
                                     stop.completed ? 'line-through text-slate-400' : ''
                                   }`}
                                 >
-                                  {stop.name}
+                                  {localizePlaceName(stop.name, language)}
                                 </div>
                                 {isMealStop && (
                                   <span

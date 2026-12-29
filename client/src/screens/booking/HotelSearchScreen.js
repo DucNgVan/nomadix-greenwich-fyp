@@ -23,7 +23,7 @@ import { useBookingStore } from '../../stores/booking.store';
 import { usePlacesStore } from '../../stores/places.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { formatDisplayMoney, useCurrencyStore } from '../../stores/currency.store';
-import { useT } from '../../stores/language.store';
+import { localizeCityName, useT } from '../../stores/language.store';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
@@ -55,6 +55,7 @@ const FEATURED_STAYS = [
     id: 'featured-1',
     name: 'Vinpearl Resort & Spa',
     location: 'Da Nang Bay • Oceanfront',
+    locationVi: 'Vịnh Đà Nẵng • Ven biển',
     rating: '★ 4.9',
     price: '1,850,000 ₫',
     destination: 'Da Nang',
@@ -65,6 +66,7 @@ const FEATURED_STAYS = [
     id: 'featured-2',
     name: 'Anantara Resort & Spa',
     location: 'Hoi An Ancient River',
+    locationVi: 'Sông Hoài Phố cổ Hội An',
     rating: '★ 4.8',
     price: '2,400,000 ₫',
     destination: 'Hoi An',
@@ -79,11 +81,13 @@ const NEARBY_GPS_STAYS = [
     name: 'Vinpearl Resort & Spa Da Nang',
     city: 'Da Nang',
     location: 'Non Nuoc Beach, Da Nang',
+    locationVi: 'Bãi biển Non Nước, Đà Nẵng',
     starRating: 5,
     reviewScore: 9.4,
     pricePerNight: 2450000,
     price: '2,450,000 ₫',
     thumbnailUrl: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=800&auto=format&fit=crop',
+    distanceKm: 0.8,
     distance: '0.8 km from your current GPS location',
   },
   {
@@ -91,11 +95,13 @@ const NEARBY_GPS_STAYS = [
     name: 'Novotel Danang Premier Han River',
     city: 'Da Nang',
     location: 'Bach Dang, Da Nang',
+    locationVi: 'Bạch Đằng, Đà Nẵng',
     starRating: 5,
     reviewScore: 9.1,
     pricePerNight: 1850000,
     price: '1,850,000 ₫',
     thumbnailUrl: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?q=80&w=800&auto=format&fit=crop',
+    distanceKm: 1.2,
     distance: '1.2 km from your current GPS location',
   },
   {
@@ -103,11 +109,13 @@ const NEARBY_GPS_STAYS = [
     name: 'Haian Beach Hotel & Spa',
     city: 'Da Nang',
     location: 'My Khe Beach, Da Nang',
+    locationVi: 'Bãi biển Mỹ Khê, Đà Nẵng',
     starRating: 4,
     reviewScore: 8.9,
     pricePerNight: 1250000,
     price: '1,250,000 ₫',
     thumbnailUrl: 'https://images.unsplash.com/photo-1540541338287-41700207dee6?q=80&w=800&auto=format&fit=crop',
+    distanceKm: 2.1,
     distance: '2.1 km from your current GPS location',
   },
 ];
@@ -439,7 +447,7 @@ export default function HotelSearchScreen({ navigation }) {
                     {stay.name}
                   </Text>
                   <Text style={[styles.featuredLoc, { color: themeColors.textMuted }]}>
-                    {stay.location}
+                    {language === 'vi' ? stay.locationVi || stay.location : stay.location}
                   </Text>
                   <Text style={[styles.featuredPrice, { color: themeColors.primary }]}>
                     {formatDisplayMoney(
@@ -462,7 +470,7 @@ export default function HotelSearchScreen({ navigation }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 16 }}>📍</Text>
               <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
-                {t('hotels.nearbyStaysPrefix')} ({language === 'vi' ? 'Đà Nẵng' : 'Da Nang'})
+                {t('hotels.nearbyStaysPrefix')} ({localizeCityName('Da Nang', language)})
               </Text>
             </View>
           </View>
@@ -480,7 +488,7 @@ export default function HotelSearchScreen({ navigation }) {
                 onPress={() => {
                   setSelectedHotelToBook({
                     ...stay,
-                    address: stay.location,
+                    address: language === 'vi' ? stay.locationVi || stay.location : stay.location,
                   });
                   setIsBookingModalVisible(true);
                 }}
@@ -499,7 +507,7 @@ export default function HotelSearchScreen({ navigation }) {
                     </View>
                   </View>
                   <Text style={[styles.nearbyDistance, { color: mode === 'dark' ? '#4ADE80' : '#0B7A75' }]}>
-                    {language === 'vi' ? 'Cách vị trí GPS hiện tại 0.8 km' : stay.distance}
+                    {t('hotels.nearbyDistanceTemplate', { km: stay.distanceKm ?? '0.8' })}
                   </Text>
                   <View style={styles.nearbyBottomRow}>
                     <Text style={[styles.nearbyPrice, { color: themeColors.primary }]}>
@@ -601,13 +609,11 @@ export default function HotelSearchScreen({ navigation }) {
           </Text>
           <Text style={[styles.title, { color: themeColors.text }]}>
             {language === 'vi'
-              ? `Khách sạn tại ${destination || 'Đà Nẵng'}`
+              ? `Khách sạn tại ${localizeCityName(destination || 'Da Nang', language)}`
               : `Hotels in ${destination || 'Da Nang'}`}
           </Text>
           <Text style={{ position: 'absolute', opacity: 0, height: 0 }}>
-            {language === 'vi'
-              ? 'So sánh khách sạn cao cấp, boutique & resort trên toàn thế giới'
-              : 'Compare luxury stays, boutique hotels & resorts worldwide'}
+            {t('hotels.compareWorldwideSub')}
           </Text>
         </View>
 
@@ -650,7 +656,7 @@ export default function HotelSearchScreen({ navigation }) {
                     },
                   ]}
                 >
-                  {city}
+                  {localizeCityName(city, language)}
                 </Text>
               </TouchableOpacity>
             );

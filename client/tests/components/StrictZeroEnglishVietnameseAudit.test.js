@@ -3,10 +3,18 @@ import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
 import renderer from 'react-test-renderer';
 import {
   formatLocalizedShortDate,
+  localizeCityName,
+  localizeExpenseCategory,
+  localizePlaceName,
+  localizeTripPace,
   TRANSLATIONS,
   translateServerErrorMessage,
   useLanguageStore,
 } from '../../src/stores/language.store';
+import HomeScreen from '../../src/screens/home/HomeScreen';
+import PlanScreen from '../../src/screens/plan/PlanScreen';
+import LocationDetailModal from '../../src/components/explore/LocationDetailModal';
+import { useBlueprintStore } from '../../src/stores/blueprint.store';
 import { useThemeStore } from '../../src/stores/theme.store';
 import { useAuthStore } from '../../src/stores/auth.store';
 import { useBookingStore } from '../../src/stores/booking.store';
@@ -484,5 +492,156 @@ describe('TD-186 Mobile RED: Zero English UI Leakage Across All Booking, Plan, G
     const reschedBanner = render(<NotificationToastBanner />);
     expect(reschedBanner.getByText('Đổi lịch chuyến bay · NX7788')).toBeTruthy();
     expect(reschedBanner.queryByText(/Flight Rescheduled/i)).toBeNull();
+  });
+
+  test('RED-TD187-I18N-STRICT-LOCALE-ZERO-LEAK: Zero bilingual parentheses, unlocalized Hotel chips/subtitles/distances, Explore pace/category/city leaks, LocationDetailModal or PlanScreen leaks in Vietnamese mode', () => {
+    const apiGetSpy = jest.spyOn(apiClient, 'get').mockResolvedValue({ data: {} });
+    const apiPostSpy = jest.spyOn(apiClient, 'post').mockResolvedValue({ data: {} });
+    try {
+    expect(localizePlaceName('Marble Mountains (Ngũ Hành Sơn)', 'vi')).toBe('Ngũ Hành Sơn');
+    expect(localizePlaceName('Marble Mountains (Ngũ Hành Sơn)', 'en')).toBe('Marble Mountains (Ngũ Hành Sơn)');
+    expect(localizePlaceName('Dragon Bridge (Cầu Rồng)', 'vi')).toBe('Cầu Rồng');
+    expect(localizePlaceName('Hội An Ancient Town (Phố cổ Hội An)', 'vi')).toBe('Phố cổ Hội An');
+    expect(localizePlaceName('Văn Miếu - Quốc Tử Giám (Temple of Literature)', 'vi')).toBe('Văn Miếu - Quốc Tử Giám');
+    expect(localizePlaceName('Văn Miếu - Quốc Tử Giám (Temple of Literature)', 'en')).toBe('Temple of Literature');
+
+    expect(localizeCityName('Da Nang', 'vi')).toBe('Đà Nẵng');
+    expect(localizeCityName('Ho Chi Minh', 'vi')).toBe('TP. Hồ Chí Minh');
+    expect(localizeCityName('Vientiane', 'vi')).toBe('Viêng Chăn');
+    expect(localizeTripPace('BALANCED', 'vi')).toBe('Cân bằng');
+    expect(localizeExpenseCategory('food', 'vi')).toBe('Ăn uống');
+
+    // HotelSearchScreen in VI must localize QUICK_CITIES, FEATURED_STAYS locations, and exact 0.8 / 1.2 / 2.1 km distances
+    useBookingStore.setState({ flights: [], hotels: [] });
+    const hotelVi = render(<HotelSearchScreen navigation={{ navigate: jest.fn() }} />);
+    expect(hotelVi.getByTestId('city-chip-Da Nang')).toBeTruthy();
+    expect(hotelVi.queryByText('Da Nang')).toBeNull();
+    expect(hotelVi.getAllByText('Đà Nẵng').length).toBeGreaterThan(0);
+    expect(hotelVi.getByText('Vịnh Đà Nẵng • Ven biển')).toBeTruthy();
+    expect(hotelVi.getByText('Sông Hoài Phố cổ Hội An')).toBeTruthy();
+    expect(hotelVi.queryByText(/Oceanfront/i)).toBeNull();
+    expect(hotelVi.queryByText(/Ancient River/i)).toBeNull();
+    expect(hotelVi.getByText('Cách vị trí GPS hiện tại 0.8 km')).toBeTruthy();
+    expect(hotelVi.getByText('Cách vị trí GPS hiện tại 1.2 km')).toBeTruthy();
+    expect(hotelVi.getByText('Cách vị trí GPS hiện tại 2.1 km')).toBeTruthy();
+
+    // HomeScreen Explore Blueprint card & Locate card in VI mode
+    useBlueprintStore.setState({
+      isLoading: false,
+      blueprints: [
+        {
+          id: 'bp-vi-audit',
+          title: 'Khám phá Đà Nẵng 3 ngày',
+          destinationCity: 'Da Nang',
+          totalDays: 3,
+          stopCount: 4,
+          tripPace: 'BALANCED',
+          budgetRangeLabel: '5.500.000 ₫',
+          forkCount: 7,
+          author: { id: 'au-1', displayName: 'Minh Anh', level: 2, levelTitle: 'Nhà thám hiểm', badges: [] },
+          anonymizedExpenseSummary: {
+            isVerifiedActualSpend: true,
+            categoryBreakdown: [{ category: 'food', percent: 45 }],
+          },
+          days: [
+            { dayNumber: 1, items: [{ name: 'Marble Mountains (Ngũ Hành Sơn)', startTime: '08:30' }] },
+          ],
+        },
+      ],
+      savedBlueprintIds: [],
+    });
+    usePlacesStore.setState({
+      isLoading: false,
+      places: [
+        {
+          id: 'loc-vi-1',
+          name: 'Marble Mountains (Ngũ Hành Sơn)',
+          city: 'Da Nang',
+          category: 'Sights',
+          description: 'Cụm núi đá vôi linh thiêng.',
+        },
+      ],
+      favoritePlaces: [],
+    });
+
+    const homeVi = render(<HomeScreen onNavigateTab={jest.fn()} />);
+    expect(homeVi.queryByText(/BALANCED/)).toBeNull();
+    expect(homeVi.getByText(/3N · Cân bằng/)).toBeTruthy();
+    expect(homeVi.getByText(/Ăn uống/)).toBeTruthy();
+    expect(homeVi.getByText(/Đà Nẵng · 4 điểm dừng/)).toBeTruthy();
+    expect(homeVi.getByText('Xem trước lịch trình từng ngày')).toBeTruthy();
+    expect(homeVi.getByText('Dùng lịch trình này')).toBeTruthy();
+    fireEvent.press(homeVi.getByTestId('blueprint-preview-toggle-bp-vi-audit'));
+    expect(homeVi.queryByText('Marble Mountains (Ngũ Hành Sơn)')).toBeNull();
+    expect(homeVi.getByText('Ngũ Hành Sơn')).toBeTruthy();
+
+    fireEvent.press(homeVi.getByTestId('blueprint-tab-locate'));
+    expect(homeVi.queryByText('Marble Mountains (Ngũ Hành Sơn)')).toBeNull();
+    expect(homeVi.getByText('Ngũ Hành Sơn')).toBeTruthy();
+    expect(homeVi.queryByText('Da Nang')).toBeNull();
+
+    // LocationDetailModal in VI mode
+    usePlacesStore.setState({
+      resolveLocationCard: jest.fn().mockResolvedValue({
+        place: {
+          id: 'loc-vi-1',
+          name: 'Marble Mountains (Ngũ Hành Sơn)',
+          city: 'Da Nang',
+          category: 'Sights',
+          checkInCount: 154,
+          description: '',
+        },
+        photos: [],
+      }),
+      favoritePlaces: [],
+    });
+    const locModalVi = render(
+      <LocationDetailModal
+        visible={true}
+        target={{ id: 'loc-vi-1', name: 'Marble Mountains (Ngũ Hành Sơn)', city: 'Da Nang' }}
+        onClose={jest.fn()}
+      />
+    );
+    expect(locModalVi.queryByText(/Marble Mountains/i)).toBeNull();
+    expect(locModalVi.getByText('Ngũ Hành Sơn')).toBeTruthy();
+    expect(locModalVi.queryByText(/Verified travel destination indexed/i)).toBeNull();
+
+    // PlanScreen itinerary stop in VI mode
+    useItineraryStore.setState({
+      currentTrip: {
+        id: 'trip-vi-place-1',
+        title: 'Hành trình Đà Nẵng',
+        destination: 'Da Nang',
+        destinationCity: 'Da Nang',
+        daysCount: 1,
+        days: [
+          {
+            dayNumber: 1,
+            items: [
+              { id: 'stp-vi-1', name: 'Marble Mountains (Ngũ Hành Sơn)', arrivalTime: '08:30', durationMinutes: 90 },
+            ],
+          },
+        ],
+      },
+      trips: [],
+    });
+    const planVi = render(<PlanScreen />);
+    expect(planVi.queryByText(/Marble Mountains/i)).toBeNull();
+    expect(planVi.getByText('Ngũ Hành Sơn')).toBeTruthy();
+
+    // SavedAndFavoritesModal in VI mode
+    usePlacesStore.setState({
+      favoritePlaces: [
+        { id: 'loc-vi-1', name: 'Marble Mountains (Ngũ Hành Sơn)', city: 'Da Nang', category: 'Sights' },
+      ],
+    });
+    const savedVi = render(<SavedAndFavoritesModal visible={true} onClose={jest.fn()} />);
+    fireEvent.press(savedVi.getByTestId('saved-tab-places'));
+    expect(savedVi.queryByText(/Marble Mountains/i)).toBeNull();
+    expect(savedVi.getByText('Ngũ Hành Sơn')).toBeTruthy();
+    } finally {
+      apiGetSpy.mockRestore();
+      apiPostSpy.mockRestore();
+    }
   });
 });
